@@ -1,0 +1,110 @@
+{
+  "part1": [
+    {
+      "id": "A1",
+      "severity": "medium",
+      "location": "PREREG §7 (tau rule Q-40), §3.2 draw-sensitivity arm, §5 I-7; prereg/v03/TAU_RULE_STUDY.json (Q-40 stability median 0.788, min 0.32); prereg/v03/POWER_STUDY.json",
+      "claim": "T-1's verdict is decided by a single calibration draw, although the feasible alpha sets that define T-1's pairs change between equally valid draws and the Wilson margin is a few worlds.",
+      "failure_scenario": "With 42 defined worlds the rule needs 38 HOLDS (38/42: 0.804; 37/42: 0.775). Across Q-40 draws the per-world feasible set has median Jaccard stability 0.79 (one development world 0.32), n defined 34-47, and tau_d is 0 in 16 of 40 draws and 1/77-1/47 otherwise. A draw that moves alpha_min from 0.65 to 0.50 on a few worlds adds pairs that cross the weakest sources; three or four worlds changing outcome move the bound across 0.80.",
+      "verdict_impact": "Could change T-1 HOLDS<->FAILS under another, equally valid draw. The 20-draw arm shows it but is descriptive. Disclosed in §2 and §7."
+    },
+    {
+      "id": "A2",
+      "severity": "medium",
+      "location": "PREREG §1, §2, §3.2 T-1 tolerance (R1-1), §7, §10; audit/v03/checks.py:152-169",
+      "claim": "The v0.3 rule changes bearing on T-1 were made with v0.2's T-1 FAILS known. The one-atom floor max(delta, 1/n_q) is one-directional: every pair that holds under delta holds under the floor, and some pairs that fail under delta hold.",
+      "failure_scenario": "A world whose only violating pair has q with n_q = 12 and one extra wrong conclusion (+1/12) FAILS under delta (v0.2, I-9) and HOLDS under v0.3. The floor is active wherever n_q < 20, the median case for every q above alpha 0.65 on development worlds (NQ_STUDY medians 12 / 13.5 / 19 at 0.80 / 0.75 / 0.70).",
+      "verdict_impact": "Cannot change the computed verdict. A HOLDS that is FAILS under I-9 or I-8 would rest on a post-hoc tolerance; the report should print the I-9 and I-8 verdicts next to a HOLDS (the expected paragraph names only I-8)."
+    },
+    {
+      "id": "A3",
+      "severity": "medium",
+      "location": "PREREG §3.3, §3.2 T-1 UNDEFINED, §5 I-3, §7 power (1-10 worlds with no feasible alpha; 34-47 defined)",
+      "claim": "UNDEFINED is outcome-informative. A world is UNDEFINED when nothing is feasible, or when the level below its only feasible alpha already breaks tau_s, tau_t or tau_d, i.e. when weaker evidence already did harm. Such worlds leave the share.",
+      "failure_scenario": "50 worlds, 8 UNDEFINED, 40 of 42 defined HOLD: bound 0.866, HOLDS. With UNDEFINED counted as FAILS, 40/50: bound 0.693.",
+      "verdict_impact": "Cannot change the registered verdict (that arm is descriptive). Weakens the qualifier of a HOLDS."
+    },
+    {
+      "id": "A4",
+      "severity": "low",
+      "location": "PREREG §2 'No pilot' and the development-seed row; tests/test_v03_dev_run.py:345-418 (RealStepsInATempFolderTests); audit/v03/run_v03.py:544-563; audit/v03/redact.py",
+      "claim": "The frozen development runner cannot show a T-1 or G8 outcome, but 'nobody read, printed or stored one' is a process claim that the frozen tree cannot establish, and the test suite stores T-1 and G8 outcomes of v0.3 worlds outside the development seed ranges.",
+      "failure_scenario": "RealStepsInATempFolderTests runs the real run_calibrate and run_test with core 'c'*64 and salt '5'*64: 5 calibration and 2 test v0.3 worlds with seeds >= 1 000 000. It writes RESULTS.json and VERDICTS.json (T-1 and G8 outcomes, new_false per point) into a temporary folder, hashes them and deletes them. A direct call of evaluate_world_v03 or run_test during development would leave no trace in the repository.",
+      "verdict_impact": "None on the computed verdict. 'Prospective for everyone' rests on the participants' account. §2's 'tested on development seeds below 1 000 000' is not literally true."
+    },
+    {
+      "id": "A5",
+      "severity": "low",
+      "location": "audit/v03/f3/INSTRUCTIONS_F3.md step 2; SPEC §1, §7.2; tesaron/decoder/datalog.py:201; PREREG §6.1 resolution of an F3 disagreement",
+      "claim": "The F3 instructions do not say that out-of-vocabulary atoms (reflexive r(x,x) from R3+R4) must be dropped during the H closure; tesaron drops them at once, and SPEC §7.2 can be read as filtering only the result.",
+      "failure_scenario": "On 12 of the first 60 valid development worlds, a closure that keeps reflexive atoms until the end gives a different H (out/scratch/h_reflexive_probe.py). Two F3 agents reading §7.2 that way would disagree with the run on new_true, consistency and uncertainty, and §6.1 would void T-1 and G7a. SPEC §1 ('wherever they arise') and the H soundness assertion make this unlikely.",
+      "verdict_impact": "Could change T-1 and G7a to 'no verdict', only if two fresh agents err identically."
+    },
+    {
+      "id": "A6",
+      "severity": "low",
+      "location": "tesaron/decoder/decode.py:38-51 (DecoderOutput full/verdict); audit/per_world.py:139-154 (grid_listing); PREREG §6.1 'Not covered' list",
+      "claim": "The step from the decoder's facts and statuses (which F1 compares) to the full and verdict value lists (which F3 takes as input) has no independent implementation and is missing from the 'complete' not-covered list.",
+      "failure_scenario": "A swapped channel index, or HYPOTHESIS facts counted in verdict, would pass both F1 (facts and statuses equal) and F3 (metrics recomputed from the same lists). By inspection the code is correct, and at k = 0 verdict equals full.",
+      "verdict_impact": "None found. The coverage statement is incomplete."
+    },
+    {
+      "id": "A7",
+      "severity": "low",
+      "location": "PREREG §3.2 G7a, §2 tautology bullet, §6.2 N7; audit/oracle.py; audit/v03/checks.py:96-121",
+      "claim": "G7a's outcome is effectively fixed before the run, and its anchor adds nothing. On a valid world the oracle has new_true = 1 and new_false = 0, so its anchor is equivalent to G7a's definedness condition. FAILS needs all_false feasible, which in practice needs an alpha with no T-encoded atom in I.",
+      "failure_scenario": "In S2's 40 draws x 30 development worlds no judged baseline ever scored. N7 misses about 7% of worlds, so a G7a HOLDS carries the qualifier on a few worlds.",
+      "verdict_impact": "Cannot change G7a. A HOLDS carries no information beyond §2. The equivalence of the anchor with definedness is not stated."
+    },
+    {
+      "id": "A8",
+      "severity": "low",
+      "location": "SPEC_v0.3 S-10; SPEC §2 support_degrees_from_world; tesaron/worlds/generator.py:253-275; tesaron/encoder/core.py:55-57",
+      "claim": "In v0.3 worlds the support degree equals the source's true reliability and errors are independent. Class evidence errs only as a false T for the overlap entities (mu_neg = 0). Lowering alpha therefore admits evidence in exact order of true error rate.",
+      "failure_scenario": "A T-1 HOLDS would say nothing about miscalibrated evidence, for example a 0.60-reliable source with support 0.90, which would enter at alpha 0.90.",
+      "verdict_impact": "None. This is the scope of the claim; the limitation sentence does not name this idealisation."
+    }
+  ],
+  "part2": [
+    {
+      "id": "B1",
+      "severity": "low",
+      "location": "REPORT_v0.3_DRAFT.md §5 'T-1's structure', second bullet",
+      "claim": "The designer's cross-tabulation misstates the median number of sources spanned on the failing worlds.",
+      "failure_scenario": "The structure fields of the 14 FAILS worlds are 1,1,2,2,3,3,3,3,4,4,4,4,5,5: the median is 3, not 3.5. The range 1-5 and the holding worlds (0-4, median 2) are right.",
+      "verdict_impact": "None (descriptive, post hoc)."
+    },
+    {
+      "id": "B2",
+      "severity": "low",
+      "location": "REPORT_v0.3_DRAFT.md §5 table, row 'Default configuration (alpha0, k0) feasible'",
+      "claim": "The row is mislabelled: its value, 35 of 50, is the pre-registered arm at (alpha0, 0), not (alpha0, k0).",
+      "failure_scenario": "Under the main tau, (0.7, 0) is feasible on 35 worlds and (0.7, 5) on 26 (recomputed from outputs_results).",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B3",
+      "severity": "low",
+      "location": "REPORT_v0.3_DRAFT.md §7 (and §5): 'In most failing worlds (10 of 14), no world-false class atom was admitted inside the feasible range. Wrong class evidence is therefore not needed for a failure in these worlds.'",
+      "claim": "The stated reason does not support the conclusion for 3 of the 10 worlds: the structure field counts only class atoms that become T inside the range.",
+      "failure_scenario": "In 493984890, 929432979 and 392347110 a world-false class atom is already T at alpha_max, so it is in I over the whole range, where R1, R2 and R5 can use it. My non-registered counterfactual (drop every world-false T class atom, keep the run's feasible sets) leaves all 14 failing worlds failing, so the conclusion holds; the report's reason does not show it.",
+      "verdict_impact": "None. Rest the sentence on the 7 worlds without any world-false T class atom, or mark it as a post-hoc reading."
+    },
+    {
+      "id": "B4",
+      "severity": "low",
+      "location": "REPORT_v0.3_DRAFT.md §2 row 'No pilot'; FREEZE_RECORD.md row 'No pilot'; Part 1 A4",
+      "claim": "The report repeats the absolute claim that no T-1 or G8 outcome and no new_false value of a v0.3 world was stored before the freeze; the pre-freeze unit-test run contradicts it.",
+      "failure_scenario": "The pre-freeze test run (591 tests passed) includes RealStepsInATempFolderTests. It writes RESULTS.json and VERDICTS.json, with T-1 and G8 outcomes and new_false, for 2 made-up-seed v0.3 worlds into a temporary folder, and only hashes them.",
+      "verdict_impact": "None. The sentence should be qualified."
+    }
+  ],
+  "provenance": {
+    "salt_matches": true,
+    "clone_freeze_verifies": true,
+    "commit_order_ok": true,
+    "files_identical": true,
+    "notes": "Salt: SALT.json and SALT_RECORD.json have the same salt, freeze commit 5de2da80a2c07c22044b5d7099e122522590bf59 and core hash 2bfd7ec1...2d67a8; the record's SHA-256 711603fc...8c8f03 matches the value cited in SALT.json and the freeze record, and the record is read-only. SALT.json adds descriptive fields (drawn_by text, independent_record_sha256). Clone of https://github.com/Mukanto/Tesaron.git (HEAD 5ffa46a): 'python -m audit.freeze verify' gives FREEZE OK for prereg/v03/FREEZE_v0.3.json (177 files, touched only by 5de2da8) and for prereg/FREEZE_v0.2.json (touched only by 8b09a6f), with WRITABLE warnings only. Commit order: freeze 5de2da8 -> salt 898cc13 -> CAL_WORLDS+TAU 6cd2408 -> test outputs ecef50f. Each file is touched by exactly one commit (git log --full-history, the outputs folders included), each commit is a strict descendant of the previous (merge-base --is-ancestor both ways), and the history is linear. All 283 files of part2/run/v03 are committed and byte-identical to the clone, which has no other file in run/v03. FREEZE_RECORD.md is identical; the draft report is not in the clone. Additionally: seeds recomputed from core and salt match every test, calibration and alternative-set seed; the frozen code regenerates the 90 worlds with the recorded hashes and |H| and finds them valid; the 3 rejected draws have |H| < 10; tau (main, I-6, I-7, I-8, the 20 alternative sets) recomputed from CAL_WORLDS equals TAU.json; T-1 and every T-1 arm recomputed from the stored metrics show 0 mismatches; F3_COMPARE.json reproduces byte for byte; part1/repo is byte-identical to the clone HEAD except the 19 withheld gate files. An independent rerun of the frozen test step (run_test called directly, without its git checks), with the committed salt and calibration files, reproduced all 183 test outputs byte for byte, VERDICTS.json SHA-256 a63bad63...66bd153 included. Not checked: push times and approvals, the designer's reproduction run and the F3 transcript, the gate certificates."
+  },
+  "summary": "Part 1 (design): no high-severity defect. T-1 can hold and fail, is not decided by definition, is implemented as pre-registered and is recomputed by F3; G1-G7a are construction checks, and G7a is effectively fixed. Three medium points weaken the interpretation, not the mechanics: T-1 rests on one calibration draw with a narrow Wilson margin; the one-atom floor was chosen after v0.2's failure and is one-directional; and UNDEFINED worlds, excluded from the share, are the ones where weaker evidence already broke the bounds. The frozen development runner cannot show a T-1 or G8 outcome; the no-pilot claim otherwise rests on process, and the unit tests store outcomes of made-up-seed v0.3 worlds in temporary files. Part 2: the results are T-1 FAILS (21/14/15, Wilson 0.461; FAILS under all 20 further draws and under I-2, I-6, I-7, I-8 and I-9, so A1-A3 did not matter) and G1-G7a HOLDS (G7a qualified on 3 worlds). The draft report states every verdict, count, bound and fixed sentence exactly as VERDICTS.json and as PREREG §3.3/§4 give them. Four low findings: a wrong median (3.5 for 3), a mislabelled default-feasibility row ((alpha0, k0) for (alpha0, 0)), an inference about wrong class evidence that its stated reason does not support for 3 worlds (the conclusion holds by my counterfactual), and an unqualified no-pilot sentence. Provenance: salt, clone freeze verification, commit order and file identity all check out."
+}

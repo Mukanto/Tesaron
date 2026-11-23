@@ -38,6 +38,23 @@ the freeze was public.
 The run was reproduced byte for byte, recomputed independently from blind inputs, and audited blind. The results say
 nothing about natural-language input.
 
+v0.3 tests T-1 again, on new worlds: relation evidence from 8 sources with reliabilities drawn per world, and class
+evidence that can be wrong. Its pre-registration is [`prereg/PREREG_v0.3.md`](prereg/PREREG_v0.3.md), with
+[`SPEC_v0.3.md`](SPEC_v0.3.md) for the worlds and its code in [`audit/v03/`](audit/v03/). It was reviewed blind twice
+([`prereg/v03/reviews/`](prereg/v03/reviews/)) and frozen by the manifest `prereg/v03/FREEZE_v0.3.json`; the freeze
+record is [`prereg/v03/FREEZE_RECORD.md`](prereg/v03/FREEZE_RECORD.md). No pilot was run on v0.3 worlds before the
+freeze, and the worlds were drawn only after the freeze was public.
+
+**v0.3 results** ([`REPORT_v0.3.md`](REPORT_v0.3.md)), on 50 synthetic test worlds:
+- the implementation and criterion checks G1–G7a hold (G7a now judges four baselines; on 3 worlds its detector did not
+  separate);
+- T-1 is not demonstrated: it holds on 21 of 35 defined worlds (Wilson lower bound 0.461, threshold 0.80), and it fails
+  under all 20 further calibration draws and under each of its pre-registered variants (I-2, I-6–I-9);
+- G8 is reported without a verdict: it holds on 32 of 50 worlds.
+
+The run was reproduced byte for byte, recomputed independently from blind inputs, and audited blind. The results say
+nothing about natural-language input.
+
 ```
 py -m unittest discover -s tests
 py -m tesaron.smoke --world-seed 900001 --encoder-seed 900101

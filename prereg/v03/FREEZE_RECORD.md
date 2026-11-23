@@ -46,3 +46,13 @@ Not yet drawn. The salt is drawn by the Independent session only after the freez
 | Given to it | the freeze commit `5de2da80…` and the core hash `2bfd7ec1…`, copied exactly into its record |
 | Its record | `E:\Independent\tasks\tesaron_v03_salt\SALT_RECORD.json`, read-only, SHA-256 `711603fcb79dd0699f7f6d531afc10ed2ec972f9ab945c8b9274ed70c48c8f03` (checked by the designer) |
 | In the repository | `run/v03/SALT.json` |
+
+## Note on the "No pilot" row (appended 2026-11-23, after the blind post-run audit)
+
+The row says that no T-1 or G8 outcome and no new_false value was "read, printed or stored" on any v0.3 world before the
+freeze. The post-run audit (findings A4 and B4, `run/v03/postrun_audit/`) found that one unit test of the pre-freeze
+suite, `RealStepsInATempFolderTests` in `tests/test_v03_dev_run.py`, runs the real calibration and test steps on worlds
+drawn with a made-up core and salt (seeds ≥ 1 000 000, not the run's worlds). It writes their outcomes into a temporary
+folder, reads only the files' hashes, and deletes the folder. The accurate statement is: no such outcome or value was
+read or reported before the freeze; the unit tests wrote outcomes of made-up-seed worlds to temporary files that no one
+read. That nobody called the unredacted functions directly rests on the participants' account.

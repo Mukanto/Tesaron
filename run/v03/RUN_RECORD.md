@@ -63,3 +63,35 @@ are in `prereg/v03/FREEZE_RECORD.md`.
 - **Its notes** (`NOTES.md`) report no unclear point that mattered for these inputs. It also ran a second closure
   algorithm for H, and it checked that the pass-1 closure of its own encoded values equals the input's `full` and
   `verdict` lists at all 540 k = 0 configurations (50 × 10 test, 40 calibration).
+
+## Blind post-run audit (PREREG v0.3 §8, step 12; appended 2026-11-23)
+
+- **Who:** a fresh agent (general-purpose, Opus) in the Independent session, task `tesaron_v03_postrun`, agent
+  `afbac5575105e6249`. It ran without interruption (18:00:01–18:37:10 UTC).
+- **What it had:** Part 1, the repository at the freeze commit (from `git archive` of `5de2da8`) without its run
+  outputs, gate certificates, `GATE_TOOL.json` files, blind reviews, freeze records and the v0.2 report, and the
+  Truth_Gate reference files. Part 2, `run/v03/` as committed at `5ffa46a`, the freeze record and the draft report.
+- **Part 1:** written to `PART1.md` before the agent opened anything in `part2/`. The designer confirmed the order in
+  the transcript: before `PART1.md` was written (tool call 69 of 123, 18:19:44 UTC), no tool call named `part2`; the
+  only listing of the task root was non-recursive; the first access to `part2/` is call 70, five seconds later.
+  `PART1.md` was written once and never changed.
+- **Transcript checks:**
+  - no forbidden call (no context-mode tool, no Agent, Task, WebFetch or WebSearch);
+  - the outside paths are the permitted interpreter, the salt record and the public clone;
+  - its git commands were the clone and `git log` and `git merge-base` inside it;
+  - the 513 input files are unchanged (SHA-256 manifest).
+  - Its unit-test run created and deleted temporary folders under the system temp folder (a harmless side effect,
+    reported by the agent itself); it then pointed TMP and TEMP into its task folder.
+- **Result:** no high finding and none that changes a verdict. Part 1 has 3 medium and 5 low findings on the design;
+  Part 2 has 4 low findings on the draft report. Every provenance check passed: the salt record, clone verification of
+  both manifests, the commit order, one commit per run file, byte-identical files. The audit also recomputed seeds,
+  world validity, every τ, T-1 and its arms and the verdict table, and it reproduced all 183 test outputs byte for byte
+  by calling the frozen test step directly.
+- **Files:** `run/v03/postrun_audit/` (`INSTRUCTIONS.md`, `PART1.md`, `PART2.md`, `AUDIT.json`), line endings LF.
+- **Designer's check of B1–B4:** each was verified against the run's files before the report was corrected: the
+  failing worlds' sources spanned are 1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5 (median 3); default feasibility is
+  computed at (α₀, 0) (`audit/v03/per_world.py`); in 392347110, 493984890 and 929432979 a world-false class atom is
+  T-encoded at α_max; and `RealStepsInATempFolderTests` writes outcomes of made-up-seed worlds to a temporary folder.
+  The audit's counterfactual for B3 was not rerun by the designer.
+- **Report:** `REPORT_v0.3.md` was corrected after the audit and is final. The freeze record has an appended note on its
+  "No pilot" row.
