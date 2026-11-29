@@ -31,3 +31,25 @@ Not yet drawn. The salt is drawn by the Independent session only after the freez
 ## Push
 
 Not yet pushed. The push needs the author's approval.
+
+## Push (appended 2026-11-29)
+
+- The author approved the push ("Push et", 2026-11-29). The ten v0.5 commits `f6fb78a` … `8c01d6b` (the plan, the
+  spec and code, the density study, drafts 1–4, the gate certificate, the freeze commit `60a988f` and this record) were
+  pushed to `https://github.com/Mukanto/Tesaron.git`, branch `main` (`c23e2bb..8c01d6b`). `git ls-remote` then showed
+  `main` at `8c01d6b0e78a21f38a3bc49f7cf558df2cb4cb0f` (2026-11-29T18:18:37Z), of which the freeze commit is an
+  ancestor.
+- The salt was then requested from the Independent session (task `tesaron_v05_salt`), with the freeze commit
+  `60a988f45a967aaf164075455aba5adeabf7f8c0` and the core hash
+  `431ea87a5524660e56b889dd386811394a273101e406143be7faf275484b202a`.
+
+## Salt drawn (appended 2026-11-29)
+
+| Item | Value |
+|---|---|
+| Salt | `30d3295fea5583f49f0c677433926f490ac4472eb54fc188354e1bc3e196be14` |
+| Drawn by | the Independent session itself (no subagent), task `tesaron_v05_salt`, with `python secrets.token_hex(32)` |
+| Drawn at | 2026-11-29T18:19:50Z, after it read the public `main` with `git ls-remote` at 18:19:35Z (`8c01d6b…`) and confirmed in a shallow public clone (`--depth 5`, deleted before the draw) that the freeze commit is an ancestor of it (`merge-base --is-ancestor` exit 0; the freeze commit is its direct parent) |
+| Given to it | the freeze commit `60a988f4…` and the core hash `431ea87a…`, copied exactly into its record |
+| Its record | `E:\Independent\tasks\tesaron_v05_salt\SALT_RECORD.json`, read-only, SHA-256 `3646a0bf5e5f4ab8516167c0f2ce21657f1be5470762e9ae621140ef0162cd7d` (checked by the designer: the hash, the read-only flag and every field) |
+| In the repository | `run/v05/SALT.json` |
