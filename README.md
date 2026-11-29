@@ -55,6 +55,17 @@ freeze, and the worlds were drawn only after the freeze was public.
 The run was reproduced byte for byte, recomputed independently from blind inputs, and audited blind. The results say
 nothing about natural-language input.
 
+v0.4 asked why T-1 fails, in two descriptive design studies whose plans were committed before their code
+([`REPORT_v0.4.md`](REPORT_v0.4.md); code in [`audit/v04/`](audit/v04/)):
+- **Diagnosis:** about nine in ten new false conclusions on the steps where T-1 fails rest on wrong relation reports
+  that the lower α admits, and most of these reports are silent (nothing in the evidence contradicts them). The crisp
+  decoder turns them into false conclusions.
+- **A conflict-aware decoder** (the possibilistic inconsistency cut) does not remove this: only about a fifth of the
+  wrong evidence ever shows up as a conflict, and the cut removes about two correct facts for every wrong one.
+
+In this architecture, reducing uncertainty by admitting weaker evidence conflicts with accuracy. With v0.4 the author
+closed the Tesaron line.
+
 ```
 py -m unittest discover -s tests
 py -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
