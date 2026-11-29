@@ -288,5 +288,95 @@ class SpearmanTests(unittest.TestCase):
         self.assertEqual((empty["median"], empty["n_defined"], empty["n_undefined"]), (None, 0, 2))
 
 
+def brute_flat(sizes, wrong, tol=F(1, 20)):
+    """P_w by enumerating every placement of `wrong` wrong statements on the n statements (small n only)."""
+    import itertools
+
+    n = sum(sizes)
+    edges = [sum(sizes[:k]) for k in range(len(sizes) + 1)]
+    holds = total = 0
+    for chosen in itertools.combinations(range(n), wrong):
+        w = [sum(1 for c in chosen if edges[k] <= c < edges[k + 1]) for k in range(len(sizes))]
+        errs = [F(w[k], sizes[k]) for k in range(len(sizes))]
+        total += 1
+        holds += all(errs[k + 1] <= errs[k] + tol for k in range(len(sizes) - 1))
+    return F(holds, total)
+
+
+class FlatProfileTests(unittest.TestCase):
+    def test_the_exact_sum_equals_the_enumeration_over_all_placements(self):
+        for sizes in ((4, 3, 5), (6, 6, 6), (2, 5, 3), (20, 1, 1)):
+            for wrong in range(0, sum(sizes) + 1, 2):
+                self.assertEqual(A.flat_profile_probability(sizes, wrong), brute_flat(sizes, wrong), (sizes, wrong))
+
+    def test_two_and_five_bands_and_a_zero_tolerance(self):
+        self.assertEqual(A.flat_profile_probability((5, 6), 4), brute_flat((5, 6), 4))
+        self.assertEqual(A.flat_profile_probability((3, 2, 3, 2, 3), 5), brute_flat((3, 2, 3, 2, 3), 5))
+        self.assertEqual(A.flat_profile_probability((4, 4, 4), 3, F(0)), brute_flat((4, 4, 4), 3, F(0)))
+
+    def test_the_tolerance_is_exact_not_floating(self):
+        # 20 per band: one wrong statement in the top band and none below is e = 1/20 against 0: HOLDS exactly (<=)
+        p = A.flat_profile_probability((20, 20, 20), 1)
+        self.assertEqual(p, F(1))  # every placement of a single wrong statement holds: its band error is 1/20 <= e_below + 1/20
+        # two wrong in the top band, none elsewhere: 1/10 > 1/20, FAILS; so P < 1
+        self.assertLess(A.flat_profile_probability((20, 20, 20), 2), F(1))
+
+    def test_the_corner_cases(self):
+        self.assertEqual(A.flat_profile_probability((20, 20, 20), 0), F(1))
+        self.assertEqual(A.flat_profile_probability((20, 20, 20), 60), F(1))  # all wrong: a flat profile of 1
+        for bad in ((20,), (0, 5, 5)):
+            with self.assertRaises(ValueError):
+                A.flat_profile_probability(bad, 1)
+        with self.assertRaises(ValueError):
+            A.flat_profile_probability((5, 5, 5), 16)
+
+    def test_a_realistic_world_in_reasonable_time_and_the_prereg_rate(self):
+        # PREREG 2: bands of 100 with a base error of 0.10 hold in about 0.80 of the worlds
+        p = A.flat_profile_probability((100, 100, 100), 30)
+        self.assertTrue(0.7 < float(p) < 0.9, float(p))
+
+
+class PoissonBinomialTests(unittest.TestCase):
+    def test_the_distribution_of_equal_probabilities_is_binomial(self):
+        from math import comb
+
+        pmf = A.poisson_binomial([F(1, 3)] * 6)
+        for k in range(7):
+            self.assertEqual(pmf[k], comb(6, k) * F(1, 3) ** k * F(2, 3) ** (6 - k))
+        self.assertEqual(sum(pmf), 1)
+
+    def test_unequal_probabilities_and_the_tail(self):
+        pmf = A.poisson_binomial([F(1, 2), F(1, 4), F(3, 4)])
+        self.assertEqual(sum(pmf), 1)
+        self.assertEqual(pmf[0], F(1, 2) * F(3, 4) * F(1, 4))
+        self.assertEqual(pmf[3], F(1, 2) * F(1, 4) * F(3, 4))
+        self.assertEqual(A.tail_at_least([F(1, 2), F(1, 4), F(3, 4)], 2), pmf[2] + pmf[3])
+        self.assertEqual(A.tail_at_least([F(1, 2)], 0), 1)
+        self.assertEqual(A.tail_at_least([F(1, 2)], 2), 0)
+        self.assertEqual(A.tail_at_least([], 0), 1)
+        with self.assertRaises(ValueError):
+            A.poisson_binomial([F(3, 2)])
+
+    def test_the_95_percent_quantile_is_the_smallest_q_reaching_the_level(self):
+        ps = [F(1, 2)] * 10  # Binomial(10, 1/2): P(X <= 7) = 968/1024 = 0.945, P(X <= 8) = 1013/1024 = 0.989
+        self.assertEqual(A.quantile_95(ps), 8)
+        self.assertEqual(A.quantile_95([]), 0)
+        self.assertEqual(A.quantile_95([F(0)] * 5), 0)
+        self.assertEqual(A.quantile_95([F(1)] * 5), 5)
+        pmf = A.poisson_binomial([F(1, 3), F(1, 5), F(4, 5), F(1, 2)])
+        q = A.quantile_95([F(1, 3), F(1, 5), F(4, 5), F(1, 2)])
+        self.assertGreaterEqual(sum(pmf[:q + 1]), F(95, 100))
+        self.assertTrue(q == 0 or sum(pmf[:q]) < F(95, 100))
+        # exactly 95/100 counts as reaching it
+        self.assertEqual(A.quantile_95([F(1, 20)]), 0)  # P(X <= 0) = 19/20
+
+    def test_the_double_of_an_exact_fraction_is_correctly_rounded(self):
+        big = F(10 ** 30 + 1, 3 * 10 ** 30)
+        self.assertEqual(A.exact_double(big), float(big))
+        self.assertEqual(A.exact_double(F(1, 3)), 1 / 3)
+        self.assertEqual(A.exact_double(F(3, 4)), 0.75)
+        self.assertEqual(repr(A.exact_double(F(75, 2))), "37.5")
+
+
 if __name__ == "__main__":
     unittest.main()

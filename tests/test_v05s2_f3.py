@@ -1,10 +1,12 @@
 """v0.5 stage 2: F3 end to end. A small F3 agent, written here from INSTRUCTIONS_F3.md alone (plain Python, no import of tesaron or
 audit), recomputes every field of the schema from the F3 inputs of a test step run on development worlds with a SYNTHETIC truth
-function; the frozen compare script must find 0 disagreements with the run's own numbers. No real correctness is computed."""
+function and a SYNTHETIC given support (R1-4); the frozen compare script must find 0 disagreements with the run's own numbers. The
+agent also recomputes arms S and O and the flat-profile benchmark (PREREG 3.4). No real correctness is computed."""
 
 import itertools
 import json
 import math
+from math import comb
 import shutil
 import tempfile
 import unittest
@@ -93,6 +95,7 @@ class Agent:
             f = (r["polarity"], *atom_of(r["atom"]))
             if supply[f] == 1 and self.conflicts(facts - {f}) != base:
                 implicated.add(r["row_id"])
+        self.implicated = implicated
         out = {}
         for s in self.inp["sources"]:
             mine = [r for r in reports if r["source"] == s]
@@ -100,11 +103,13 @@ class Agent:
             out[s] = {"n_s": n, "c_s": c, "d_s": Fraction(n - c + 1, n + 2)}
         return out
 
-    def system(self, support):
+    def system(self, support=None, degree_of=None):
+        """The statements of the system whose relation units get `degree_of(report)` (default: the support of the report's source)."""
+        degree_of = degree_of or (lambda r: support[r["source"]])
         pos, neg = {}, {}
         for r in self.inp["reports_derive"]:
             a = atom_of(r["atom"])
-            (pos if r["polarity"] == "POS" else neg).setdefault(a, []).append(support[r["source"]])
+            (pos if r["polarity"] == "POS" else neg).setdefault(a, []).append(degree_of(r))
         units = {}
         for a in set(pos) | set(neg):
             units[a] = (max(pos.get(a, [0.0])), max(neg.get(a, [0.0])))
@@ -188,9 +193,34 @@ def spearman(x, y):
     return float(cov) / math.sqrt(float(vx * vy))
 
 
+def flat_p(sizes, wrong):
+    """P_w of INSTRUCTIONS_F3.md step 7c, from the definition (three nested sums)."""
+    n, tol, total = sum(sizes), Fraction(1, 20), 0
+    for w0 in range(0, min(sizes[0], wrong) + 1):
+        for w1 in range(0, min(sizes[1], wrong - w0) + 1):
+            w2 = wrong - w0 - w1
+            if w2 > sizes[2]:
+                continue
+            e0, e1, e2 = Fraction(w0, sizes[0]), Fraction(w1, sizes[1]), Fraction(w2, sizes[2])
+            if e1 <= e0 + tol and e2 <= e1 + tol:
+                total += comb(sizes[0], w0) * comb(sizes[1], w1) * comb(sizes[2], w2)
+    return Fraction(total, comb(n, wrong))
+
+
+def distribution(ps):
+    """P(X = k) of independent trials with success probabilities ps (a plain convolution)."""
+    pmf = [Fraction(1)]
+    for p in ps:
+        pmf = [(pmf[k] * (1 - p) if k < len(pmf) else 0) + (pmf[k - 1] * p if k >= 1 else 0) for k in range(len(pmf) + 1)]
+    return pmf
+
+
 def agent_world(inp):
+    """(the world file, the exact values the table needs)."""
     ag = Agent(inp)
-    est, est_c = ag.estimate(True), ag.estimate(False)
+    est_c = ag.estimate(False)
+    est = ag.estimate(True)  # the last call: `ag.implicated` is that of the estimator with class facts
+    implicated = set(ag.implicated)
     tol = Fraction(1, 20)
     doc = {"world_seed": inp["world_seed"],
            "sources": {s: {**v, "d_s": frac(v["d_s"])} for s, v in est.items()},
@@ -218,7 +248,34 @@ def agent_world(inp):
     doc["nt2"] = outcome([(1.0 - d, ok) for d, ok in lp], 3, tol)
     srcs = sorted(est)
     doc["spearman"] = spearman([est[s]["d_s"] for s in srcs], [float(inp["given_support"][s]) for s in srcs])
-    return doc
+
+    def t2_of(stm):
+        return outcome([(v["degree"], v["correct"]) for v in stm.values()], 3, tol)
+
+    # arm S: the 20 permutations of the input; source names[i] gets the d_s of names[perm[i]]
+    outs = []
+    for perm in inp["permutations"]:
+        sup = {srcs[i]: float(est[srcs[perm[i]]]["d_s"]) for i in range(len(srcs))}
+        outs.append(t2_of(ag.system(sup))["outcome"])
+    doc["arm_s"] = {"outcomes": outs, "h": frac(Fraction(outs.count("HOLDS"), 20))}
+    # arm O: report r of source s gets (n_s - c_s + [r implicated]) / (n_s + 1)
+    def own(r):
+        v = est[r["source"]]
+        d = Fraction(v["n_s"] - v["c_s"] + (1 if r["row_id"] in implicated else 0), v["n_s"] + 1)
+        return d.numerator / d.denominator
+
+    doc["arm_o"] = t2_of(ag.system(degree_of=own))
+    # the flat-profile benchmark: P_w of each defined system
+    exact = {}
+    for name in ("learned", "given"):
+        o = doc[name]["t2"]
+        if o["defined"]:
+            wrong = sum(1 for v in doc[name]["statements"].values() if not v["correct"])
+            exact[name] = flat_p(o["band_sizes"], wrong)
+        else:
+            exact[name] = None
+    doc["flat_profile"] = {k: None if v is None else repr(v.numerator / v.denominator) for k, v in exact.items()}
+    return doc, exact
 
 
 def wilson(h, n):
@@ -239,9 +296,10 @@ def row(outs, with_holds=True):
     return out
 
 
-def agent_table(docs, draws):
+def agent_table(docs, draws, exacts):
     order = sorted(range(len(docs)), key=lambda i: draws[i])
     docs = [docs[i] for i in order]
+    exacts = [exacts[i] for i in order]
     seeds = [d["world_seed"] for d in docs]
     t = [d["learned"]["t2"]["outcome"] for d in docs]
     t2 = row(t, False)
@@ -253,6 +311,7 @@ def agent_table(docs, draws):
         arms[f"{a}_given"] = row([d["given"]["arms"][a]["outcome"] for d in docs])
     arms["C"] = row([d["learned_c"]["t2"]["outcome"] for d in docs])
     arms["U"] = row(["FAILS" if o == "UNDEFINED" else o for o in t])
+    arms["O"] = row([d["arm_o"]["outcome"] for d in docs])
     nt = [d["nt2"]["outcome"] for d in docs]
     nt2 = {"n_defined_t2": sum(o != "UNDEFINED" for o in t),
            "n_nt2_holds_on_t2_defined": sum(o != "UNDEFINED" and p == "HOLDS" for o, p in zip(t, nt)),
@@ -265,10 +324,32 @@ def agent_table(docs, draws):
             w = sum(1 for d in docs for s in d[name]["statements"].values() if s["band"] == k and not s["correct"])
             bands.append({"n": n, "wrong": w, "error": frac(Fraction(w, n)) if n else None})
         pooled[name] = bands
+    flat = {}
+    for name in ("learned", "given"):
+        mine = [(d, e[name]) for d, e in zip(docs, exacts) if d[name]["t2"]["outcome"] != "UNDEFINED"]
+        ps = [p for _, p in mine]
+        total = sum(ps, Fraction(0))
+        pmf, cum, q95 = distribution(ps), Fraction(0), None
+        for q, m in enumerate(pmf):
+            cum += m
+            if cum >= Fraction(95, 100):
+                q95 = q
+                break
+        n_st = sum(len(d[name]["statements"]) for d, _ in mine)
+        n_wr = sum(1 for d, _ in mine for v in d[name]["statements"].values() if not v["correct"])
+        flat[name] = {"n_defined": len(mine), "n_holds": sum(1 for d, _ in mine if d[name]["t2"]["outcome"] == "HOLDS"),
+                      "sum_p": repr(total.numerator / total.denominator), "q95": q95, "n_statements": n_st, "n_wrong": n_wr,
+                      "pooled_error": frac(Fraction(n_wr, n_st)) if n_st else None}
+    mine = [d for d in docs if d["learned"]["t2"]["outcome"] != "UNDEFINED"]
+    hs = [Fraction(d["arm_s"]["h"]) for d in mine]
+    n_holds = sum(1 for d in mine if d["learned"]["t2"]["outcome"] == "HOLDS")
+    tail = sum(distribution(hs)[n_holds:], Fraction(0))
+    s_block = {"n_defined_t2": len(mine), "n_holds": n_holds, "sum_h": frac(sum(hs, Fraction(0))),
+               "p_at_least": repr(tail.numerator / tail.denominator)}
     sp = [d["spearman"] for d in docs if d["spearman"] is not None]
     srt = sorted(sp)
     med = None if not srt else (srt[len(srt) // 2] if len(srt) % 2 else (srt[len(srt) // 2 - 1] + srt[len(srt) // 2]) / 2)
-    return {"t2": t2, "arms": arms, "nt2": nt2, "pooled": pooled,
+    return {"t2": t2, "arms": arms, "nt2": nt2, "pooled": pooled, "flat": flat, "s": s_block,
             "spearman": {"median": med, "n_defined": len(sp), "n_positive": sum(v > 0 for v in sp),
                          "n_undefined": len(docs) - len(sp)}}
 
@@ -280,14 +361,15 @@ class F3EndToEnd(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="v05s2_f3_"))
         cls.agent = cls.tmp / "agent"
         cls.agent.mkdir()
-        docs, draws = [], []
+        docs, draws, exacts = [], [], []
         for p in sorted((cls.run_dir / "F3_INPUTS").glob("*.json")):
             inp = json.loads(p.read_text(encoding="utf-8"))
-            doc = agent_world(inp)
+            doc, exact = agent_world(inp)
             (cls.agent / f"{inp['world_seed']}.json").write_text(json.dumps(doc), encoding="utf-8")
             docs.append(doc)
             draws.append(inp["draw_index"])
-        (cls.agent / "verdict_table.json").write_text(json.dumps(agent_table(docs, draws)), encoding="utf-8")
+            exacts.append(exact)
+        (cls.agent / "verdict_table.json").write_text(json.dumps(agent_table(docs, draws, exacts)), encoding="utf-8")
 
     @classmethod
     def tearDownClass(cls):
@@ -323,6 +405,33 @@ class F3EndToEnd(unittest.TestCase):
         finally:
             path.write_text(saved, encoding="utf-8")
         self.assertTrue(CMP.compare_dirs(self.run_dir, self.agent)["all_equal"])
+
+    def test_the_interpretation_fields_are_really_compared(self):
+        path = self.agent / "930000.json"
+        saved = path.read_text(encoding="utf-8")
+        try:
+            doc = json.loads(saved)
+            doc["arm_s"]["outcomes"][3] = "FAILS" if doc["arm_s"]["outcomes"][3] == "HOLDS" else "HOLDS"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            res = CMP.compare_dirs(self.run_dir, self.agent)
+            d = [x for x in res["disagreements"] if x["field"] == "arm_s/outcomes/3"]
+            self.assertEqual(len(d), 1)
+            self.assertEqual((d[0]["affected_tests"], d[0]["affects_verdict"], d[0]["affects_interpretation"]),
+                             (["interpretation"], False, True))
+        finally:
+            path.write_text(saved, encoding="utf-8")
+        self.assertTrue(CMP.compare_dirs(self.run_dir, self.agent)["all_equal"])
+
+    def test_the_agent_numbers_for_s_o_and_the_flat_profile_exist_and_are_shaped(self):
+        doc = json.loads((self.agent / "930000.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(doc["arm_s"]["outcomes"]), 20)
+        self.assertIn(doc["arm_o"]["outcome"], ("HOLDS", "FAILS", "UNDEFINED"))
+        self.assertEqual(sorted(doc["flat_profile"]), ["given", "learned"])
+        table = json.loads((self.agent / "verdict_table.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(table["flat"]["learned"]),
+                         ["n_defined", "n_holds", "n_statements", "n_wrong", "pooled_error", "q95", "sum_p"])
+        self.assertEqual(sorted(table["s"]), ["n_defined_t2", "n_holds", "p_at_least", "sum_h"])
+        self.assertIn("O", table["arms"])
 
     def test_the_run_is_the_sources_a_real_estimator_counts(self):
         # the F3 inputs carry D_derive reports only, and the agent's n_s adds up to their number

@@ -7,7 +7,10 @@ plus : the statement degrees of the learned system on a v0.5 development world a
 minus: plus with the degree-reversal twin NT2 (every degree x replaced by 1 - x; the flags stay).
 criterion: audit.v05.gate.common.judge_t2, which calls the T-2 function of the runner (Layer 2) on arrays collected and judged
            separately.
-control (K4): in plus, every statement of the top band is made wrong with probability 1/2.
+controls (K4): worsen_top_band: in plus, every statement of the top band is made wrong with probability 1/2;
+               low_rate_conflict: in plus, the statements in degree order (a stable sort, ties in array order), the last
+               ceil(0.05 n) wrong and all others correct. It stands where PREREG 6.3 would have a second minus world: Truth_Gate
+               v0.5.1 runs one minus world only.
 
 Run it with audit/v05/gate/certify.py (it imports the audit modules before the leak guard is armed).
 """
@@ -28,7 +31,8 @@ STUDY = Study(
                    "reverse while the correctness flags stay",
         ),
     },
-    controls=[Control("worsen_top_band", ["T-2"], transform=G.worsen_top_band)],
+    controls=[Control("worsen_top_band", ["T-2"], transform=G.worsen_top_band),
+              Control("low_rate_conflict", ["T-2"], transform=G.low_rate_conflict)],
     budget=Budget(samples=100),
     targets=Targets(),
 )

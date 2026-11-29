@@ -412,6 +412,37 @@ class PreFreezeTests(GitRepoCase):
         put(self.root, PC.SPEC_REL, "\n".join(["# t", PC.SPEC_FROZEN_STATUS_LINE, "", ""]) + "\n")
         self.assertTrue(PC.check_status_line(self.root))
 
+    def test_line_four_must_be_empty_in_both_files(self):
+        # R1-15: the status block is one line, followed by an empty line
+        ok_prereg = ["# t", "", PC.FROZEN_STATUS_LINE, ""]
+        ok_spec = ["# t", "", PC.SPEC_FROZEN_STATUS_LINE, ""]
+        put(self.root, PC.PREREG_REL, "\n".join(ok_prereg) + "\n")
+        put(self.root, PC.SPEC_REL, "\n".join(ok_spec) + "\n")
+        self.assertEqual(PC.check_status_line(self.root), [])
+        self.assertEqual(PC.EMPTY_LINE_NO, 4)
+        # a second status line (the draft-2 layout) in either file
+        put(self.root, PC.SPEC_REL, "\n".join(["# t", "", PC.SPEC_FROZEN_STATUS_LINE, "- the next line", ""]) + "\n")
+        problems = PC.check_status_line(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(f"line 4 of {PC.SPEC_REL} is not empty", problems[0])
+        put(self.root, PC.SPEC_REL, "\n".join(ok_spec) + "\n")
+        put(self.root, PC.PREREG_REL, "\n".join(["# t", "", PC.FROZEN_STATUS_LINE, "  ", "text"]) + "\n")  # blanks are not empty
+        problems = PC.check_status_line(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(f"line 4 of {PC.PREREG_REL} is not empty", problems[0])
+        # a file that ends on the status line has no line 4 at all
+        put(self.root, PC.PREREG_REL, "\n".join(["# t", "", PC.FROZEN_STATUS_LINE]))
+        self.assertTrue(any("is not empty" in p and "<no such line>" in p for p in PC.check_status_line(self.root)))
+        # the command line refuses it too
+        put(self.root, PC.SPEC_REL, "\n".join(["# t", "", PC.SPEC_FROZEN_STATUS_LINE, "x", ""]) + "\n")
+        put(self.root, PC.PREREG_REL, "\n".join(ok_prereg) + "\n")
+        self.assertEqual(PC.main(["--status", "--repo", str(self.root)]), 1)
+
+    def test_the_real_files_have_an_empty_fourth_line_today(self):
+        # draft 3: one status line, then an empty line (the frozen line itself is still refused, line 3)
+        problems = PC.check_status_line(ROOT)
+        self.assertFalse([p for p in problems if "is not empty" in p], problems)
+
     def test_the_draft_headers_are_refused(self):
         draft = "**Status: DRAFT 1, not frozen.** Written today."
         put(self.root, PC.PREREG_REL, "\n".join(["# t", "", draft, ""]) + "\n")
@@ -423,10 +454,10 @@ class PreFreezeTests(GitRepoCase):
 
     def test_the_banned_words_and_their_casing_and_window(self):
         for text, banned in (("Not Frozen yet", True), ("a draft is fine", False), ("DRAFT", True)):
-            put(self.root, PC.PREREG_REL, "\n".join(["# t", "", PC.FROZEN_STATUS_LINE, text, ""]) + "\n")
+            put(self.root, PC.PREREG_REL, "\n".join(["# t", "", PC.FROZEN_STATUS_LINE, "", text, ""]) + "\n")  # line 4 stays empty
             put(self.root, PC.SPEC_REL, "\n".join(["# t", "", PC.SPEC_FROZEN_STATUS_LINE, ""]) + "\n")
             self.assertEqual(bool(PC.check_status_line(self.root)), banned, text)
-        lines = ["# t", "", PC.FROZEN_STATUS_LINE] + ["ok"] * 9 + ["DRAFT"]  # line 13 is outside the 12-line window
+        lines = ["# t", "", PC.FROZEN_STATUS_LINE, ""] + ["ok"] * 8 + ["DRAFT"]  # line 13 is outside the 12-line window
         put(self.root, PC.PREREG_REL, "\n".join(lines) + "\n")
         self.assertEqual(PC.check_status_line(self.root), [])
         put(self.root, PC.PREREG_REL, "\n".join(lines[:11] + ["DRAFT"]) + "\n")  # line 12 is inside

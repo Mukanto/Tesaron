@@ -1,0 +1,155 @@
+{
+ "counts": {
+  "blocking": 1,
+  "major": 5,
+  "minor": 12,
+  "total": 18
+ },
+ "findings": [
+  {
+   "id": "R1-1",
+   "severity": "blocking",
+   "where": "PREREG §2 'The tautology question' and expected-verdict paragraph; §4 HOLDS wording and meaning row 1",
+   "quote": "T-2 is not decided by definition. ... Whether the system can learn its own degrees from rule conflicts is the open part. ... with source degrees learned from consistency with the rules.",
+   "reason": "Three mechanisms order correctness by degree for any assignment of degrees to sources, with no learning. (1) Max over agreeing reporters: a true base fact has about 3.4 D_derive reporters and a false atom about 0.13 (§2), so with any distinct source degrees the degree rises with agreement and agreement means correct. Truth-free on development worlds 930000-930019 (m = 4): Spearman(degree, reports on its side) over observed relation statements is 0.428 with the learned d_s and 0.412 when the same d_s are randomly permuted among sources; multi-reporter minus single-reporter mean degree is 0.049 and 0.046. (2) Min over premises: derived statements are about half the population (median 151 of 330); a min over more premises is lower for any degrees, and more premises means more chances of a wrong one (v0.4 D-R5: a false conclusion needs a false premise). (3) Class typicalities, ordered by construction (§2). No arm separates learning from structure, so a HOLDS cannot answer the open part, yet the HOLDS sentence and meaning table attribute the ordering to learned degrees. This leaves unanswered the checklist item 'Directional hypotheses are identified' and protocol rule 15. A permuted-degree arm is informative: permuting d_s moves about half of the statements to another band (same-band share 0.46-0.53).",
+   "fix": "In stage-2 code (runner/arms.py, pipeline.py), so stage-1 hashes stay valid: add arm S (K = 20 random permutations of the 8 learned d_s over the sources per test world, seeded from the salted role 'perm', e.g. i = 20*draw + k; report h_w = share of permutations that HOLD and sum h_w) and arm E (all sources at the median d_s). Pre-register a rule tying the reading to S, e.g. the attribution in the HOLDS sentence and meaning row 1 are printed only if n_holds exceeds sum h_w by a one-sided 5% Poisson-binomial or paired sign test; otherwise state that the same ordering appears with degrees assigned at random. Or make learned-vs-S the primary test. Add S and E to §3.4, §4, §5 (new interpretation), §6.1/F3 (instructions, schema, compare map); list mechanisms 1-3 under the tautology question in §2."
+  },
+  {
+   "id": "R1-2",
+   "severity": "major",
+   "where": "PLAN §2 (counterfactual per report); PREREG §3.1 population; audit/v05/estimator.py",
+   "quote": "A report is blamed only if a conflict depends on it",
+   "reason": "The same D_derive reports set the source degrees and are scored. A conflict implies a false premise (true rules), so implicated reports are enriched in wrong ones; each lowers its own source's d_s and therefore its own statement, putting wrong statements into lower bands mechanically even if all sources were equally reliable. Truth-free on development worlds 930000-930019: median 39 implicated reports per world; median 15.5 observed statements per world carry an implicated report on their own side (about 4% of all statements, about 10% of observed relation statements), plus derived statements resting on blamed reports. The in-sample use is not stated.",
+   "fix": "Add a no-verdict arm O (own blame removed): report r of source s gets d_s^(-r) = (n_s - c_s + [r implicated]) / (n_s + 1); a relation unit's mu+ / mu- is the max of these per-report degrees; everything else as T-2. Report it next to T-2 (learned) and add it to F3. State in §2 that learned degrees are evaluated in-sample and list self-blame among the factors toward HOLDS."
+  },
+  {
+   "id": "R1-3",
+   "severity": "major",
+   "where": "PREREG §2 factors ('Sampling noise'); §6.3 malformed-input paragraph; §4 qualifier",
+   "quote": "Where the error is nearly flat across bands, a world fails often. ... T-2's power to reject a flat error profile lies in the aggregate rule (§3.3), not in a single world.",
+   "reason": "'Not less often correct within 1/20' is met by a flat profile; whether noise makes a world fail depends on the unknown base error p. With the density study's 100 band-size triples (m = 4, learned) and synthetic flags wrong with probability p independent of degree: per-world HOLDS rate r and P(aggregate HOLDS at 50 defined worlds) = 0.99/1.00 at p = 0.02, 0.93/0.86 at 0.05, 0.85/0.19 at 0.08, 0.80/0.04 at 0.10, 0.74/0.004 at 0.15. Below about 8% statement error T-2 HOLDS with uninformative degrees. The twin catches this only as a parenthetical qualifier that changes neither the verdict nor the meaning. Tie-induced uneven bands (e.g. 53/148/98, 90/322/236) change the noise from world to world.",
+   "fix": "Pre-register a flat-profile benchmark computed after the run from each world's band sizes and number of wrong statements: P_w = P(HOLDS) when the wrong statements are spread at random (exact multivariate hypergeometric; F3 can recompute it). Report sum P_w next to n_holds and print each system's pooled base error next to the verdict. If n_holds does not exceed the one-sided 95% Poisson-binomial quantile of the P_w, add 'the observed ordering is not distinguishable from a flat error profile at this error rate' and do not print meaning row 1. Give the twin count a threshold with the same effect, or replace it by the benchmark. Correct the two quoted sentences (true only for base error above about 0.1)."
+  },
+  {
+   "id": "R1-4",
+   "severity": "major",
+   "where": "PREREG §2 'No pilot'; tests/test_v05s2_common.py:50-62; tests/test_v05s2_run.py; tests/test_v05s2_f3.py:220; audit/v05/runner/pipeline.py:92-98",
+   "quote": "nobody computes, reads, prints, stores or reports ... an estimator-versus-reliability comparison on any v0.5 world, development worlds included",
+   "reason": "make_run and test_v05s2_run run run_v05.run_test on development worlds 930000-930001 with a synthetic truth function, but world_result calls spearman_of(work), which reads work.context.support (the true reliabilities) regardless of the truth function. The real Spearman values and their median are written to temporary PER_WORLD.json / VERDICTS.json. The F3 test agent recomputes the same value from the real given_support, and compare checks they agree. The designer's 895-test run therefore computed and stored these values, and so did the reviewer's v0.5 test run (not opened; temporary folder empty afterwards).",
+   "fix": "Pass the reliabilities to spearman_of as an argument that only the real runner supplies, or run the end-to-end tests with replace(context, support=synthetic); overwrite given_support in the F3 inputs with synthetic values before the test agent runs; add a test that fails if a test path compares d_s with a world's true reliabilities; disclose in §2 what was computed, on which worlds, and that nobody read it."
+  },
+  {
+   "id": "R1-5",
+   "severity": "major",
+   "where": "PREREG §6.3 'Malformed input is not judged'; audit/v05/gate/common.py:114-139; audit/v05/gate/t2.cert.json",
+   "quote": "the judge returns FAILS when a degree lies outside (0, 1] or a flag is not 0 or 1 ... Without this rule the gate's noise probe found T-2 not falsifiable",
+   "reason": "K5's noise probe (N(0,1) degrees and flags) and zero probe (degrees 0) are rejected by well_formed, so noise and zeros hold 0/100 in the certificate for that reason only. Without the rule zeros would abstain and noise would hold about 0.6. GATE.md lists this as a known weakness (a criterion that recognises the generic probes evades K5). The vacuity check is passed by a domain filter, and the per-world criterion's real weakness against an in-domain flat profile (R1-3) is untested.",
+   "fix": "Declare an in-domain null world in t2_study.py (plus's real degrees, flags wrong at a fixed rate independent of degree, e.g. 0.05 and 0.15) so K5_HOLDS_ON_NULL tests the claim in-domain; add a criterion judging the aggregate rule (50 sampled development band structures, Wilson with 16-world minimum) so the gate certifies the rule that carries the verdict; say in §6.3 that noise and zeros are refused by the domain check; if the per-world criterion fails against a low-rate null, record it rather than filter it."
+  },
+  {
+   "id": "R1-6",
+   "severity": "major",
+   "where": "PREREG §4 meaning table and Spearman sentence; audit/v05/runner/report.py:55-67, :138",
+   "quote": "the system cannot learn them from rule conflicts here ... Ordering fails even with the given degrees ... Learned degrees order better than true reliabilities ... (descriptive, computed after the verdict)",
+   "reason": "'Cannot learn' and 'fails' contradict the draft's own rule that a FAILS does not show the rate is below 0.80. 'R fails' is really 'R did not reach the bound', and the code maps R with fewer than 16 defined worlds to the same row. 'Order better' is a comparative claim with no pre-registered paired comparison. The Spearman value is computed in world_result before build_verdicts, not after the verdict.",
+   "fix": "Reword in not-demonstrated language (row 2: 'Ordering holds with the given degrees; with the learned degrees it was not demonstrated here. This does not show that the system cannot learn its degrees.'; row 3: 'demonstrated with neither'; row 4: no comparison was pre-registered); add a row for R insufficient; pre-register a paired test (e.g. McNemar) or drop the comparative claim; drop 'computed after the verdict' or compute Spearman after build_verdicts; with R1-1, drop the attribution to learned degrees from the HOLDS sentence unless arm S separates."
+  },
+  {
+   "id": "R1-7",
+   "severity": "minor",
+   "where": "PREREG §2 factors list, plan/spec/code row and density row; PLAN §0",
+   "quote": "No v0.5 world reuses a seed of v0.3, D or P.",
+   "reason": "(1) The factors toward FAILS omit the most direct prior evidence about a conflict-based learner: P-R1 (0.215 of new wrong facts are in a conflict), P-R4 (the cut removed about two correct facts per wrong one) and v0.4's inference that conflict detection is limited to the exposed fifth. (2) Development worlds 930000+ reuse v0.3's development seeds and encoder seeds; q enters only report generation, so rules, truth, classes and features equal those of the worlds Study D read. (3) The tests row covers only stage-1 tests; 'smallest band of median 102 (minimum 53)' is the learned system's (given: 98.5, minimum 64).",
+   "fix": "Add P-R1, P-R4 and the v0.4 inference to the factors toward FAILS, and the mechanisms of R1-1/R1-2 to those toward HOLDS; correct or qualify the PLAN sentence, or move development worlds to a fresh range; update the two rows."
+  },
+  {
+   "id": "R1-8",
+   "severity": "minor",
+   "where": "PREREG §6.1 F5; audit/v05/runner/controls.py:225-239",
+   "quote": "for each grid α (0.95, …, 0.50) and k = 0, the unchanged decoder's verdict on every vocabulary atom",
+   "reason": "S-14 and §1 claim that the degree is the highest α at which the decoder makes the statement; degrees are off-grid (d_s fractions, typicalities). The claim holds in theory, but F5 never runs the decoder at a statement's own degree.",
+   "fix": "Run F5 at every distinct initial degree >= 0.50 and at math.nextafter(t, 2) for each, both systems (about 25 levels per world)."
+  },
+  {
+   "id": "R1-9",
+   "severity": "minor",
+   "where": "SPEC_v0.5 S-14 statement rule; audit/v05/statements.py:96-102",
+   "quote": "(T, s⁺) if s⁺ > s⁻, (F, s⁻) if s⁻ > s⁺, none if they are equal",
+   "reason": "When both channels survive, the statement takes degree s+ regardless of s- (truth-free: median 34.5 such statements per development world, about 10%). Tied learned d_s (23 of 100 density worlds) make s+ = s- on some contested atoms and remove their statements; continuous reliabilities almost never do, so the populations of the two systems differ in a structured way.",
+   "fix": "State the contested-atom rule in §3.1; report per system the number of contested statements and of atoms lost to ties (truth-free); optionally add a no-verdict arm without contested atoms."
+  },
+  {
+   "id": "R1-10",
+   "severity": "minor",
+   "where": "audit/v05/runner/run_v05.py:255-259, :306-307",
+   "quote": "def run_test(core, salt, out, n_test=N_TEST, sd=None, truth_of=default_truth_of, ...)",
+   "reason": "run_test uses the real truth by default, accepts any seed function and does no chain check itself (only main does); run_test('dev', None, out, sd=seeder('dev')) gives real T-2 outcomes on development worlds.",
+   "fix": "Remove the default truth_of, or let run_test call chain.real_preconditions whenever the real truth is used."
+  },
+  {
+   "id": "R1-11",
+   "severity": "minor",
+   "where": "audit/v05/runner/run_v05.py:68-72, :89-94 (IMPLEMENTER_INTERPRETATIONS)",
+   "quote": "n = the worlds where T-2 is defined and NT2's outcome is HOLDS; the number of worlds where both hold is kept next to it ... and not used for the sentence or the qualifier",
+   "reason": "report.py:127-134 now uses n_both for the qualifier and the sentence's m, and draft 2 moved the paths. The stale text is written into RUN_META.json and the development output, contradicting the code.",
+   "fix": "Update both entries."
+  },
+  {
+   "id": "R1-12",
+   "severity": "minor",
+   "where": "audit/v05/f3/compare.py:44-46; PREREG §6.1 resolution; §3.4 arms D and L",
+   "quote": "the arm, pooled and Spearman fields map to \"none\"",
+   "reason": "The given system's T-2 (R) chooses the meaning row printed with the verdict (report.py:138), yet an F3 disagreement in R triggers no second agent. §3.4 does not state that D's and L's bands are computed within the sub-population (only the implementer interpretations and INSTRUCTIONS_F3.md do).",
+   "fix": "Map given/t2 and arms/R to an 'interpretation' class that triggers the same resolution without touching the verdict; state sub-population bands in §3.4."
+  },
+  {
+   "id": "R1-13",
+   "severity": "minor",
+   "where": "PLAN §7 versus PREREG §7; PLAN header",
+   "quote": "seeds from v0.3's salted formula with new role names",
+   "reason": "PREREG uses v0.3's role names world-test and enc-test (seeds still differ by core hash and salt). Arms B2, B5, Z, C and U, NT2 and F1-F5 were added after the plan. §10 lists changes from v0.3, not from the plan, although the plan says deviations are reported.",
+   "fix": "Add a 'changes from the plan' table to §10."
+  },
+  {
+   "id": "R1-14",
+   "severity": "minor",
+   "where": "audit/v05/t2.py:227-243; PREREG §6.3 density reproduction; §8 step 5",
+   "quote": "\"holds\": n_def > 0 and bound >= WILSON_THRESHOLD",
+   "reason": "Stage-1 t2.aggregate has no 16-world minimum (13 of 13 gives a bound of 0.828); the runner uses arms.wilson_row and report.verdict_of, which are correct, but the frozen t2.py shows a different rule. Any review fix to a stage-1 file changes the density study's code_sha256 and forces a rerun; m = 4 sits exactly on the criterion (median 5/1), and §8 says nothing about this case.",
+   "fix": "Name the functions that carry the verdict in §6; add to §8 that a stage-1 change triggers a density rerun and a fresh application of its rule before the freeze (truth-free quantities only); implement R1-1/R1-2 in stage 2."
+  },
+  {
+   "id": "R1-15",
+   "severity": "minor",
+   "where": "PREREG §8 step 6; audit/v05/runner/prefreeze_check.py:158-176",
+   "quote": "this file's status block is replaced by",
+   "reason": "The status block is lines 3-4; the check verifies line 3 only, so line 4 ('The gate certificate and the blind reviews follow; …') would survive unnoticed. The full-suite pass is an operator step.",
+   "fix": "Replace and check lines 3-4, or move line 4 into §10; optionally let the pre-freeze check record a suite run."
+  },
+  {
+   "id": "R1-16",
+   "severity": "minor",
+   "where": "PREREG §8 steps 8-10; audit/run_v02.py:150-156 (check_pushed)",
+   "quote": "exactly one commit touches the manifest; it is the freeze commit and on origin/main",
+   "reason": "The runner checks ancestry against the local remote-tracking ref, which git update-ref sets without a push (the chain tests do this). Nothing records a test run that is later discarded ('the first complete run is the result' is conduct). The freeze-before-salt order itself is secure, since the salt names the freeze commit.",
+   "fix": "Have the operator send the SHA-256 of VERDICTS.json to the Independent session at once after the run, recorded next to the salt; have the Independent session confirm the freeze commit on the public remote before drawing the salt."
+  },
+  {
+   "id": "R1-17",
+   "severity": "minor",
+   "where": "PREREG §2 expected verdict; §5 I-9",
+   "quote": "an outcome cannot be attributed to one of them alone",
+   "reason": "q enters only report generation and reliabilities have their own stream, so the same test seeds at m = 1 give worlds with identical rules, truth, classes and features. A paired no-verdict arm at m = 1 would separate the world change from the system change (protocol rule 8).",
+   "fix": "Add such an arm (learned and given, definedness reported), or state why it is left out."
+  },
+  {
+   "id": "R1-18",
+   "severity": "minor",
+   "where": "audit/v05/runner/pipeline.py:65; audit/v05/estimator.py module docstring",
+   "quote": "estimate_support(reports, enc_given.units, context.rules, context.vocabulary, sources)",
+   "reason": "units includes the given encoding's relation units, whose degrees are the true reliabilities; _evidence reads only class units, so the estimator is truth-free (checked by reading the code and by a test), but defence in depth would pass class units only. The cone proof is correct; its precise form is that every derivation of a cone fact from F uses only cone facts (the docstring says some derivation does, which suffices but is looser).",
+   "fix": "In pipeline.build_work, the gate and future outer loops, pass only class units; optionally tighten the docstring when stage 1 is next touched."
+  }
+ ],
+ "readiness": "Not ready to freeze. R1-1 must be fixed first: as drafted, a HOLDS is expected from the system's structure whatever the learned degrees are, so the verdict cannot speak to the question the draft calls open. Once R1-1 and the major findings R1-2 to R1-6 are fixed (no-learning control with a pre-registered reading, own-blame-free arm, flat-profile benchmark, test suite free of reliability comparisons, in-domain null or aggregate gate, reworded meaning table), the draft is in good shape for blind review 2 and the freeze. The code otherwise implements §3 and §6 faithfully and the freeze machinery is sound. All fixes fit in stage-2 files and the text, so the density study's hashes stay valid."
+}

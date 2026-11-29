@@ -2,8 +2,9 @@
 
 Per world one JSON document with the seeds, the entities, the vocabulary, the rules, the D_derive report rows, the class units
 (atom, mu_pos as the repr of the float, status), the given support (the true reliabilities as the context carries them, repr of
-the floats), the world's truth of every vocabulary atom, and the floor 0.50 and alpha_e 0.7. It holds no run result: no d_s,
-statement, band, outcome or verdict. `audit/v05/f3/INSTRUCTIONS_F3.md` says what the agent computes from it.
+the floats), the world's truth of every vocabulary atom, the 20 permutations of arm S (data: lists of source indices, `permutation[i]` being the
+index, in the sorted `sources`, of the source whose learned d_s source i gets), and the floor 0.50 and alpha_e 0.7. It holds no run
+result: no d_s, statement, band, outcome or verdict. `audit/v05/f3/INSTRUCTIONS_F3.md` says what the agent computes from it.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ def f3_input(work, record, truth_fn) -> dict:
                            for r in work.reports],
         "class_units": class_units,
         "given_support": {s: repr(ctx.support[s].value) for s in sorted(ctx.support)},
+        "permutations": [list(perm) for perm in work.permutations],
         "truth": {str(a): bool(truth_fn(a)) for a in sorted(ctx.vocabulary)},
         "floor": "0.5", "alpha_e": repr(ALPHA_E),
     }

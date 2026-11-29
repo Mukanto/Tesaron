@@ -44,6 +44,43 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(int(plus["correct"].sum()), len(d) - int(sum(1 for f in flags if not f)))  # the input is not changed
         self.assertIs(G.judge_t2(plus), True)
 
+    def test_the_low_rate_conflict_control_marks_the_last_five_percent_in_degree_order(self):
+        for n in (100, 150, 201, 333):
+            d = degrees(n)
+            plus = G.collect_t2(d, G.synthetic_flags(d))
+            out = G.low_rate_conflict(plus, np.random.default_rng(1))
+            k = -(-n // 20)  # ceil(0.05 n)
+            wrong = [i for i in range(n) if out["correct"][i] == 0]
+            self.assertEqual(wrong, list(range(n - k, n)))  # distinct ascending degrees: the last k are the highest
+            self.assertIs(G.judge_t2(out), False)  # 5% wrong, all in the top band: e_2 = 0.15 against e_1 = 0
+            self.assertIs(G.judge_t2(plus), True)  # the input is not changed
+            self.assertEqual(int(plus["correct"].sum()), n - int(sum(1 for f in G.synthetic_flags(d) if not f)))
+
+    def test_the_low_rate_control_orders_by_degree_with_ties_in_array_order(self):
+        # degrees in a shuffled order with ties: the wrong ones are the highest degrees, ties broken by array index (stable sort)
+        d = [0.9, 0.5, 0.9, 0.7, 1.0, 0.9, 0.6, 0.9, 1.0, 0.8] * 4  # n = 40, ceil(0.05 n) = 2
+        out = G.low_rate_conflict(G.collect_t2(d, [True] * 40), np.random.default_rng(1))
+        order = sorted(range(40), key=lambda i: d[i])  # Python's stable sort: ties stay in array order
+        wrong = [i for i in range(40) if out["correct"][i] == 0]
+        self.assertEqual(wrong, sorted(order[-2:]))
+        self.assertTrue(all(d[i] == 1.0 for i in wrong))
+        top = [i for i in range(40) if d[i] == 1.0]
+        self.assertEqual(wrong, top[-2:])  # the last two statements of degree 1.0 by array position
+        self.assertEqual(G.LOW_RATE, Fraction(5, 100))
+
+    def test_the_low_rate_control_ignores_the_rng_and_survives_a_heavy_top_tie_group(self):
+        d = degrees(120)
+        plus = G.collect_t2(d, G.synthetic_flags(d))
+        a = G.low_rate_conflict(plus, np.random.default_rng(1))
+        b = G.low_rate_conflict(plus, np.random.default_rng(2))
+        self.assertTrue(np.array_equal(a["correct"], b["correct"]))
+        self.assertEqual(int((a["correct"] == 0).sum()), 6)
+        # a heavy top tie group does not remove the errors (the rule "wrong iff u >= 0.95" would): 30 of 120 tie at the top
+        tied = [0.5 + i / 400 for i in range(90)] + [1.0] * 30
+        out = G.low_rate_conflict(G.collect_t2(tied, [True] * 120), np.random.default_rng(1))
+        self.assertEqual(int((out["correct"] == 0).sum()), 6)
+        self.assertTrue(all(tied[i] == 1.0 for i in range(120) if out["correct"][i] == 0))
+
     def test_the_synthetic_flags_use_the_exact_threshold_u_below_0_15(self):
         d = degrees(100)  # distinct: u = (2 i + 1) / 200 < 0.15  <=>  i < 14.5
         flags = G.synthetic_flags(d)
@@ -171,15 +208,17 @@ class StudyTests(unittest.TestCase):
             raise unittest.SkipTest(f"truth_gate is not importable: {exc}")
         cls.certify, cls.study = certify, t2_study.STUDY
 
-    def test_the_study_declares_one_criterion_two_worlds_one_control_and_100_samples(self):
+    def test_the_study_declares_one_criterion_two_worlds_two_controls_and_100_samples(self):
         s = self.study
         self.assertEqual([c.id for c in s.criteria], ["T-2"])
         self.assertIs(s.criteria[0].fn, G.judge_t2)
         self.assertEqual(sorted(s.worlds), ["minus", "plus"])
         self.assertEqual(s.worlds["minus"].derived_from, "plus")
         self.assertIn("1 - x", s.worlds["minus"].change)
-        self.assertEqual(len(s.controls), 1)
-        self.assertEqual(s.controls[0].criteria, ["T-2"])
+        self.assertEqual([c.id for c in s.controls], ["worsen_top_band", "low_rate_conflict"])
+        self.assertIs(s.controls[0].transform, G.worsen_top_band)
+        self.assertIs(s.controls[1].transform, G.low_rate_conflict)
+        self.assertTrue(all(c.criteria == ["T-2"] for c in s.controls))
         self.assertEqual(s.budget.samples, 100)
 
     def test_the_driver_ids_paths_and_tag(self):

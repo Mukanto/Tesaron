@@ -17,6 +17,10 @@ correctness of any statement is computed anywhere in this module; nothing here t
   judge: `judge_t2`, which calls `audit.v05.runner.arms.band_outcome` with the T2 arm's specification: the function that Layer 2
          (the runner) uses for every world, with the arrays collected and judged separately.
   control (K4): in plus, every statement of the top band is made wrong with probability 1/2.
+  control low_rate_conflict (K4): plus's degrees with about 5% of the statements wrong, all among the highest degrees: the statements
+         in degree order (a stable sort by degree, ties in the order of the collected arrays, which is the statements' atom order),
+         the last ceil(0.05 n) wrong and all others correct (PREREG 6.3). It is a control, not a world: Truth_Gate v0.5.1 runs one
+         minus world only. The rule "wrong iff u >= 0.95" would leave no statement wrong when the top tie group exceeds a tenth.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from audit.v05.estimator import derive_reports_of, estimate_support, reencode
 from audit.v05.runner import arms as A
 from audit.v05.runner import twin as TW
 from audit.v05.runner.pipeline import SystemData
+from audit.v05.runner.variants import class_units_of
 from audit.v05.t2 import midrank_u
 from audit.v05.worlds import build_v05, check_valid_v05
 from tesaron.worlds import WorldGenerationError
@@ -37,6 +42,7 @@ M = 4
 DEV_LOW, DEV_HIGH = 930000, 930200  # numpy integers(low, high): world seeds 930000..930199
 ENC_OFFSET = 10000
 WRONG_BELOW = Fraction(15, 100)  # the plus world: a statement is wrong iff u < 0.15
+LOW_RATE = Fraction(5, 100)  # the low_rate_conflict control: the last ceil(0.05 n) statements in degree order are wrong
 MAX_SKIPS = 500
 COUNTS = {"accepted": 0, "skipped_undefined": 0}  # definedness only
 
@@ -61,7 +67,7 @@ def dev_degrees(world_seed: int):
             _DEGREES[world_seed] = None
             return None
         reports = derive_reports_of(world, enc)
-        support, _ = estimate_support(reports, enc.units, ctx.rules, ctx.vocabulary, sorted(ctx.support))
+        support, _ = estimate_support(reports, class_units_of(enc.units), ctx.rules, ctx.vocabulary, sorted(ctx.support))
         learned = reencode(world, ctx, enc, support)
         _DEGREES[world_seed] = SystemData.of(learned, ctx).degrees
     return _DEGREES[world_seed]
@@ -129,4 +135,19 @@ def worsen_top_band(d: dict, rng: np.random.Generator) -> dict:
     for i, b in enumerate(bands):
         if b == 2 and rng.random() < 0.5:
             out["correct"][i] = 0
+    return out
+
+
+def low_rate_conflict(d: dict, rng: np.random.Generator) -> dict:
+    """The low-rate-conflict control (PREREG 6.3): the statements in degree order, a stable sort by degree (ties stay in the order of
+    the arrays, i.e. the statements' atom order); the last ceil(0.05 n) are wrong and all others correct. The rng is not used: the
+    rule is deterministic given the degrees."""
+    degrees = [float(x) for x in d["degree"]]
+    n = len(degrees)
+    k = -((-n * LOW_RATE.numerator) // LOW_RATE.denominator)  # ceil(0.05 n), exact integers
+    order = sorted(range(n), key=lambda i: degrees[i])  # Python's sort is stable
+    out = {key: np.array(v, copy=True) for key, v in d.items()}
+    out["correct"][:] = 1
+    for i in order[n - k:]:
+        out["correct"][i] = 0
     return out

@@ -16,15 +16,21 @@ counts as a disagreement is not chosen after the numbers are seen:
   Fields of the run's per-world document that the schema does not list (the controls, the pooled counts, the draw index) are not
   compared.
 
-Every disagreement carries "affected_tests" by this fixed field-to-test map (PREREG section 6.1), and "affects_verdict" =
-bool(affected_tests):
+Every disagreement carries "affected_tests", the classes of this fixed field map (PREREG section 6.1), "affects_verdict" =
+("T-2" in affected_tests) and "affects_interpretation" = ("interpretation" in affected_tests):
+  class "T-2" (every field that feeds T-2's verdict):
   - world_seed, sources (n_s, c_s, d_s), learned.statements and learned.t2                                 -> T-2
   - nt2 (it feeds the qualifier of a HOLDS verdict, PREREG 4) and the table's t2 and nt2 blocks            -> T-2
-  - learned.arms, given (the reference arm R and its arms), sources_c and learned_c (arm C), spearman,
-    the table's arms, pooled and spearman blocks                                                          -> none
-  - a missing or an extra world file, an unreadable document, a missing verdict table                      -> T-2
+  class "interpretation" (the fields that select a printed sentence or a meaning row):
+  - given.statements and given.t2 (the reference arm R), the table's arms/R                                -> interpretation
+  - arm_s (arm S) and the table's s block                                                                  -> interpretation
+  - flat_profile (the flat-profile benchmark) and the table's flat block                                   -> interpretation
+  class "none":
+  - learned.arms, given.arms, sources_c and learned_c (arm C), arm_o (arm O), spearman, the table's other
+    arms (D, L, B2, B5, Z, C, U, O), pooled and spearman blocks                                            -> none
   - an extra field the schema does not know                                                                -> none
-F3_COMPARE.json says what was compared, lists every disagreement, and counts them per test. Exit code 0 iff there is no
+  - a missing or an extra world file, an unreadable document, a missing verdict table                      -> both classes
+F3_COMPARE.json says what was compared, lists every disagreement, and counts them per class. Exit code 0 iff there is no
 disagreement at all, 1 if there is one, 2 on a usage or I/O error.
 """
 
@@ -35,34 +41,47 @@ import json
 import sys
 from pathlib import Path
 
-TESTS = ("T-2",)
+T2, INTERPRETATION = "T-2", "interpretation"
+TESTS = (T2, INTERPRETATION)  # the classes a disagreement can fall in; "none" is the empty tuple
 NON_WORLD_FILES = ("verdict_table",)
-WORLD_FIELDS = ("world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman")
-TABLE_FIELDS = ("t2", "arms", "nt2", "pooled", "spearman")
+WORLD_FIELDS = ("world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman", "arm_s", "arm_o", "flat_profile")
+TABLE_FIELDS = ("t2", "arms", "nt2", "pooled", "flat", "s", "spearman")
 TOLERANCE = 1e-9
-#: world document: first path segment (and, under learned, the second) -> tests the field feeds
-WORLD_MAP = {"world_seed": TESTS, "sources": TESTS, "nt2": TESTS, "sources_c": (), "given": (), "learned_c": (), "spearman": ()}
-LEARNED_MAP = {"statements": TESTS, "t2": TESTS, "arms": ()}
-TABLE_MAP = {"t2": TESTS, "nt2": TESTS, "arms": (), "pooled": (), "spearman": ()}
+#: world document: first path segment (and, under learned and given, the second) -> the classes the field belongs to
+WORLD_MAP = {"world_seed": (T2,), "sources": (T2,), "nt2": (T2,), "sources_c": (), "learned_c": (), "spearman": (), "arm_o": (),
+             "arm_s": (INTERPRETATION,), "flat_profile": (INTERPRETATION,)}
+LEARNED_MAP = {"statements": (T2,), "t2": (T2,), "arms": ()}
+GIVEN_MAP = {"statements": (INTERPRETATION,), "t2": (INTERPRETATION,), "arms": ()}  # t2 is the reference arm R
+TABLE_MAP = {"t2": (T2,), "nt2": (T2,), "arms": (), "pooled": (), "spearman": (), "flat": (INTERPRETATION,), "s": (INTERPRETATION,)}
+TABLE_ARMS_MAP = {"R": (INTERPRETATION,)}  # every other row of the table's arms is "none"
+
+
+def _union(mapping: dict) -> tuple:
+    return tuple(t for t in TESTS if any(t in v for v in mapping.values()))
 
 
 def tests_for_world_path(parts: tuple) -> tuple:
-    """The tests a disagreement at `parts` (the path segments inside one world document) can affect."""
+    """The classes a disagreement at `parts` (the path segments inside one world document) belongs to."""
     if not parts:
         return TESTS
-    if parts[0] == "learned":
-        return LEARNED_MAP.get(parts[1], ()) if len(parts) > 1 else TESTS
+    for head, mapping in (("learned", LEARNED_MAP), ("given", GIVEN_MAP)):
+        if parts[0] == head:
+            return mapping.get(parts[1], ()) if len(parts) > 1 else _union(mapping)
     return WORLD_MAP.get(parts[0], ())
 
 
 def tests_for_table_path(parts: tuple) -> tuple:
-    return TABLE_MAP.get(parts[0], ()) if parts else TESTS
+    if not parts:
+        return TESTS
+    if parts[0] == "arms":
+        return TABLE_ARMS_MAP.get(parts[1], ()) if len(parts) > 1 else _union(TABLE_ARMS_MAP)
+    return TABLE_MAP.get(parts[0], ())
 
 
 def _dis(world, field, run, agent, affected) -> dict:
     affected = sorted(set(affected))
     return {"world_seed": world, "field": field, "run": run, "agent": agent, "affected_tests": affected,
-            "affects_verdict": bool(affected)}
+            "affects_verdict": T2 in affected, "affects_interpretation": INTERPRETATION in affected}
 
 
 def _is_number(x) -> bool:
@@ -172,6 +191,7 @@ def compare_dirs(run_dir: Path, agent_dir: Path) -> dict:
         "n_worlds_agent": len(agent_files),
         "n_disagreements": len(disagreements),
         "n_affecting_verdict": sum(d["affects_verdict"] for d in disagreements),
+        "n_affecting_interpretation": sum(d["affects_interpretation"] for d in disagreements),
         "affected_tests": sorted(t for t, n in by_test.items() if n),
         "n_disagreements_by_affected_test": by_test,
         "all_equal": not disagreements,
@@ -199,8 +219,8 @@ def main(argv=None) -> int:
     except (OSError, ValueError, KeyError) as exc:
         print(f"cannot compare: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
-    print(f"F3: {doc['n_disagreements']} disagreements ({doc['n_affecting_verdict']} affect a verdict: "
-          f"{', '.join(doc['affected_tests']) or 'none'}); wrote {out}")
+    print(f"F3: {doc['n_disagreements']} disagreements ({doc['n_affecting_verdict']} affect the verdict, "
+          f"{doc['n_affecting_interpretation']} an interpretation; classes: {', '.join(doc['affected_tests']) or 'none'}); wrote {out}")
     return 0 if doc["all_equal"] else 1
 
 

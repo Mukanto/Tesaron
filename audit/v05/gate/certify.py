@@ -38,6 +38,7 @@ import audit.v05.worlds  # noqa: F401
 import audit.v05.runner.arms  # noqa: F401
 import audit.v05.runner.pipeline  # noqa: F401
 import audit.v05.runner.twin  # noqa: F401
+import audit.v05.runner.variants  # noqa: F401
 import audit.v05.gate.common  # noqa: F401
 import fractions  # noqa: F401
 import tesaron.belnap  # noqa: F401

@@ -1,5 +1,6 @@
 """v0.5 stage 2: the runner. Development mode has no path to the truth; the test step runs end to end on development worlds with a
-SYNTHETIC truth function (no real correctness is computed); nothing is written before the end; a control disagreement writes nothing."""
+SYNTHETIC truth function and a SYNTHETIC given support (no real correctness is computed, no true reliability is paired with a learned
+degree); nothing is written before the end; a control disagreement writes nothing; the test function has no default truth (R1-10)."""
 
 import inspect
 import json
@@ -14,7 +15,8 @@ from audit.run_v02 import ControlDisagreement, Refused
 from audit.v03.seeds import seeder
 from audit.v04.diagnosis import to_jsonable
 from audit.v05.density import FORBIDDEN_KEY_PARTS, forbidden_keys
-from audit.v05.runner import pipeline, run_v05
+from audit.v05.runner import arms as A
+from audit.v05.runner import pipeline, run_v05, variants
 from audit.v05.worlds import build_v05, check_valid_v05
 from audit.worldset import WorldSetError
 from tesaron.worlds import World, WorldGenerationError
@@ -77,7 +79,15 @@ class DevelopmentModeTests(unittest.TestCase):
         self.assertEqual(doc["forbidden_key_scan"], {"parts": list(FORBIDDEN_KEY_PARTS), "found": []})
         w = doc["worlds"][0]
         self.assertEqual(set(w), {"draw", "world_seed", "enc_seed", "controls", "sizes", "n_distinct_d_s", "d_s_not_all_equal", "seconds"})
-        self.assertEqual(set(w["sizes"]), {"learned", "given", "learned_c", "nt2"})
+        self.assertEqual(set(w["sizes"]), {"learned", "given", "learned_c", "nt2", "arm_s", "arm_o", "contested", "m1"})
+        self.assertEqual(set(w["sizes"]["arm_s"]), {"n_permutations", "n_defined"})
+        self.assertEqual(w["sizes"]["arm_s"]["n_permutations"], 20)
+        self.assertEqual(set(w["sizes"]["arm_o"]), {"n", "n_bands", "band_sizes", "defined"})
+        self.assertEqual(set(w["sizes"]["m1"]), {"valid", "reason", "learned", "given"})
+        self.assertEqual(set(w["sizes"]["contested"]["learned"]), {"n_contested", "n_lost_to_ties"})
+        self.assertEqual(set(doc["definedness"]["defined"]) >= {"arm_o_T2", "arm_s_all_20_defined", "m1_valid",
+                                                                "m1_learned_T2", "m1_given_T2"}, True)
+        self.assertEqual(set(doc["contested_totals"]), {"learned", "given"})
         self.assertEqual(set(w["sizes"]["learned"]["arms"]), {"T2", "D", "L", "B2", "B5", "Z"})
         self.assertEqual(set(w["sizes"]["learned"]["arms"]["T2"]), {"n", "n_bands", "band_sizes", "defined"})
         self.assertEqual((w["draw"], w["world_seed"], w["enc_seed"]), (0, 930000, 940000))
@@ -89,9 +99,11 @@ class DevelopmentModeTests(unittest.TestCase):
 
     def test_the_dev_functions_name_no_truth_function(self):
         tokens = (".truth", "true_atoms", "source_reliabilities", "world_result", "correctness_of", "truth_fn", "truth_of",
-                  "S.correct", "spearman_of", "band_outcome", "band_errors", "twin_outcome")
+                  "S.correct", "spearman_of", "band_outcome", "band_errors", "twin_outcome", "outcome_of", "flat_profile_of")
         for fn in (run_v05.dev_document, run_v05.run_dev, run_v05.generate_valid_v05, run_v05.check_controls,
-                   pipeline.build_work, pipeline.size_document):
+                   pipeline.build_work, pipeline.build_m1, pipeline.size_document, variants.permutations_of,
+                   variants.permuted_support, variants.own_blame_degrees, variants.relation_units,
+                   variants.system_units, variants.statement_counts):
             src = inspect.getsource(fn)
             for token in tokens:
                 self.assertNotIn(token, src, (fn.__name__, token))
@@ -175,7 +187,8 @@ class TestStepTests(unittest.TestCase):
         self.assertEqual((self.out / "PER_WORLD.json").read_bytes(), (again / "PER_WORLD.json").read_bytes())
         self.assertEqual((self.out / "WORLDS.json").read_bytes(), (again / "WORLDS.json").read_bytes())
         doc = json.loads((self.out / "VERDICTS.json").read_text(encoding="utf-8"))
-        self.assertEqual(sorted(doc), ["core_sha256", "n_rejected_draws", "n_test_worlds", "report", "verdict_table", "world_hashes"])
+        self.assertEqual(sorted(doc), ["contested", "core_sha256", "m1", "n_rejected_draws", "n_test_worlds", "report", "verdict_table",
+                                       "world_hashes"])
         self.assertEqual(sorted(doc["world_hashes"]), ["930000", "930001"])
         self.assertEqual(doc["core_sha256"], "dev")
         meta = json.loads((self.out / "RUN_META.json").read_text(encoding="utf-8"))
@@ -193,8 +206,16 @@ class TestStepTests(unittest.TestCase):
     def test_per_world_documents_follow_the_schema_fields(self):
         per = json.loads((self.out / "PER_WORLD.json").read_text(encoding="utf-8"))["worlds"]
         w = per["930000"]
-        for key in ("world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman", "controls", "draw"):
+        for key in ("world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman", "controls", "draw",
+                    "arm_s", "arm_o", "flat_profile", "flat_exact", "m1", "contested", "counts"):
             self.assertIn(key, w)
+        self.assertEqual(sorted(w["arm_s"]), ["h", "outcomes"])
+        self.assertEqual(len(w["arm_s"]["outcomes"]), 20)
+        self.assertEqual(sorted(w["arm_o"]), ["band_sizes", "defined", "errors", "n", "n_bands", "outcome"])
+        self.assertNotIn("arm_e", w)  # the equal-degree arm is dropped (PREREG 3.4)
+        self.assertEqual(sorted(w["flat_profile"]), ["given", "learned"])
+        self.assertEqual(sorted(w["m1"]), ["given", "learned", "reason", "valid"])
+        self.assertEqual(sorted(w["contested"]["given"]), ["n_contested", "n_lost_to_ties"])
         self.assertEqual(sorted(w["learned"]), ["arms", "statements", "t2"])
         self.assertEqual(sorted(w["learned"]["arms"]), ["B2", "B5", "D", "L", "Z"])
         stm = next(iter(w["learned"]["statements"].values()))
@@ -212,7 +233,11 @@ class TestStepTests(unittest.TestCase):
     def test_the_f3_input_holds_the_truth_the_support_and_no_run_result(self):
         doc = json.loads((self.out / "F3_INPUTS" / "930000.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(doc), sorted(["world_seed", "enc_seed", "draw_index", "entities", "sources", "vocabulary", "rules",
-                                              "reports_derive", "class_units", "given_support", "truth", "floor", "alpha_e"]))
+                                              "reports_derive", "class_units", "given_support", "permutations", "truth", "floor",
+                                              "alpha_e"]))
+        self.assertEqual(len(doc["permutations"]), 20)
+        self.assertTrue(all(sorted(p) == list(range(8)) for p in doc["permutations"]))
+        self.assertEqual(doc["permutations"], [list(p) for p in variants.permutations_of(seeder("dev"), doc["draw_index"])])
         self.assertEqual(sorted(doc["truth"]), doc["vocabulary"])
         self.assertEqual(len(doc["sources"]), 8)
         self.assertEqual(set(doc["given_support"]), set(doc["sources"]))
@@ -230,7 +255,8 @@ class TestStepTests(unittest.TestCase):
                     collect(v)
 
         collect(doc)
-        for word in ("d_s", "n_s", "c_s", "band", "outcome", "statements", "implicated", "errors", "derived", "degree"):
+        for word in ("d_s", "n_s", "c_s", "band", "outcome", "outcomes", "statements", "implicated", "errors", "derived", "degree",
+                     "h", "flat_profile"):
             self.assertNotIn(word, keys)
 
     def test_nothing_is_written_when_a_control_disagrees(self):
@@ -239,7 +265,8 @@ class TestStepTests(unittest.TestCase):
         out = tmp / "out"
         with mock.patch.object(run_v05, "run_controls", lambda work, names: {"F1": (False, "planted"), "F2": (True, "")}):
             with self.assertRaises(ControlDisagreement):
-                run_v05.run_test("dev", None, out, n_test=1, sd=seeder("dev"), truth_of=common.fake_truth_of)
+                run_v05.run_test("dev", None, out, n_test=1, sd=seeder("dev"), truth_of=common.fake_truth_of,
+                                 build=common.synthetic_build)
         self.assertFalse(out.exists())
 
     def test_nothing_is_written_when_the_correctness_phase_crashes(self):
@@ -249,15 +276,16 @@ class TestStepTests(unittest.TestCase):
         calls = {"n": 0}
         real = run_v05.world_result
 
-        def crashing(work, truth_fn):
+        def crashing(work, truth_fn, m1_truth_fn=None):
             calls["n"] += 1
             if calls["n"] == 2:
                 raise RuntimeError("boom")
-            return real(work, truth_fn)
+            return real(work, truth_fn, m1_truth_fn)
 
         with mock.patch.object(run_v05, "world_result", crashing):
             with self.assertRaises(RuntimeError):
-                run_v05.run_test("dev", None, out, n_test=2, sd=seeder("dev"), truth_of=common.fake_truth_of)
+                run_v05.run_test("dev", None, out, n_test=2, sd=seeder("dev"), truth_of=common.fake_truth_of,
+                                 build=common.synthetic_build)
         self.assertFalse(out.exists())
 
     def test_the_controls_run_on_all_worlds_before_any_truth_is_asked_for(self):
@@ -275,12 +303,15 @@ class TestStepTests(unittest.TestCase):
             return common.fake_truth_of(world)
 
         with mock.patch.object(run_v05, "run_controls", controls):
-            run_v05.run_test("dev", None, tmp / "out", n_test=2, sd=seeder("dev"), truth_of=truth_of)
-        self.assertEqual(events, ["controls", "controls", "truth", "truth"])
+            run_v05.run_test("dev", None, tmp / "out", n_test=2, sd=seeder("dev"), truth_of=truth_of, build=common.synthetic_build)
+        self.assertEqual(events[:2], ["controls", "controls"])  # the controls of every world come before the first truth function
+        self.assertEqual(set(events[2:]), {"truth"})
+        self.assertGreaterEqual(len(events), 4)  # a truth function per world, and one for each world valid at m = 1
 
     def test_a_real_run_never_overwrites(self):
         with self.assertRaises(Refused):
-            run_v05.run_test("dev", None, self.out, n_test=1, sd=seeder("dev"), truth_of=common.fake_truth_of)
+            run_v05.run_test("dev", None, self.out, n_test=1, sd=seeder("dev"), truth_of=common.fake_truth_of,
+                             build=common.synthetic_build)
 
     def test_reproduce_compares_the_sha256_of_the_two_verdict_files(self):
         tmp = Path(tempfile.mkdtemp(prefix="v05s2_repro_"))
@@ -292,13 +323,149 @@ class TestStepTests(unittest.TestCase):
             shutil.copytree(self.out, out)
 
         with mock.patch.object(run_v05, "check_committed_clean", lambda root, rel: None):
-            info = run_v05.reproduce(tmp, "dev", "dev", test_fn=fake_test)
+            info = run_v05.reproduce(tmp, "dev", "dev", truth_of=common.fake_truth_of, test_fn=fake_test)
             self.assertTrue(info["equal"])
             shutil.rmtree(tmp / "run" / "v05_repro")
             (run_dir / "VERDICTS.json").write_bytes((run_dir / "VERDICTS.json").read_bytes() + b" ")
-            self.assertFalse(run_v05.reproduce(tmp, "dev", "dev", test_fn=fake_test)["equal"])
+            self.assertFalse(run_v05.reproduce(tmp, "dev", "dev", truth_of=common.fake_truth_of, test_fn=fake_test)["equal"])
             with self.assertRaises(Refused):  # run/v05_repro exists
-                run_v05.reproduce(tmp, "dev", "dev", test_fn=fake_test)
+                run_v05.reproduce(tmp, "dev", "dev", truth_of=common.fake_truth_of, test_fn=fake_test)
+
+
+class NoDefaultTruthTests(unittest.TestCase):
+    """R1-10: no path reaches the world's truth by omission. Only `main`'s real test and reproduce paths pass it."""
+
+    def test_the_test_functions_have_a_required_truth_of(self):
+        for fn in (run_v05.run_test, run_v05.evaluate_test, run_v05.reproduce):
+            param = inspect.signature(fn).parameters["truth_of"]
+            self.assertIs(param.default, inspect.Parameter.empty, fn.__name__)
+            self.assertEqual(param.kind, inspect.Parameter.KEYWORD_ONLY, fn.__name__)
+        self.assertFalse(hasattr(run_v05, "default_truth_of"))
+
+    def test_calling_run_test_without_a_truth_function_is_a_type_error(self):
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_notruth_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with self.assertRaises(TypeError):
+            run_v05.run_test("dev", None, tmp / "out", n_test=1, sd=seeder("dev"))
+        self.assertFalse((tmp / "out").exists())
+
+    def test_the_worlds_truth_appears_in_the_source_of_main_only(self):
+        source = inspect.getsource(run_v05)
+        carriers = []
+        for name, obj in inspect.getmembers(run_v05, inspect.isfunction):
+            if obj.__module__ == run_v05.__name__ and ".truth" in inspect.getsource(obj):
+                carriers.append(name)
+        self.assertEqual(carriers, ["main"])
+        self.assertEqual(source.count("world.truth"), 1)
+        self.assertIn("real_truth_of", inspect.getsource(run_v05.main))
+        main_source = inspect.getsource(run_v05.main)
+        self.assertLess(main_source.index("chain.real_preconditions"), main_source.index("real_truth_of"))  # after the chain checks
+
+
+class SentinelTests(unittest.TestCase):
+    """R1-4: a test path never pairs a learned d_s with a world's true reliabilities. The runs use a synthetic given support; the
+    world's `source_reliabilities` (like its truth) raises after validity."""
+
+    def guarded_run(self, tmp, spearman=None):
+        armed = Armed()
+        real_valid = run_v05.check_valid_v05
+        real_documents = run_v05.documents
+
+        def build(ws, es, m):
+            armed.on = False  # building reads the true reliabilities (and generates the truth), as in a real run
+            return common.synthetic_build(ws, es, m)
+
+        def valid(world, ctx, enc):
+            res = real_valid(world, ctx, enc)
+            armed.on = True  # from here on the world's truth and reliabilities are off limits
+            return res
+
+        def documents(core, bundle):
+            armed.on = False  # the canonical hash of the world serialises every attribute: it is not a pairing
+            return real_documents(core, bundle)
+
+        patches = [mock.patch.object(World, "__getattribute__", armed.guard), mock.patch.object(run_v05, "check_valid_v05", valid),
+                   mock.patch.object(run_v05, "documents", documents)]
+        if spearman is not None:
+            patches.append(mock.patch.object(pipeline, "spearman_of", spearman))
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        return run_v05.run_test("dev", None, tmp / "out", n_test=1, sd=seeder("dev"), truth_of=common.fake_truth_of, build=build)
+
+    def test_a_run_with_the_guard_armed_reads_no_reliability_and_pairs_with_the_synthetic_support(self):
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_sentinel_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.guarded_run(tmp)
+        per = json.loads((tmp / "out" / "PER_WORLD.json").read_text(encoding="utf-8"))["worlds"]["930000"]
+        from audit.exact import str_frac
+
+        d_s = [str_frac(per["sources"][s]["d_s"]) for s in sorted(per["sources"])]
+        self.assertEqual(per["spearman"], A.spearman(d_s, list(common.SENTINEL_VALUES)))  # paired with the sentinel values
+        inp = json.loads((tmp / "out" / "F3_INPUTS" / "930000.json").read_text(encoding="utf-8"))
+        self.assertEqual([inp["given_support"][s] for s in sorted(inp["given_support"])], [repr(v) for v in common.SENTINEL_VALUES])
+
+    def test_a_spearman_that_reads_the_true_reliabilities_is_caught(self):
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_sentinel_bad_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+
+        def bad(work):
+            ys = [work.world.source_reliabilities[s] for s in sorted(work.context.support)]  # the true reliabilities
+            return A.spearman([work.record["sources"][s]["d_s"] for s in sorted(work.context.support)], ys)
+
+        with self.assertRaises(AssertionError):
+            self.guarded_run(tmp, spearman=bad)
+        self.assertFalse((tmp / "out").exists())
+
+    def test_the_given_support_of_the_shared_fixtures_is_the_sentinel_not_the_truth(self):
+        world, ctx, enc = common.built(0)
+        self.assertEqual([ctx.support[s].value for s in sorted(ctx.support)], list(common.SENTINEL_VALUES))
+        true = [world.source_reliabilities[s] for s in sorted(ctx.support)]
+        self.assertNotEqual(true, list(common.SENTINEL_VALUES))
+
+
+class M1Tests(unittest.TestCase):
+    def test_arm_m1_builds_the_same_seeds_at_density_one(self):
+        calls = []
+
+        def build(ws, es, m):
+            calls.append((ws, es, m))
+            return common.synthetic_build(ws, es, m)
+
+        m1 = pipeline.build_m1(930000, 940000, build, check_valid_v05)
+        self.assertEqual(calls, [(930000, 940000, 1)])
+        self.assertTrue(m1.valid)
+        self.assertEqual(m1.reason, "")
+        self.assertIsNotNone(m1.learned)
+        res = pipeline.m1_result(m1, common.fake_truth_of(m1.world))
+        self.assertEqual(sorted(res), ["given", "learned", "reason", "valid"])
+        for name in ("learned", "given"):
+            self.assertIn(res[name]["outcome"], (A.HOLDS, A.FAILS, A.UNDEFINED))
+            self.assertEqual(res[name]["n_bands"], 3)
+            self.assertEqual(sum(res[name]["band_sizes"]), res[name]["n"])
+
+    def test_an_invalid_world_at_m1_is_undefined_with_its_reason(self):
+        m1 = pipeline.build_m1(930000, 940000, common.synthetic_build, lambda w, c, e: (False, "h_too_small", 3))
+        self.assertFalse(m1.valid)
+        res = pipeline.m1_result(m1, None)
+        self.assertEqual(res, {"valid": False, "reason": "h_too_small", "learned": {"outcome": A.UNDEFINED},
+                               "given": {"outcome": A.UNDEFINED}})
+
+    def test_a_generator_failure_at_m1_is_undefined(self):
+        def build(ws, es, m):
+            raise WorldGenerationError("no")
+
+        m1 = pipeline.build_m1(930000, 940000, build, check_valid_v05)
+        self.assertEqual((m1.valid, m1.reason), (False, "generator_failed"))
+
+    def test_m1_has_no_fidelity_controls_and_is_not_in_the_verdict_table(self):
+        out = common.make_run("a", 2)
+        doc = json.loads((out / "VERDICTS.json").read_text(encoding="utf-8"))
+        self.assertNotIn("m1", doc["verdict_table"])
+        self.assertEqual(sorted(doc["m1"]), ["given", "invalid_reasons", "learned", "n_invalid", "n_valid"])
+        self.assertEqual(doc["m1"]["n_valid"] + doc["m1"]["n_invalid"], 2)
+        per = json.loads((out / "PER_WORLD.json").read_text(encoding="utf-8"))["worlds"]["930000"]
+        self.assertEqual(sorted(per["controls"]), ["F1", "F2", "F4", "F5"])  # the controls of the m = 4 world only
 
 
 if __name__ == "__main__":

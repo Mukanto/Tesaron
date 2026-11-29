@@ -63,6 +63,21 @@
         "holds": {"type": "boolean", "description": "n_defined >= 16 and the unrounded bound >= 0.80"}
       }
     },
+    "doubleOrNull": {"oneOf": [{"type": "string", "description": "repr() of the correctly rounded IEEE double of an exact fraction"}, {"type": "null"}]},
+    "flatSystem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n_defined", "n_holds", "sum_p", "q95", "n_statements", "n_wrong", "pooled_error"],
+      "properties": {
+        "n_defined": {"type": "integer", "minimum": 0, "description": "the worlds where this system's T-2 is defined"},
+        "n_holds": {"type": "integer", "minimum": 0, "description": "among them, the worlds where it HOLDS"},
+        "sum_p": {"type": "string", "description": "repr() of the correctly rounded double of the exact sum of the P_w of the defined worlds"},
+        "q95": {"type": "integer", "minimum": 0, "description": "the smallest integer q with P(X <= q) >= 0.95, X Poisson-binomial with the P_w (exact)"},
+        "n_statements": {"type": "integer", "minimum": 0, "description": "the statements of the defined worlds' populations"},
+        "n_wrong": {"type": "integer", "minimum": 0, "description": "the wrong statements among them"},
+        "pooled_error": {"$ref": "#/definitions/fractionOrNull", "description": "n_wrong / n_statements; null if n_statements is 0"}
+      }
+    },
     "pooledBand": {
       "type": "object",
       "additionalProperties": false,
@@ -78,7 +93,7 @@
     "description": "<world_seed>.json of a test world.",
     "type": "object",
     "additionalProperties": false,
-    "required": ["world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman"],
+    "required": ["world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman", "arm_s", "arm_o", "flat_profile"],
     "properties": {
       "world_seed": {"type": "integer"},
       "sources": {"$ref": "#/definitions/sources", "description": "the estimator of S-12, with class facts at mu_pos >= 0.7"},
@@ -134,14 +149,32 @@
         "properties": {"t2": {"$ref": "#/definitions/outcome"}}
       },
       "nt2": {"$ref": "#/definitions/outcome", "description": "NT2: the learned system's T-2 with every degree x replaced by 1 - x before banding, the same correctness flags"},
-      "spearman": {"oneOf": [{"type": "number"}, {"type": "null"}], "description": "Spearman correlation between the 8 learned d_s and the 8 true reliabilities (the given support), average ranks; null if either is constant"}
+      "spearman": {"oneOf": [{"type": "number"}, {"type": "null"}], "description": "Spearman correlation between the 8 learned d_s and the 8 true reliabilities (the given support), average ranks; null if either is constant"},
+      "arm_s": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["outcomes", "h"],
+        "description": "Arm S: the learned d_s permuted among the sources by each of the 20 permutations of the input.",
+        "properties": {
+          "outcomes": {"type": "array", "minItems": 20, "maxItems": 20, "items": {"$ref": "#/definitions/outcomeName"}, "description": "T-2's outcome of permutation k, in the order of k"},
+          "h": {"$ref": "#/definitions/fraction", "description": "the number of HOLDS among the 20 outcomes / 20 (UNDEFINED counts as not holding)"}
+        }
+      },
+      "arm_o": {"$ref": "#/definitions/outcome", "description": "Arm O: report r of source s gets (n_s - c_s + [r implicated]) / (n_s + 1); T-2 of that system"},
+      "flat_profile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["learned", "given"],
+        "description": "The flat-profile benchmark: P_w of the learned and of the given system (the exact probability that T-2 HOLDS when the wrong statements are placed at random with the band sizes fixed), as repr() of the correctly rounded double; null where that system's T-2 is undefined.",
+        "properties": {"learned": {"$ref": "#/definitions/doubleOrNull"}, "given": {"$ref": "#/definitions/doubleOrNull"}}
+      }
     }
   },
   "verdict_table_file": {
     "description": "verdict_table.json: the aggregation over all test worlds (in draw order, `draw_index` of the inputs).",
     "type": "object",
     "additionalProperties": false,
-    "required": ["t2", "arms", "nt2", "pooled", "spearman"],
+    "required": ["t2", "arms", "nt2", "pooled", "flat", "s", "spearman"],
     "properties": {
       "t2": {
         "type": "object",
@@ -160,15 +193,16 @@
       "arms": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["R", "D_learned", "D_given", "L_learned", "L_given", "B2_learned", "B2_given", "B5_learned", "B5_given", "Z_learned", "Z_given", "C", "U"],
-        "description": "R: the given system's T-2. X_learned and X_given: arm X of the learned and of the given system. C: arm C's T-2. U: the learned T-2 outcomes with UNDEFINED counted as FAILS, over all worlds.",
+        "required": ["R", "D_learned", "D_given", "L_learned", "L_given", "B2_learned", "B2_given", "B5_learned", "B5_given", "Z_learned", "Z_given", "C", "U", "O"],
+        "description": "R: the given system's T-2. X_learned and X_given: arm X of the learned and of the given system. C: arm C's T-2. U: the learned T-2 outcomes with UNDEFINED counted as FAILS, over all worlds. O: T-2 of arm O.",
         "properties": {
           "R": {"$ref": "#/definitions/armRow"}, "D_learned": {"$ref": "#/definitions/armRow"}, "D_given": {"$ref": "#/definitions/armRow"},
           "L_learned": {"$ref": "#/definitions/armRow"}, "L_given": {"$ref": "#/definitions/armRow"},
           "B2_learned": {"$ref": "#/definitions/armRow"}, "B2_given": {"$ref": "#/definitions/armRow"},
           "B5_learned": {"$ref": "#/definitions/armRow"}, "B5_given": {"$ref": "#/definitions/armRow"},
           "Z_learned": {"$ref": "#/definitions/armRow"}, "Z_given": {"$ref": "#/definitions/armRow"},
-          "C": {"$ref": "#/definitions/armRow"}, "U": {"$ref": "#/definitions/armRow"}
+          "C": {"$ref": "#/definitions/armRow"}, "U": {"$ref": "#/definitions/armRow"},
+          "O": {"$ref": "#/definitions/armRow"}
         }
       },
       "nt2": {
@@ -189,6 +223,25 @@
         "properties": {
           "learned": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/pooledBand"}},
           "given": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/pooledBand"}}
+        }
+      },
+      "flat": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["learned", "given"],
+        "description": "The flat-profile benchmark aggregated over the worlds where the system's T-2 is defined.",
+        "properties": {"learned": {"$ref": "#/definitions/flatSystem"}, "given": {"$ref": "#/definitions/flatSystem"}}
+      },
+      "s": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["n_defined_t2", "n_holds", "sum_h", "p_at_least"],
+        "description": "Arm S over the worlds where the learned T-2 is defined.",
+        "properties": {
+          "n_defined_t2": {"type": "integer", "minimum": 0},
+          "n_holds": {"type": "integer", "minimum": 0, "description": "the worlds among them where the learned T-2 HOLDS"},
+          "sum_h": {"$ref": "#/definitions/fraction", "description": "the exact sum of the h of arm_s over those worlds"},
+          "p_at_least": {"type": "string", "description": "repr() of the correctly rounded double of the exact P(X >= n_holds), X Poisson-binomial with the h"}
         }
       },
       "spearman": {

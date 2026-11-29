@@ -1,31 +1,41 @@
 {
   "body": {
-    "alpha_per_bound": 0.00625,
+    "alpha_per_bound": 0.005,
     "components": [
       {
         "bounds": {
+          "control:low_rate_conflict": {
+            "lower": 0.0,
+            "upper": 0.062220687716
+          },
           "control:worsen_top_band": {
             "lower": 0.0,
-            "upper": 0.058721939037
+            "upper": 0.062220687716
           },
           "probe:noise": {
             "lower": 0.0,
-            "upper": 0.058721939037
+            "upper": 0.062220687716
           },
           "probe:zeros": {
             "lower": 0.0,
-            "upper": 0.058721939037
+            "upper": 0.062220687716
           },
           "world:minus": {
-            "lower": 0.001233426569,
-            "upper": 0.076314073687
+            "lower": 0.001175145427,
+            "upper": 0.079801128535
           },
           "world:plus": {
-            "lower": 0.941278060963,
+            "lower": 0.937779312284,
             "upper": 1.0
           }
         },
         "counts": {
+          "control:low_rate_conflict": {
+            "hard_undefined": 0,
+            "holds": 0,
+            "n": 100,
+            "undefined": 0
+          },
           "control:worsen_top_band": {
             "hard_undefined": 0,
             "holds": 0,
@@ -88,7 +98,7 @@
     ],
     "leak_log": [],
     "load_error": null,
-    "m_comparisons": 4,
+    "m_comparisons": 5,
     "mode": "full",
     "non_claims": [
       "A FALSIFIABLE certificate does not mean the hypothesis is true or that the study is well designed in every respect.",
@@ -120,6 +130,13 @@
           ],
           "id": "worsen_top_band",
           "kind": "transform"
+        },
+        {
+          "criteria": [
+            "T-2"
+          ],
+          "id": "low_rate_conflict",
+          "kind": "transform"
         }
       ],
       "criteria": [
@@ -132,7 +149,7 @@
         }
       ],
       "deterministic": false,
-      "module_sha256": "a08f436e60bef2a9b3fa33791bd72ab47f3816b627abe9d445e250bafe39fdf4",
+      "module_sha256": "3c0489e91cffc44848887380ed7536fef3727da9a214ecb8bd38d4e705e27f83",
       "name": "T-2: statements of higher degree are, within a tolerance, not less often correct than statements of lower degree",
       "premises": [],
       "regimes": [
@@ -162,6 +179,6 @@
     "tool_version": "0.5.1",
     "verdict": "FALSIFIABLE"
   },
-  "body_sha256": "7ca3f5c8beb545b2bae50ffbd261acec855bb3d4725071b542d16963420d9e18",
-  "created_utc": "2026-11-29T12:08:18Z"
+  "body_sha256": "3ed29e9fe296b176444ff72bf21e84821b83ab7249d55267bba7970e914203eb",
+  "created_utc": "2026-11-29T14:24:49Z"
 }

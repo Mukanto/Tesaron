@@ -1,7 +1,8 @@
 # Tesaron: spec amendments for v0.5
 
-**Status: draft.** It follows `prereg/v05/PLAN.md` (commit `f6fb78a`) and is frozen together with
-`prereg/PREREG_v0.5.md`.
+**Status: draft.** It is frozen together with `prereg/PREREG_v0.5.md`.
+
+- It follows `prereg/v05/PLAN.md` (commit `f6fb78a`).
 - `SPEC.md` (v0.2) and `SPEC_v0.3.md` stay authoritative for everything this file does not name; they are not edited.
 - The test machinery of v0.5 (T-2, its arms, the test worlds) belongs to the pre-registration, not to this file.
 

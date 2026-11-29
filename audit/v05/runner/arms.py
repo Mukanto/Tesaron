@@ -13,12 +13,17 @@ or other aggregations of the same outcomes. Functions that take `flags` need cor
 `system_sizes` take degrees only (the development runner uses only those).
 
 Spearman's correlation: average ranks for ties, Pearson on the ranks, undefined (None) if either list is constant.
+
+Draft 3 adds exact (Fraction) helpers, no truth anywhere in them: the Poisson-binomial distribution (`poisson_binomial`,
+`tail_at_least`, `quantile_95`) and the flat-profile benchmark of PREREG 3.4 (`flat_profile_probability`): the probability that T-2
+HOLDS when the wrong statements are placed uniformly at random over the world's statements with the band sizes fixed.
 """
 
 from __future__ import annotations
 
 import math
 from fractions import Fraction
+from math import comb
 from typing import Sequence
 
 from audit.aggregate import WILSON_THRESHOLD, wilson_lower
@@ -208,3 +213,71 @@ def spearman_summary(values: Sequence) -> dict:
     defined = [v for v in values if v is not None]
     return {"median": median_float(defined), "n_defined": len(defined), "n_positive": sum(1 for v in defined if v > 0),
             "n_undefined": len(values) - len(defined)}
+
+
+# ================================================================================ draft 3: exact probabilities (PREREG 3.4)
+def exact_double(x: Fraction) -> float:
+    """The correctly rounded IEEE double of an exact fraction (Python's int / int true division is correctly rounded)."""
+    return x.numerator / x.denominator
+
+
+def flat_profile_probability(band_sizes: Sequence, wrong: int, tolerance: Fraction = TOLERANCE) -> Fraction:
+    """P_w of PREREG 3.4: the exact probability that T-2 HOLDS (every adjacent pair e_{b+1} <= e_b + tolerance, exactly) when
+    `wrong` wrong statements are placed uniformly at random on the n = sum(band_sizes) statements with the band sizes fixed: the
+    sum over (w_0, ..., w_{B-1}), sum w_b = wrong and w_b <= n_b, of prod C(n_b, w_b) / C(n, wrong) over the vectors that HOLD."""
+    sizes = tuple(int(n) for n in band_sizes)
+    if len(sizes) < 2 or any(n < 1 for n in sizes):
+        raise ValueError("at least two non-empty bands")
+    n = sum(sizes)
+    if not 0 <= wrong <= n:
+        raise ValueError("the number of wrong statements must lie between 0 and n")
+    total = 0
+
+    def walk(b: int, left: int, ws: tuple, ways: int) -> None:
+        nonlocal total
+        if b == len(sizes) - 1:
+            if left > sizes[b]:
+                return
+            ws = ws + (left,)
+            errs = [Fraction(w, m) for w, m in zip(ws, sizes)]
+            if all(errs[k + 1] <= errs[k] + tolerance for k in range(len(sizes) - 1)):
+                total += ways * comb(sizes[b], left)
+            return
+        for w in range(0, min(sizes[b], left) + 1):
+            walk(b + 1, left - w, ws + (w,), ways * comb(sizes[b], w))
+
+    walk(0, wrong, (), 1)
+    return Fraction(total, comb(n, wrong))
+
+
+def poisson_binomial(probabilities: Sequence) -> list:
+    """The exact distribution of the number of successes of independent trials with the given (Fraction) probabilities:
+    pmf[k] = P(X = k), k = 0 .. len(probabilities)."""
+    pmf = [Fraction(1)]
+    for p in probabilities:
+        p = Fraction(p)
+        if not 0 <= p <= 1:
+            raise ValueError("a probability must lie in [0, 1]")
+        new = [Fraction(0)] * (len(pmf) + 1)
+        for k, mass in enumerate(pmf):
+            new[k] += mass * (1 - p)
+            new[k + 1] += mass * p
+        pmf = new
+    return pmf
+
+
+def tail_at_least(probabilities: Sequence, k: int) -> Fraction:
+    """P(X >= k), exact, for X Poisson-binomial with the given probabilities."""
+    pmf = poisson_binomial(probabilities)
+    return sum(pmf[max(k, 0):], Fraction(0))
+
+
+def quantile_95(probabilities: Sequence) -> int:
+    """q_95: the smallest integer q with P(X <= q) >= 0.95, exact, for X Poisson-binomial with the given probabilities."""
+    pmf = poisson_binomial(probabilities)
+    cum = Fraction(0)
+    for q, mass in enumerate(pmf):
+        cum += mass
+        if cum >= Fraction(95, 100):
+            return q
+    raise AssertionError("unreachable: the cumulative probability reaches 1")

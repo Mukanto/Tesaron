@@ -4,8 +4,9 @@ This text is frozen with the pre-registration (PREREG v0.5 section 9). It is giv
 disagreement must be resolved, to a second fresh agent (PREREG v0.5 section 6.1).
 
 You are the F3 agent of the Tesaron v0.5 pre-registration (PREREG v0.5 section 6.1, control F3). You recompute, from scratch and
-independently, the numbers that the run's verdict rests on: the source degrees d_s, the statements, the bands, the band errors, the
-outcomes of T-2 and of every arm, the degree-reversal twin, the Spearman values and the verdict table. You write your results to
+independently, the numbers that the run's verdict and its interpretation rest on: the source degrees d_s, the statements, the bands,
+the band errors, the outcomes of T-2 and of every arm (including arms S and O), the degree-reversal twin, the flat-profile
+benchmark, the Spearman values and the verdict table. You write your results to
 files. A frozen script (`audit/v05/f3/compare.py`) later compares them with the run's own numbers, field by field. You never see
 the run's own numbers.
 
@@ -39,6 +40,8 @@ One file per test world, `<world_seed>.json`:
   and `status` ("OBSERVED", or "NOT_COMPUTED", which means the unit produces no fact and counts as no unit). A class unit has
   mu_neg = 0.0. A class atom that is not listed has no unit.
 - `given_support`: {source: the `repr` string of a double}: the true reliabilities, the support of the given system.
+- `permutations`: 20 lists, each a permutation of the integers 0 to 7 (arm S, Step 7b). They are data: do not draw any permutation
+  yourself.
 - `truth`: {atom text: true or false} for every vocabulary atom, the world's value of the atom.
 - `floor`: "0.5" and `alpha_e`: "0.7" (parse with `float`).
 
@@ -135,6 +138,30 @@ For the learned system and for the given system:
 
 For the learned_c system (arm C): write `learned_c` = {"t2": the outcome of all its statements, B = 3, tol = 1/20}.
 
+## Step 7b. Arms S and O, per world (the learned system with other degrees)
+
+Each of these two arms is a system built like the learned system (Step 2 and Steps 3 to 6: the class units of `class_units`, the relation
+units of `reports_derive`, initial facts at the floor, survival degrees, statements, the population of all statements, B = 3,
+tol = 1/20), with other degrees for the relation units. A relation unit's mu_pos (mu_neg) is the largest degree among the POS (NEG)
+reports of the atom that `reports_derive` holds, 0.0 if there is none. The degrees come from the learned d_s of `sources` (not from
+`sources_c`):
+- **S, shuffled degrees.** Take the 8 sources in sorted order, `names[0..7]`. For k = 0 to 19, let `perm` = `permutations[k]`: the
+  source `names[i]` gets the degree float(d_s of `names[perm[i]]`) for all its reports. Compute the outcome of Step 6 for each of the
+  20 systems. Write `arm_s` = {`outcomes`: the 20 outcome names ("HOLDS", "FAILS" or "UNDEFINED") in the order of k, `h`: the number of
+  "HOLDS" among them divided by 20, an exact fraction "p/q"}.
+- **O, own blame removed.** The report r of the source s gets the degree float((n_s - c_s + b) / (n_s + 1)), computed exactly, where
+  n_s and c_s are those of `sources` and b = 1 if the report r is implicated (Step 1, point 4) and 0 otherwise. Write `arm_o` = the
+  outcome of Step 6.
+
+## Step 7c. The flat-profile benchmark, per world
+
+For each of the learned and the given system whose `t2` is defined (Step 7): let (n0, n1, n2) be its three band sizes, n = n0 + n1 + n2
+and W the number of statements of its population that are not correct. P is the exact fraction
+`sum( C(n0, w0) * C(n1, w1) * C(n2, w2) ) / C(n, W)`, the sum running over all integers w0, w1, w2 with 0 <= w_b <= n_b and
+w0 + w1 + w2 = W for which a HOLDS would result: with e_b = w_b / n_b (exact), e1 <= e0 + 1/20 and e2 <= e1 + 1/20. Write
+`flat_profile` = {`learned`, `given`}: for a defined system the string `repr(float)` of the correctly rounded double of P (that is
+`numerator / denominator` of the exact fraction in Python), and null for a system whose `t2` is undefined.
+
 ## Step 8. The degree-reversal twin NT2
 
 Take the learned system's statements. Replace every degree x by 1.0 - x (a double; the subtraction is exact because every statement
@@ -152,7 +179,7 @@ an absolute tolerance of 1e-9.
 
 `<world_seed>.json` in the format of `OUTPUT_SCHEMA.json` ("per_world_file"):
 `world_seed`, `sources`, `sources_c`, `learned` {`statements`, `t2`, `arms` {D, L, B2, B5, Z}}, `given` {the same}, `learned_c`
-{`t2`}, `nt2`, `spearman`.
+{`t2`}, `nt2`, `spearman`, `arm_s`, `arm_o`, `flat_profile`.
 
 ## The verdict table (once, over all test worlds)
 
@@ -171,13 +198,25 @@ Order the worlds by `draw_index`. Let T be the list of the learned `t2.outcome` 
   - `D_learned`, `L_learned`, `B2_learned`, `B5_learned`, `Z_learned`: the learned system's `arms` outcomes; `D_given`, `L_given`,
     `B2_given`, `B5_given`, `Z_given`: the given system's;
   - `C`: the `learned_c` `t2` outcomes;
-  - `U`: T with every "UNDEFINED" replaced by "FAILS" (so n_undefined = 0 and n_defined = the number of worlds).
+  - `U`: T with every "UNDEFINED" replaced by "FAILS" (so n_undefined = 0 and n_defined = the number of worlds);
+  - `O`: the `arm_o` outcomes.
 - `nt2`: `n_defined_t2` = the worlds where the learned T-2 outcome is not UNDEFINED; `n_nt2_holds_on_t2_defined` = among them, the
   worlds where the `nt2` outcome is "HOLDS"; `n_both_hold` = the worlds where both the learned T-2 outcome and the `nt2` outcome
   are "HOLDS".
 - `pooled`: for `learned` and for `given`, a list of 3 entries (band 0, 1, 2 of the 3-band population of all statements), summed
   over ALL test worlds (undefined worlds included): `n` = the number of statements in the band, `wrong` = the number of them that
   are not correct, `error` = the fraction wrong / n "p/q", or null if n = 0.
+- `flat`: for `learned` and for `given`, over the worlds where that system's `t2` outcome is not "UNDEFINED": `n_defined` = their
+  number; `n_holds` = the number among them where that system's `t2` outcome is "HOLDS"; `sum_p` = the `repr` string of the correctly
+  rounded double of the exact sum of their P of Step 7c (the sum of the exact fractions, not of the rounded doubles); `q95` = the
+  smallest integer q such that the exact probability P(X <= q) is at least 95/100, X being the number of successes of independent
+  trials whose success probabilities are those P (the exact distribution, by dynamic programming over the exact fractions); an
+  integer; `n_statements` = the total number of statements of those worlds' populations and `n_wrong` = the number of them that are
+  not correct; `pooled_error` = the fraction n_wrong / n_statements "p/q", null if n_statements is 0.
+- `s`: over the worlds where the learned system's `t2` outcome is not "UNDEFINED": `n_defined_t2` = their number; `n_holds` = the
+  number among them where it is "HOLDS"; `sum_h` = the exact sum of their h of `arm_s`, a fraction "p/q"; `p_at_least` = the `repr`
+  string of the correctly rounded double of the exact probability P(X >= n_holds), X being the number of successes of independent
+  trials whose success probabilities are those h (the exact distribution).
 - `spearman`: over the worlds' Spearman values: `n_defined` = the number that are not null, `n_positive` = how many of them are
   greater than 0, `n_undefined` = the number that are null, `median` = the median of the defined values (the middle value for an
   odd count; the mean of the two middle values for an even count; null if none).
@@ -185,7 +224,8 @@ Order the worlds by `draw_index`. Let T be the list of the learned `t2.outcome` 
 ## What F3 does not cover
 
 The estimator is not run on anything but `reports_derive` and `class_units`; you do not recompute the world, the validity, the PCM
-fit, the row selection or the split (they are inputs). You write no field for the controls F1 to F5 or for the density study.
+fit, the row selection or the split (they are inputs). You write no field for the controls F1 to F5, for arm M1, for the counts of
+contested statements and of atoms lost to ties, or for the density study.
 
 ## What you write
 

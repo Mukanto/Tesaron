@@ -15,7 +15,8 @@ With no option every check runs. Each prints its problems; the exit code is 0 on
    manifest). And every such file's working bytes equal its staged blob (`git cat-file blob :<path>`), so a fresh clone
    reproduces them.
 3. Status: the third line of prereg/PREREG_v0.5.md and of SPEC_v0.5.md is the frozen status line of section 8 step 6 (each file its
-   own), and neither "not frozen" (in any case) nor "DRAFT" (in capitals) occurs in the first 12 lines of either.
+   own), the fourth line of each is empty (R1-15: the status block is one line), and neither "not frozen" (in any case) nor "DRAFT"
+   (in capitals) occurs in the first 12 lines of either.
 4. Density study: `py -m audit.v05.density` is rerun with the tree to be frozen, into a temporary folder, in a fresh interpreter
    started from the repository, and its JSON equals the committed prereg/v05/DENSITY_STUDY.json apart from `runtime_seconds`,
    every `seconds` and every `median_seconds_per_world`.
@@ -62,6 +63,7 @@ SPEC_FROZEN_STATUS_LINE = (
 )
 STATUS_FILES = ((PREREG_REL, FROZEN_STATUS_LINE), (SPEC_REL, SPEC_FROZEN_STATUS_LINE))
 STATUS_LINE_NO = 3
+EMPTY_LINE_NO = 4  # the line after the status line is empty (R1-15)
 STATUS_WINDOW = 12
 BANNED_PHRASES = (("not frozen", False), ("DRAFT", True))  # (phrase, case-sensitive)
 IGNORED_KEYS = ("runtime_seconds", "seconds", "median_seconds_per_world")
@@ -157,7 +159,8 @@ def check_tracked_set(repo: Path = REPO) -> list:
 # ------------------------------------------------------------------------------------------------ 3. status line
 def check_status_line(repo: Path = REPO) -> list:
     """Problems with the header of the pre-registration and of the spec: line 3 of each must be its own frozen status line
-    (section 8 step 6), and "not frozen" (any case) and "DRAFT" (capitals) must not occur in the first 12 lines of either."""
+    (section 8 step 6), line 4 must be empty, and "not frozen" (any case) and "DRAFT" (capitals) must not occur in the first 12
+    lines of either."""
     problems = []
     for rel, frozen in STATUS_FILES:
         try:
@@ -169,6 +172,9 @@ def check_status_line(repo: Path = REPO) -> list:
         if len(lines) < STATUS_LINE_NO or lines[STATUS_LINE_NO - 1] != frozen:
             got = lines[STATUS_LINE_NO - 1] if len(lines) >= STATUS_LINE_NO else "<no such line>"
             problems.append(f"line {STATUS_LINE_NO} of {rel} is not the frozen status line: {got[:80]!r}")
+        if len(lines) < EMPTY_LINE_NO or lines[EMPTY_LINE_NO - 1] != "":
+            got = lines[EMPTY_LINE_NO - 1] if len(lines) >= EMPTY_LINE_NO else "<no such line>"
+            problems.append(f"line {EMPTY_LINE_NO} of {rel} is not empty: {got[:80]!r}")
         for n, line in enumerate(lines[:STATUS_WINDOW], 1):
             for phrase, case_sensitive in BANNED_PHRASES:
                 if (phrase in line) if case_sensitive else (phrase.lower() in line.lower()):
