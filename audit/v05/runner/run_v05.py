@@ -2,6 +2,8 @@
 
     py -m audit.v05.runner.run_v05 dev --out PATH [--n N]   # smoke test on development worlds; no correctness anywhere
     py -m audit.v05.runner.run_v05 test                     # real mode: writes run/v05/ (WORLDS, PER_WORLD, VERDICTS, F3_INPUTS, RUN_META)
+                                                            #   and prints only the output paths and the SHA-256 of VERDICTS.json (R2-5)
+    py -m audit.v05.runner.run_v05 report [--run-dir DIR]   # prints the report lines of DIR/VERDICTS.json (default run/v05); no recomputation
     py -m audit.v05.runner.run_v05 reproduce                # real mode, in a clone of the result commit: reruns the test step
                                                             #   into run/v05_repro/ and compares the SHA-256 of VERDICTS.json
 
@@ -21,7 +23,9 @@ run/.
 draws) from the salted seeds of audit.v03.seeds (roles world-test and enc-test), runs the controls on all of them first, and only
 then computes correctness, T-2, NT2, the arms, the flat-profile benchmark, the pooled errors and the Spearman values. The test function
 `run_test` has no default truth function: only `main`'s real path passes the world's truth, after the chain checks (R1-10). Everything
-is held in memory and written at the end, into run/v05/. `reproduce` repeats the test step into run/v05_repro/ and compares VERDICTS.json byte for byte.
+is held in memory and written at the end, into run/v05/. `test` prints no verdict and no report line: only the output paths and the SHA-256 of VERDICTS.json,
+which the designer sends to the Independent session before any result is read (PREREG 8 step 9, R2-5); `report` prints the report
+lines of a finished run afterwards. `reproduce` repeats the test step into run/v05_repro/ and compares VERDICTS.json byte for byte.
 
 Exit codes: 0 done; 2 usage error; 3 a precondition failed; 5 a fidelity control disagreed; 6 not enough valid worlds;
 7 reproduce: the rerun's VERDICTS.json differs from the committed one.
@@ -120,10 +124,11 @@ IMPLEMENTER_INTERPRETATIONS = [
     "F3_INPUTS carry the truth of every vocabulary atom, the given support and arm S's 20 permutations, and no run result",
     "arm S: K = 20 permutations per world, permutation k of the world with draw index d from seed('perm', 20 d + k) of the run's seeder "
     "(PCG64, permutation(8)); with the sources in sorted order source i gets the learned d_s of source perm[i]; the 20 outcomes are "
-    "computed on every world, h_w = HOLDS / 20 (UNDEFINED counts as not holding, exact), and the aggregate is over the worlds where the "
-    "learned T-2 is defined: the sum of h_w (exact) and P(X >= n_holds) of the Poisson-binomial with success probabilities h_w "
-    "(exact, then the correctly rounded double); the sentence prints the sum with two decimals and the probability with three "
-    "significant digits (format '.3g'), as PREREG 3.4 says",
+    "computed on every world, H_w = the number of HOLDS, U_w = the number of UNDEFINED (UNDEFINED counts as not holding), h_w = H_w / 20 "
+    "(exact), and the aggregate is over the worlds where the learned T-2 is defined: the sum of h_w (exact, uncorrected), the sum of U_w, "
+    "and P(X >= n_holds) of the Poisson-binomial with the corrected success probabilities (H_w + 1) / 21 (exact, then the correctly "
+    "rounded double; R2-2); the sentence prints the sum with two decimals and the probability with three significant digits "
+    "(format '.3g'), '< 0.001' for an exact value below 1/1000, as PREREG 3.4 and 4 say",
     "arms S and O build the relation units of the D_derive rows directly (audit.v05.runner.variants.relation_units: mu_pos / mu_neg "
     "= the largest degree among the POS / NEG reports of the atom, provenance the row ids, status OBSERVED), with the class units of "
     "the given encoding as they are (a re-encoding leaves them, the PCM fit and the row ids unchanged); "
@@ -139,8 +144,15 @@ IMPLEMENTER_INTERPRETATIONS = [
     "of wrong statements of the world's population; sum P_w is exact (printed with two decimals), q95 comes from the exact "
     "Poisson-binomial distribution, n_holds is that system's observed number of HOLDS worlds, and the pooled statement error is the "
     "total of wrong statements over the total of statements of those defined worlds, as an exact fraction and with three decimals",
-    "the flat-profile follow-up sentence is chosen by n_holds > q95 of the learned system (integers); the sentence describes the "
-    "learned system, the given system's benchmark is in the verdict table",
+    "the flat-profile follow-up sentence (R2-1) is chosen by the verdict (HOLDS, or FAILS / insufficient worlds) and by n_holds > q95 of the "
+    "learned system (integers); with q95 = d, the number of defined worlds, the note of PREREG 4 is appended to the chosen sentence in the "
+    "same list entry (including the case of no defined world, q95 = d = 0); the sentence describes the learned system, the given system's "
+    "benchmark is in the verdict table",
+    "R2-5: `test` prints only the paths of its outputs and the SHA-256 of VERDICTS.json (no verdict, no report line, no count of worlds "
+    "that hold); the stderr progress lines name seeds only; `report` reads RUN_DIR/VERDICTS.json (default run/v05) and prints "
+    "`report.print_lines`; it needs no chain check and recomputes nothing",
+    "R2-6: the guard of the end-to-end tests blocks `World.params` too (it holds the true reliabilities); the independent F4 therefore "
+    "takes the number of classes from `len(context.eta)` (one entry per class) instead of `world.params.n_classes`",
     "counts (PREREG 3.1): per system (learned, given) and world, n_contested = atoms with both channels surviving and s+ != s-, "
     "n_lost_to_ties = atoms with s+ = s- > 0; truth-free, in the development output and in PER_WORLD.json ('contested'), and the totals "
     "in VERDICTS.json; PREREG 6.1 lists them as not covered by an independent implementation, so F3 does not recompute them",
@@ -372,6 +384,20 @@ def run_test(core: str, salt: str | None, out: Path, n_test: int = N_TEST, sd=No
     return {"verdicts": verdicts, "seconds": bundle.seconds, "n_worlds": len(records)}
 
 
+def output_lines(out: Path) -> list:
+    """What `test` prints (R2-5): the paths of the outputs and the SHA-256 of VERDICTS.json, and nothing derived from a result."""
+    lines = [f"wrote {out / name}" for name in OUTPUT_NAMES]
+    return lines + [f"{out / 'VERDICTS.json'}  sha256 {_sha(out / 'VERDICTS.json')}"]
+
+
+def report_lines(run_dir: Path) -> list:
+    """What `report` prints: the report lines (`audit.v05.runner.report.print_lines`) of RUN_DIR/VERDICTS.json."""
+    path = run_dir / "VERDICTS.json"
+    if not path.is_file():
+        raise Refused(f"{path} does not exist; run `test` first")
+    return report.print_lines(json.loads(path.read_text(encoding="utf-8")))
+
+
 def reproduce(root: Path, core: str, salt: str, *, truth_of, test_fn=None) -> dict:
     """PREREG 8 step 10: rerun the test step into run/v05_repro/ and compare the SHA-256 of the two VERDICTS.json files.
     `truth_of` is passed on to `run_test`; it has no default (R1-10)."""
@@ -390,10 +416,14 @@ def reproduce(root: Path, core: str, salt: str, *, truth_of, test_fn=None) -> di
 # ================================================================================================ main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="py -m audit.v05.runner.run_v05", description=__doc__.split("\n\n")[0])
-    ap.add_argument("mode", choices=("dev", "test", "reproduce"))
+    ap.add_argument("mode", choices=("dev", "test", "reproduce", "report"))
     ap.add_argument("--out", type=Path, help="dev only: the output file (.json) or folder, outside prereg/ and run/")
     ap.add_argument("--n", type=int, default=N_DEV, help="dev only: the number of valid worlds (default 10)")
+    ap.add_argument("--run-dir", type=Path, default=None, help="report only: the run folder (default run/v05)")
     args = ap.parse_args(argv)
+    if args.run_dir is not None and args.mode != "report":
+        print("--run-dir is for report only", file=sys.stderr)
+        return EXIT_USAGE
     if args.mode != "dev" and (args.out is not None or args.n != N_DEV):
         print("--out and --n are for dev only", file=sys.stderr)
         return EXIT_USAGE
@@ -408,6 +438,10 @@ def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.mode == "report":
+            for line in report_lines(args.run_dir or ROOT / OUT_REL):
+                print(line)
+            return 0
         check_versions()
         if args.mode == "dev":
             for line in run_dev(args.out, args.n, log):
@@ -422,9 +456,8 @@ def main(argv=None) -> int:
             print("REPRODUCED: byte-identical" if info["equal"] else "NOT REPRODUCED: the files differ")
             return 0 if info["equal"] else EXIT_REPRO
         info = run_test(core, salt, ROOT / OUT_REL, truth_of=real_truth_of, log=log)
-        for line in report.print_lines(info["verdicts"]):
+        for line in output_lines(ROOT / OUT_REL):  # only the paths and the SHA-256: no verdict, no report line (R2-5)
             print(line)
-        print(f"tested {info['n_worlds']} worlds in {sum(info['seconds']):.1f} s; wrote {ROOT / OUT_REL}/VERDICTS.json")
         chain.verify_freeze(chain.ROOT / chain.MANIFEST_REL, Path(__file__).resolve())  # the freeze must still hold
     except Refused as exc:
         print(f"refusing: {exc}", file=sys.stderr)

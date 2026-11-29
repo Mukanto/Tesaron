@@ -214,9 +214,12 @@ Order the worlds by `draw_index`. Let T be the list of the learned `t2.outcome` 
   integer; `n_statements` = the total number of statements of those worlds' populations and `n_wrong` = the number of them that are
   not correct; `pooled_error` = the fraction n_wrong / n_statements "p/q", null if n_statements is 0.
 - `s`: over the worlds where the learned system's `t2` outcome is not "UNDEFINED": `n_defined_t2` = their number; `n_holds` = the
-  number among them where it is "HOLDS"; `sum_h` = the exact sum of their h of `arm_s`, a fraction "p/q"; `p_at_least` = the `repr`
-  string of the correctly rounded double of the exact probability P(X >= n_holds), X being the number of successes of independent
-  trials whose success probabilities are those h (the exact distribution).
+  number among them where it is "HOLDS"; `sum_h` = the exact sum of their h of `arm_s`, a fraction "p/q" (the uncorrected shares);
+  `sum_u` = the total number of "UNDEFINED" among the 20 `outcomes` of `arm_s` of those worlds, an integer; `p_at_least` = the
+  `repr` string of the correctly rounded double of the exact probability P(X >= n_holds), X being the number of successes of
+  independent trials, one per those worlds, whose success probability is the corrected share (H + 1) / 21, H being the number of
+  "HOLDS" among that world's 20 `outcomes` (the exact distribution; the correction counts the learned assignment as one of the
+  draws, so a world with H = 0 or 20 does not decide the probability alone).
 - `spearman`: over the worlds' Spearman values: `n_defined` = the number that are not null, `n_positive` = how many of them are
   greater than 0, `n_undefined` = the number that are null, `median` = the median of the defined values (the middle value for an
   odd count; the mean of the two middle values for an even count; null if none).

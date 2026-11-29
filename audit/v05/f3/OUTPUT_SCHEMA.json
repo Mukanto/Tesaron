@@ -235,13 +235,14 @@
       "s": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["n_defined_t2", "n_holds", "sum_h", "p_at_least"],
+        "required": ["n_defined_t2", "n_holds", "sum_h", "sum_u", "p_at_least"],
         "description": "Arm S over the worlds where the learned T-2 is defined.",
         "properties": {
           "n_defined_t2": {"type": "integer", "minimum": 0},
           "n_holds": {"type": "integer", "minimum": 0, "description": "the worlds among them where the learned T-2 HOLDS"},
-          "sum_h": {"$ref": "#/definitions/fraction", "description": "the exact sum of the h of arm_s over those worlds"},
-          "p_at_least": {"type": "string", "description": "repr() of the correctly rounded double of the exact P(X >= n_holds), X Poisson-binomial with the h"}
+          "sum_h": {"$ref": "#/definitions/fraction", "description": "the exact sum of the h of arm_s over those worlds (uncorrected)"},
+          "sum_u": {"type": "integer", "minimum": 0, "description": "the undefined permutations among the 20 outcomes of arm_s, summed over those worlds"},
+          "p_at_least": {"type": "string", "description": "repr() of the correctly rounded double of the exact P(X >= n_holds), X Poisson-binomial with the corrected shares (H + 1) / 21"}
         }
       },
       "spearman": {

@@ -2,7 +2,10 @@
 SYNTHETIC truth function and a SYNTHETIC given support (no real correctness is computed, no true reliability is paired with a learned
 degree); nothing is written before the end; a control disagreement writes nothing; the test function has no default truth (R1-10)."""
 
+import contextlib
+import hashlib
 import inspect
+import io
 import json
 import shutil
 import tempfile
@@ -22,7 +25,7 @@ from audit.worldset import WorldSetError
 from tesaron.worlds import World, WorldGenerationError
 
 ROOT = Path(__file__).resolve().parent.parent
-BLOCKED = ("truth", "true_atoms", "source_reliabilities", "base_facts", "base_classes")
+BLOCKED = ("truth", "true_atoms", "source_reliabilities", "base_facts", "base_classes", "params")
 
 
 class Armed:
@@ -417,11 +420,105 @@ class SentinelTests(unittest.TestCase):
             self.guarded_run(tmp, spearman=bad)
         self.assertFalse((tmp / "out").exists())
 
+    def test_params_hold_the_true_reliabilities_and_the_guard_blocks_them_too(self):
+        # R2-6: World.params carries the same reliabilities as World.source_reliabilities
+        self.assertIn("params", BLOCKED)
+        world, _, _ = build_v05(930000, 940000, 4)
+        self.assertEqual(sorted(p.value for p in world.params.source_reliabilities),
+                         sorted(v.value for v in world.source_reliabilities.values()))
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_sentinel_params_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+
+        def bad(work):
+            ys = [p.value for p in work.world.params.source_reliabilities]  # the true reliabilities, through params
+            return A.spearman([work.record["sources"][s]["d_s"] for s in sorted(work.context.support)], ys)
+
+        with self.assertRaises(AssertionError):
+            self.guarded_run(tmp, spearman=bad)
+        self.assertFalse((tmp / "out").exists())
+
     def test_the_given_support_of_the_shared_fixtures_is_the_sentinel_not_the_truth(self):
         world, ctx, enc = common.built(0)
         self.assertEqual([ctx.support[s].value for s in sorted(ctx.support)], list(common.SENTINEL_VALUES))
         true = [world.source_reliabilities[s] for s in sorted(ctx.support)]
         self.assertNotEqual(true, list(common.SENTINEL_VALUES))
+
+
+class TestOutputAndReportTests(unittest.TestCase):
+    """R2-5: `test` prints only the output paths and the SHA-256 of VERDICTS.json; `report` prints the report lines afterwards."""
+
+    VERDICT_WORDS = ("T-2", "HOLDS", "FAILS", "hold", "defined", "Wilson", "Expected verdict", "flat error profile", "twin")
+
+    def test_the_test_output_is_paths_and_the_hash_only(self):
+        out = common.make_run("a", 2)
+        lines = run_v05.output_lines(out)
+        digest = hashlib.sha256((out / "VERDICTS.json").read_bytes()).hexdigest()
+        self.assertEqual(lines[:-1], [f"wrote {out / name}" for name in run_v05.OUTPUT_NAMES])
+        self.assertEqual(lines[-1], f"{out / 'VERDICTS.json'}  sha256 {digest}")
+        for line in lines:
+            for word in self.VERDICT_WORDS:
+                self.assertNotIn(word, line)
+
+    def test_main_test_mode_prints_nothing_but_those_lines(self):
+        out = common.make_run("a", 2)
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_maintest_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+
+        def fake_run_test(core, salt, target, **kw):
+            shutil.copytree(out, target)
+            return {"verdicts": json.loads((out / "VERDICTS.json").read_text(encoding="utf-8")), "seconds": [1.0, 2.0], "n_worlds": 2}
+
+        buf, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(run_v05, "ROOT", tmp), mock.patch.object(run_v05, "run_test", fake_run_test),                 mock.patch.object(run_v05.chain, "real_preconditions", lambda entry, root: ("dev", "salt")),                 mock.patch.object(run_v05.chain, "verify_freeze", lambda *a, **k: None),                 contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+            code = run_v05.main(["test"])
+        self.assertEqual(code, 0)
+        self.assertEqual(buf.getvalue().splitlines(), run_v05.output_lines(tmp / run_v05.OUT_REL))
+        for word in self.VERDICT_WORDS:
+            self.assertNotIn(word, buf.getvalue())
+            self.assertNotIn(word, err.getvalue())
+
+    def test_the_test_branch_of_main_does_not_print_the_report(self):
+        source = inspect.getsource(run_v05.main)
+        self.assertNotIn("print_lines", source)
+        self.assertIn("output_lines", source)
+
+    def test_report_prints_the_report_lines_of_the_run_folder(self):
+        out = common.make_run("a", 2)
+        doc = json.loads((out / "VERDICTS.json").read_text(encoding="utf-8"))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = run_v05.main(["report", "--run-dir", str(out)])
+        self.assertEqual(code, 0)
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(lines, run_v05.report.print_lines(doc))
+        self.assertEqual(lines[0], doc["report"]["verdict_sentence"])
+        self.assertIn(doc["report"]["limitation"], lines)
+        self.assertEqual(run_v05.report_lines(out), lines)
+
+    def test_report_defaults_to_run_v05_and_refuses_a_missing_file(self):
+        tmp = Path(tempfile.mkdtemp(prefix="v05s2_report_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        err = io.StringIO()
+        with mock.patch.object(run_v05, "ROOT", tmp), contextlib.redirect_stderr(err):
+            self.assertEqual(run_v05.main(["report"]), run_v05.EXIT_REFUSED)
+        self.assertIn("VERDICTS.json", err.getvalue())
+        with self.assertRaises(Refused):
+            run_v05.report_lines(tmp / "nowhere")
+        out = common.make_run("a", 2)
+        (tmp / "run").mkdir()
+        shutil.copytree(out, tmp / "run" / "v05")
+        buf = io.StringIO()
+        with mock.patch.object(run_v05, "ROOT", tmp), contextlib.redirect_stdout(buf):
+            self.assertEqual(run_v05.main(["report"]), 0)  # the default folder is run/v05
+        self.assertEqual(buf.getvalue().splitlines(), run_v05.report_lines(tmp / "run" / "v05"))
+
+    def test_report_needs_no_chain_check_and_run_dir_is_for_report_only(self):
+        self.assertNotIn("real_preconditions", inspect.getsource(run_v05.report_lines))
+        for argv in (["dev", "--out", "x.json", "--run-dir", "y"], ["test", "--run-dir", "y"], ["reproduce", "--run-dir", "y"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(run_v05.main(argv), run_v05.EXIT_USAGE, argv)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(run_v05.main(["report", "--n", "3"]), run_v05.EXIT_USAGE)
 
 
 class M1Tests(unittest.TestCase):

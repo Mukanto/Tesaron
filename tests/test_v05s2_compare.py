@@ -46,7 +46,7 @@ def table():
                                  "pooled_error": "2/25"},
                      "given": {"n_defined": 50, "n_holds": 44, "sum_p": "38.25", "q95": 43, "n_statements": 5000, "n_wrong": 380,
                                "pooled_error": "19/250"}},
-            "s": {"n_defined_t2": 50, "n_holds": 45, "sum_h": "76/3", "p_at_least": "0.0123"},
+            "s": {"n_defined_t2": 50, "n_holds": 45, "sum_h": "76/3", "sum_u": 3, "p_at_least": "0.0123"},
             "spearman": {"median": 0.5, "n_defined": 48, "n_positive": 40, "n_undefined": 2}}
 
 
@@ -175,7 +175,8 @@ class FieldToTestMap(CompareBase):
                             (lambda t: t["flat"]["learned"].update(q95=44), "flat/learned/q95"),
                             (lambda t: t["flat"]["given"].update(sum_p="38.0"), "flat/given/sum_p"),
                             (lambda t: t["s"].update(p_at_least="0.0124"), "s/p_at_least"),
-                            (lambda t: t["s"].update(sum_h="25/1"), "s/sum_h")):
+                            (lambda t: t["s"].update(sum_h="25/1"), "s/sum_h"),
+                            (lambda t: t["s"].update(sum_u=4), "s/sum_u")):
             saved = json.loads((self.agent / "verdict_table.json").read_text(encoding="utf-8"))
             self.edit_table(edit)
             d = self.only(self.compare())

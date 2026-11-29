@@ -42,13 +42,17 @@ FLAT_TEMPLATE = (
     "expected over the <d> defined worlds (95% quantile <q>); <n_holds> were observed; the pooled statement error is <e>."
 )
 FLAT_BEYOND = "The observed ordering goes beyond a flat error profile."
+FLAT_ABOVE = "The number of worlds that hold is above what a flat error profile gives."
+FLAT_NOT_ABOVE = "The number of worlds that hold is not above what a flat error profile gives."
+FLAT_NOTE = "(At this error rate a flat profile holds on almost every world, so no count could exceed it.)"
 FLAT_NOT_DISTINGUISHABLE = (
     "The observed ordering is not distinguishable from a flat error profile: the system's confidence does not conflict with its "
     "accuracy, but this run does not show that the two go together."
 )
 SHUFFLE_TEMPLATE = (
     "With the learned degrees shuffled among the sources (20 permutations per world), <s> HOLDS were expected over the <d> "
-    "worlds where T-2 is defined (one-sided Poisson-binomial probability of at least <n_holds>: <p>)."
+    "worlds where T-2 is defined, with <u> undefined permutations (one-sided Poisson-binomial probability of at least "
+    "<n_holds>, with each world's share corrected to (H + 1)/21: <p>)."
 )
 SPEARMAN_TEMPLATE = (
     "Learned source degrees against true reliabilities (descriptive): median Spearman correlation <r> over <k> worlds where "
@@ -72,8 +76,9 @@ LIMITATION = (
 MEANING = {
     ("HOLDS", True): (
         "The system's confidence does not conflict with its accuracy, with the learned and with the given source degrees, in these "
-        "synthetic worlds. Why is not tested: arm S and the flat-profile benchmark describe how much the learned degrees, "
-        "the architecture and a flat profile account for."),
+        "synthetic worlds. Why is not tested: arm S describes whether the ordering exceeds what the same degrees, shuffled among "
+        "the sources, give, and the flat-profile benchmark whether it exceeds what a flat error profile gives at this error "
+        "rate."),
     ("HOLDS", False): (
         "With the learned degrees the system's confidence does not conflict with its accuracy; with the given degrees this was "
         "not demonstrated. No comparison of the two was pre-registered."),
@@ -133,15 +138,22 @@ def flat_block(worlds: list, system: str) -> tuple:
 
 
 def shuffle_block(worlds: list) -> tuple:
-    """(table block, exact values) of arm S over the worlds where the learned T-2 is defined: n_holds of T-2, sum h_w (exact), and the
-    exact one-sided Poisson-binomial probability of at least n_holds HOLDS with success probabilities h_w."""
+    """(table block, exact values) of arm S over the worlds where the learned T-2 is defined: n_holds of T-2; sum h_w (exact, h_w =
+    H_w / K, uncorrected); sum U_w, the undefined permutations; and the exact one-sided Poisson-binomial probability of at least
+    n_holds HOLDS with the corrected success probabilities (H_w + 1) / (K + 1) (PREREG 3.4, R2-2). H_w and U_w are counted in the
+    world's list of permutation outcomes."""
     mine = [w for w in worlds if w["learned"]["t2"]["outcome"] != A.UNDEFINED]
-    hs = [Fraction(w["arm_s"]["h"]) for w in mine]
+    held = [sum(1 for o in w["arm_s"]["outcomes"] if o == A.HOLDS) for w in mine]
+    undefined = [sum(1 for o in w["arm_s"]["outcomes"] if o == A.UNDEFINED) for w in mine]
+    ks = [len(w["arm_s"]["outcomes"]) for w in mine]
+    hs = [Fraction(h, k) for h, k in zip(held, ks)]
+    corrected = [Fraction(h + 1, k + 1) for h, k in zip(held, ks)]
     n_holds = sum(1 for w in mine if w["learned"]["t2"]["outcome"] == A.HOLDS)
     total = sum(hs, Fraction(0))
-    prob = A.tail_at_least(hs, n_holds)
-    block = {"n_defined_t2": len(mine), "n_holds": n_holds, "sum_h": total, "p_at_least": repr(A.exact_double(prob))}
-    return block, {"sum_h": total, "p": prob}
+    prob = A.tail_at_least(corrected, n_holds)
+    block = {"n_defined_t2": len(mine), "n_holds": n_holds, "sum_h": total, "sum_u": sum(undefined),
+             "p_at_least": repr(A.exact_double(prob))}
+    return block, {"sum_h": total, "sum_u": sum(undefined), "p": prob}
 
 
 def m1_block(worlds: list) -> dict:
@@ -164,8 +176,21 @@ def contested_block(worlds: list) -> dict:
 
 
 def fmt_probability(p: Fraction) -> str:
-    """A probability with three significant digits (format ".3g"), from the correctly rounded double."""
+    """A probability with three significant digits (format ".3g", from the correctly rounded double); "< 0.001" below 0.001."""
+    if p < Fraction(1, 1000):
+        return "< 0.001"
     return format(A.exact_double(p), ".3g")
+
+
+def flat_follow_up(verdict: str, n_holds: int, q95: int, n_defined: int) -> str:
+    """The sentence after the flat-profile sentence (PREREG 4, R2-1), chosen by the verdict and the benchmark: only a HOLDS verdict may
+    state the claim. If q = d (the 95% quantile is the number of defined worlds) the note that no count could exceed it is appended."""
+    above = n_holds > q95
+    if verdict == VERDICT_HOLDS:
+        text = FLAT_BEYOND if above else FLAT_NOT_DISTINGUISHABLE
+    else:
+        text = FLAT_ABOVE if above else FLAT_NOT_ABOVE
+    return f"{text} {FLAT_NOTE}" if q95 == n_defined else text
 
 
 def build_verdicts(worlds: list) -> dict:
@@ -214,9 +239,9 @@ def build_verdicts(worlds: list) -> dict:
     flat_sentence = fill(FLAT_TEMPLATE, f=format(A.exact_double(flat_learned_exact["sum_p"]), ".2f"), d=flat_learned["n_defined"],
                          q=flat_learned["q95"], n_holds=flat_learned["n_holds"],
                          e="n/a" if pooled_error is None else f"{frac_str(pooled_error)} ({format(A.exact_double(pooled_error), '.3f')})")
-    flat_follow = FLAT_BEYOND if flat_learned["n_holds"] > flat_learned["q95"] else FLAT_NOT_DISTINGUISHABLE
+    flat_follow = flat_follow_up(verdict, flat_learned["n_holds"], flat_learned["q95"], flat_learned["n_defined"])
     shuffle_sentence = fill(SHUFFLE_TEMPLATE, s=format(A.exact_double(shuffle_exact["sum_h"]), ".2f"), d=shuffle["n_defined_t2"],
-                            n_holds=shuffle["n_holds"], p=fmt_probability(shuffle_exact["p"]))
+                            u=shuffle["sum_u"], n_holds=shuffle["n_holds"], p=fmt_probability(shuffle_exact["p"]))
     median = spearman["median"]
     spearman_sentence = fill(SPEARMAN_TEMPLATE, r="n/a" if median is None else format(median, ".3f"),
                              k=spearman["n_defined"], p=spearman["n_positive"])

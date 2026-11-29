@@ -1,6 +1,6 @@
 # Pre-registration: Tesaron v0.5
 
-**Status: DRAFT 3, not frozen.** The drafts, the repairs after blind review 1 and the changes from the plan are in §10.
+**Status: DRAFT 4, not frozen.** The drafts, the repairs after the blind reviews and the changes from the plan are in §10.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
   (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent").
@@ -59,7 +59,7 @@ The run is labelled a **model test of a new hypothesis on new worlds**.
 | The plan, the spec, the code (`f6fb78a`, `f85ae9e`, `0cf7106` and later) | known | Written before any v0.5 test number. Stage-1 tests compute degrees, statements and decoder agreement on development worlds (930000–930002 at m = 3 and 5), never correctness. Stage-2 tests run the whole test step end to end on development worlds at m = 4 with a synthetic truth function; since draft 3 also with a synthetic given support (below). |
 | **Development worlds** | known | The smoke test, the gate study and the tests use development seeds 930000 upward (encoder seed + 10000), which are v0.3's development seeds. The report density enters only the report draws, which come after the rules, the base facts and the features, so these worlds have the same rules, truth, classes and features as the v0.3 development worlds whose facts study D read; only their reports differ. No correctness is computed on them in v0.5. The density study (850000 upward) and the test worlds (salted) reuse no earlier seed. |
 | **Density study S5** (`prereg/v05/DENSITY_STUDY.json`, `7251222`) | known to the designer and the author | Truth-free (S-15; forbidden-key scan clean). On 100 development worlds per m (seeds 850000 + i, encoder 860000 + i), the median over worlds of the per-world median number of implicated reports per source is 1, 1.5, 2, 4, 5 and 6 for m = 1, 1.5, 2, 3, 4 and 5; the plan's rule chose m = 4. At m = 4: median 36 `D_derive` reports per source, 38 conflict atoms per world, 8 distinct source degrees on 77 of 100 worlds; T-2 defined on 100 of 100 worlds in both systems; a median of 350 statements per world; a smallest band of median 102 (minimum 53) in the learned system and 98.5 (minimum 64) in the given system. The per-world medians have quartiles 3.6, 5 and 6.5: on 44 of the 100 worlds the estimator sees fewer than five implicated reports per source. |
-| **No pilot** | a design decision | Before the freeze, nobody computes, reads, prints, stores or reports the correctness of a statement, a band error, or a T-2, arm, twin or benchmark outcome on any v0.5 world, development worlds included: not the designer, the coder, the reviewers, the gate (whose worlds use synthetic correctness, §6.3), the development runner or the smoke test. T-2's outcome is prospective for everyone. Band sizes, definedness and the estimator's counts are design quantities. **One exception, found by blind review 1 (R1-4):** before draft 3, the end-to-end tests on development worlds 930000 and 930001 computed the Spearman correlation between the learned d_s and the true reliabilities and wrote it to temporary files that were deleted at exit. Nobody opened them: the designer's and the reviewer's suite runs printed only test summaries, and the coder's transcript shows only hand-built values. Since draft 3 these tests use a synthetic given support, and a test fails if a test path pairs d_s with a world's true reliabilities. |
+| **No pilot** | a design decision | Before the freeze, nobody computes, reads, prints, stores or reports the correctness of a statement, a band error, or a T-2, arm, twin or benchmark outcome on any v0.5 world, development worlds included: not the designer, the coder, the reviewers, the gate (whose worlds use synthetic correctness, §6.3), the development runner or the smoke test. T-2's outcome is prospective for everyone. Band sizes, definedness and the estimator's counts are design quantities. **One exception, found by blind review 1 (R1-4):** before draft 3, the end-to-end tests on development worlds 930000 and 930001 computed the Spearman correlation between the learned d_s and the true reliabilities and wrote it to temporary files that were deleted at exit. Nobody opened them: the designer's and the reviewer's suite runs printed only test summaries, and the coder's transcript shows only hand-built values. Since draft 3 the end-to-end fixtures use a synthetic given support, and a guarded run fails if it reads a world's reliabilities (directly or through its parameters) or its truth after validity. |
 | Everything on test worlds | prospective | their seeds need a salt drawn only after the freeze commit is public (§7) |
 
 **Factors that bear on T-2, known before the run.** These are expectations from the design, listed in both directions;
@@ -83,7 +83,7 @@ the designer has no pilot rate.
   - **In-sample blame** (R1-2): the same reports set the source degrees and are then scored. A conflict needs a wrong
     premise, so implicated reports are enriched in wrong ones, and each lowers its own source's degree and with it its
     own statement. A median of 15.5 observed statements per development world (about 4% of all statements) have an
-    implicated report on their own side. Arm O removes this.
+    implicated report on their own side. Arm O removes each report's own blame, conservatively (§3.4).
 - **Toward FAILS:**
   - P-R1 and P-R4 (above): conflicts expose only about a fifth of the wrong evidence.
   - Few implicated reports on many worlds (quartiles above), and tied source degrees on 23 of 100 development worlds.
@@ -182,7 +182,7 @@ Each arm is computed on the same 50 test worlds and reported with its counts and
 | C, no class anchors | the estimator without class facts (F = report facts only) |
 | U, undefined as FAILS | the share over all 50 worlds |
 | S, shuffled degrees | the 8 learned d_s permuted among the 8 sources, K = 20 permutations per world (below) |
-| O, own blame removed | report r of source s gets the degree (n_s − c_s + [r implicated]) / (n_s + 1), that is S-12 with r left out of its source's counts; a relation unit's μ⁺ and μ⁻ are the largest of these per-report degrees on that polarity |
+| O, own blame removed | report r of source s gets the degree (n_s − c_s + [r implicated]) / (n_s + 1), that is S-12 with r left out of its source's counts (leave one out); a relation unit's μ⁺ and μ⁻ are the largest of these per-report degrees on that polarity. Within a source an implicated report then ranks 1/(n_s + 1) above the source's other reports, so the arm errs toward FAILS: its reading is "the ordering survives with each report's own blame removed, conservatively" |
 | M1, density 1 | the same test seeds at m = 1 (the same rules, truth, classes and features, fewer reports), learned and given systems; a world invalid at m = 1 is UNDEFINED in this arm |
 
 D, L, B2, B5 and Z are computed for both the learned and the given system; C, S and O for the learned system.
@@ -195,11 +195,13 @@ development worlds of the smoke test (truth-free).
 - Permutation k (k = 0, …, 19) of the world with draw index d: `numpy.random.Generator(numpy.random.PCG64(seed("perm",
   20·d + k))).permutation(8)`, with the salted role `perm` of §7. With the sources in sorted order, source i gets the
   learned d_s of source perm[i].
-- Each permutation is re-encoded and gives a T-2 outcome. h_w is the share of the 20 that HOLD (UNDEFINED counts as not
-  holding).
-- Reported, over the worlds where T-2 is defined: n_holds of T-2, Σ h_w (printed with two decimals), and the one-sided
-  Poisson-binomial probability of at least n_holds HOLDS when world w holds with probability h_w (printed with three
-  significant digits).
+- Each permutation is re-encoded and gives a T-2 outcome. H_w is the number of the 20 that HOLD (UNDEFINED counts as not
+  holding), h_w = H_w / 20, and U_w is the number of undefined permutations.
+- Reported, over the worlds where T-2 is defined: n_holds of T-2; Σ h_w (printed with two decimals); Σ U_w; and the
+  one-sided Poisson-binomial probability of at least n_holds HOLDS when world w holds with probability
+  h̃_w = (H_w + 1) / 21, the usual permutation correction that counts the learned assignment as one of the draws (printed
+  with three significant digits, and as "< 0.001" below 0.001). Twenty permutations only estimate each world's chance;
+  the correction keeps a world with H_w = 0 or 20 from deciding the probability alone.
 
 **Flat-profile benchmark** (R1-3), for the learned and the given system.
 - For a defined world with band sizes (n₀, n₁, n₂) and W wrong statements, P_w is the probability that T-2 HOLDS when
@@ -240,12 +242,20 @@ Fixed wording:
     them." If m > 0 and the verdict is HOLDS, the verdict is qualified: "the detector did not separate on <m> worlds".
   - "Against a flat error profile (the same band sizes and numbers of wrong statements, placed at random), <f> HOLDS
     were expected over the <d> defined worlds (95% quantile <q>); <n_holds> were observed; the pooled statement error
-    is <e>." Then either "The observed ordering goes beyond a flat error profile." (if n_holds > q) or "The observed
-    ordering is not distinguishable from a flat error profile: the system's confidence does not conflict with its
-    accuracy, but this run does not show that the two go together." (otherwise). <f> is printed with two decimals and
-    <e> as a fraction and with three decimals.
+    is <e>." It is followed by one sentence chosen by the verdict and the benchmark (R2-1):
+    - HOLDS and n_holds > q: "The observed ordering goes beyond a flat error profile."
+    - HOLDS and n_holds ≤ q: "The observed ordering is not distinguishable from a flat error profile: the system's
+      confidence does not conflict with its accuracy, but this run does not show that the two go together."
+    - FAILS or insufficient worlds, n_holds > q: "The number of worlds that hold is above what a flat error profile
+      gives."
+    - FAILS or insufficient worlds, n_holds ≤ q: "The number of worlds that hold is not above what a flat error profile
+      gives."
+
+    If q = d, the chosen sentence is followed by "(At this error rate a flat profile holds on almost every world, so no
+    count could exceed it.)". <f> is printed with two decimals and <e> as a fraction and with three decimals.
   - "With the learned degrees shuffled among the sources (20 permutations per world), <s> HOLDS were expected over the
-    <d> worlds where T-2 is defined (one-sided Poisson-binomial probability of at least <n_holds>: <p>)."
+    <d> worlds where T-2 is defined, with <u> undefined permutations (one-sided Poisson-binomial probability of at least
+    <n_holds>, with each world's share corrected to (H + 1)/21: <p>)."
   - "Learned source degrees against true reliabilities (descriptive): median Spearman correlation <r> over <k> worlds
     where it is defined; positive on <p> of them."
 
@@ -253,7 +263,7 @@ Fixed wording:
 
 | T-2 (learned) | R (given) | Meaning |
 |---|---|---|
-| HOLDS | holds | The system's confidence does not conflict with its accuracy, with the learned and with the given source degrees, in these synthetic worlds. Why is not tested: arm S and the flat-profile benchmark describe how much the learned degrees, the architecture and a flat profile account for. |
+| HOLDS | holds | The system's confidence does not conflict with its accuracy, with the learned and with the given source degrees, in these synthetic worlds. Why is not tested: arm S describes whether the ordering exceeds what the same degrees, shuffled among the sources, give, and the flat-profile benchmark whether it exceeds what a flat error profile gives at this error rate. |
 | HOLDS | not demonstrated or insufficient worlds | With the learned degrees the system's confidence does not conflict with its accuracy; with the given degrees this was not demonstrated. No comparison of the two was pre-registered. |
 | not demonstrated | holds | With the given degrees the system's confidence does not conflict with its accuracy; with the learned degrees this was not demonstrated here. This does not show that the system cannot learn its degrees. |
 | not demonstrated | not demonstrated or insufficient worlds | That the system's confidence does not conflict with its accuracy was demonstrated with neither the learned nor the given degrees. The arms describe where the ordering breaks. |
@@ -281,7 +291,7 @@ verdict and in the limitations section:
 | I-8 | learned degrees | given degrees | it changes the system | R |
 | I-9 | m = 4 by the density rule | the v0.3 density | yes | M1 |
 | I-10 | a HOLDS is about the system's confidence as a whole (decision 8) | about what the estimator learned | it changes what a HOLDS means | S |
-| I-11 | degrees learned in-sample | each report's own blame removed | yes | O |
+| I-11 | degrees learned in-sample | each report's own blame removed (leave one out; conservative) | yes | O |
 | I-12 | "does not conflict" (decision 8): a flat error profile satisfies T-2 | "goes together": higher degree must be more often correct | yes | the flat-profile benchmark |
 
 ## 6. Controls
@@ -320,7 +330,8 @@ one of three classes:
 A disagreement in a T-2 or interpretation field sends the disagreeing worlds to a second fresh agent.
 - If it agrees with the run, the first agent erred, and the verdict and the sentences stand.
 - If it agrees with the first agent, the run's code is taken to be wrong. For a T-2 field, T-2 gets no verdict in this
-  version; for an interpretation field, the affected sentences and the meaning row are withdrawn and replaced by a note.
+  version; for an interpretation field, the sentences that the field selects are withdrawn and replaced by a note, and
+  the meaning row too if the field is R's.
 - Any other outcome has the same consequence.
 
 A disagreement in a "none" field is reported and changes nothing.
@@ -346,8 +357,11 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 - **Two controls** worsen `plus`:
   - every statement of the top band is made wrong with probability 1/2;
   - **low-rate conflict:** with the statements in degree order (ties in a fixed order), the last ⌈0.05 n⌉ are wrong and
-    all others correct: about 5% of statements wrong, all among the highest degrees. It checks that the per-world rule
-    detects a conflict at a low error rate. (Truth_Gate v0.5.1 runs only one `minus` world, so this is a control. A
+    all others correct: about 5% of statements wrong, all among the highest degrees. A defined world of this kind fails
+    by arithmetic (e₂ ≥ n / (20 n₂) > 1/20 with band 1 error-free), so the control confirms that the judge rejects a
+    conflict concentrated among the highest degrees, however few the wrong statements; it does not measure the rule's
+    sensitivity under sampling noise. No component of the gate judges the aggregate rule; F3 and the tests check it.
+    (Truth_Gate v0.5.1 runs only one `minus` world, so this is a control. A
     rule "wrong iff u ≥ 0.95" would leave no statement wrong when the top tie group exceeds a tenth of the statements.)
 - **Malformed input is not judged:** the judge returns FAILS when a degree lies outside (0, 1] or a flag is not 0 or 1,
   as v0.3's judges treat malformed data. The gate's generic noise and zeros probes produce such input, so they are
@@ -398,8 +412,8 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 2. ~~Stage-2 code~~ (`0cf7106`), in subpackages so that the stage-1 files whose hashes the density study records stay
    unchanged; repairs after blind review 1 in the same subpackages.
    - **If a stage-1 file, or anything the density study imports, changes before the freeze,** the density study is
-     rerun, its rule is applied again, and only its truth-free quantities are read. If the chosen m changes, this file
-     is revised and reviewed again.
+     rerun, its rule is applied again, and only its truth-free quantities are read. The figures of §2 and §7 are updated from
+     the new JSON. If the chosen m changes, this file is revised and reviewed again.
 3. **Smoke test** on development worlds (930000 upward, m = 4): F1, F2, F4 and F5, definedness of T-2 and of every arm.
    It prints only definedness, pass or fail of each control, and timing. No correctness is computed: the runner's
    development mode has no code path to the truth.
@@ -439,7 +453,9 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
    holds everything in memory and writes only at the end, so a crash leaves no outcome on disk.
 
    **Immediately after the run,** before any result is read, the designer sends the SHA-256 of `VERDICTS.json` to the
-   Independent session, which records it next to the salt.
+   Independent session, which records it next to the salt. The `test` command prints only the output paths and that
+   SHA-256; the report lines are printed by a separate command (`py -m audit.v05.runner.run_v05 report`) after the
+   Independent session has recorded the hash.
 10. **Stop, crash and rerun.**
     - A stop or a crash ends the run with no verdict. A code change after that is a new version, with a new freeze and
       a new salt.
@@ -490,6 +506,7 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 | §0: "No v0.5 world reuses a seed of v0.3, D or P" | true for the density and test worlds; the development worlds of the smoke test, the gate and the tests reuse v0.3's development seeds (§2) | the sentence was wrong for the development worlds |
 | §6: arms R, D, L and estimator quality | also B2, B5, Z, C, U (draft 1), S, O, M1, the flat-profile benchmark and the counts (draft 3) | interpretations I-4 to I-12 |
 | §9: controls not specified | F1–F5, the twin NT2, the gate | draft 1 |
+| §6: "Estimator quality, computed only after the verdict" | descriptive, computed with the other arms | blind review 1, R1-6 |
 | §8: meaning table | reworded to decision 8 | blind review 1, R1-1 and R1-6 |
 
 **Drafts:**
@@ -499,6 +516,7 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 | 1 | 2026-11-29 | first draft, after the density study |
 | 2 | 2026-11-29 | after the stage-2 code: file paths moved into subpackages (§6, §8); §4's twin sentence and qualifier count the worlds where T-2 and the twin both hold, as §6.2 and v0.3 do (draft 1 was inconsistent); §6.3 records the judge's rule for malformed input and the control; §6.1 maps NT2's fields to T-2 and states the Spearman tolerance |
 | 3 | 2026-11-29 | repairs after blind review 1 (below); decision 8; the status block is one line |
+| 4 | 2026-11-29 | repairs after blind review 2 (below) |
 
 **Repairs after blind review 1** (`prereg/v05/reviews/review1/`; 1 blocking, 5 major, 12 minor):
 
@@ -522,3 +540,19 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 | R1-16 (minor) "public" and "first run counts" rest on conduct | the Independent session confirms the freeze commit on the public repository before the salt; the SHA-256 of `VERDICTS.json` is sent to it immediately after the run (§8) |
 | R1-17 (minor) the change of density could be separated | arm M1 at m = 1 on the same test seeds |
 | R1-18 (minor) the estimator receives the given relation units | the pipeline passes only the class units (§6.1) |
+
+**Repairs after blind review 2** (`prereg/v05/reviews/review2/`; review 1's repairs: 16 fixed, 2 partly fixed; new
+findings: 0 blocking, 1 major, 8 minor):
+
+| Finding | Repair |
+|---|---|
+| R1-3, R1-5 (partly fixed) | completed by R2-1 and R2-4 |
+| R2-1 (major) the flat-profile follow-up asserts the claim with every verdict | the follow-up is chosen by the verdict and the benchmark; with FAILS or insufficient worlds it never states the claim; a note marks the case q = d (§4); a test checks that no FAILS or insufficient-worlds report contains the claim |
+| R2-2 (minor) arm S treats the 20-permutation shares as exact | the probability uses h̃_w = (H_w + 1) / 21; values below 0.001 print as "< 0.001"; undefined permutations are counted (§3.4, §4) |
+| R2-3 (minor) arm O is leave-one-out and errs toward FAILS | stated in §2, §3.4 and I-11, with the conservative reading |
+| R2-4 (minor) the low-rate control fails by arithmetic | §6.3 says what it confirms and what it does not; no gate component judges the aggregate rule |
+| R2-5 (minor) the runner prints the verdict before the hash is sent | `test` prints only the paths and the SHA-256; a separate `report` command prints the lines (§8 step 9) |
+| R2-6 (minor) the sentinel guard misses `World.params` | the guard blocks `params` too; §2's sentence narrowed |
+| R2-7 (minor) meaning row 1 claims a decomposition | reworded (§4) |
+| R2-8 (minor) an F3 disagreement in S or the benchmark withdraws the meaning row | only the sentences the field selects, and the meaning row if the field is R's (§6.1) |
+| R2-9 (minor) the stage-1 rule and the table of changes | §8 step 2 updates the figures of §2 and §7 from a new JSON; the plan's estimator-quality row is added |

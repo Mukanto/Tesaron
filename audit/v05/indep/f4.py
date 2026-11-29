@@ -77,7 +77,7 @@ def check_f4(world, context, encoding, support, interface_facts_at, alphas) -> d
         problems.append(f"PCM centers differ by {centers}")
     if not mu <= TOLERANCE:
         problems.append(f"class-unit mu_pos differs by {mu}")
-    cls = compare_class_units(world, encoding.derive_ids, world.params.n_classes, usable, encoding.units)
+    cls = compare_class_units(world, encoding.derive_ids, len(context.eta), usable, encoding.units)  # eta has one entry per class
     rel = compare_relation_units_support(world, encoding.derive_ids, context.vocabulary, support, encoding.units)
     val = compare_relation_units_support(world, encoding.validate_ids, context.vocabulary, support,
                                          encoding.validation_units)

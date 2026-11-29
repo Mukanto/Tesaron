@@ -24,7 +24,7 @@ def outcome(name):
     return {"outcome": name}
 
 
-def world(seed, t2=HOLDS, given=HOLDS, nt2=FAILS, spearman=0.5, arm=HOLDS, c=HOLDS, o=HOLDS, h=F(1, 2), flat=F(3, 4)):
+def world(seed, t2=HOLDS, given=HOLDS, nt2=FAILS, spearman=0.5, arm=HOLDS, c=HOLDS, o=HOLDS, h=F(1, 2), flat=F(3, 4), u=0):
     return {
         "world_seed": seed,
         "learned": {"t2": outcome(t2), "arms": {k: outcome(arm) for k in A.SIDE_ARMS}},
@@ -33,7 +33,7 @@ def world(seed, t2=HOLDS, given=HOLDS, nt2=FAILS, spearman=0.5, arm=HOLDS, c=HOL
         "nt2": outcome(nt2),
         "counts": {"learned": [(10, 1), (10, 1), (10, 0)], "given": [(10, 2), (10, 1), (10, 0)]},
         "spearman": spearman,
-        "arm_s": {"outcomes": [HOLDS] * 10 + [FAILS] * 10, "h": h},
+        "arm_s": {"outcomes": [HOLDS] * int(h * 20) + [UNDEFINED] * u + [FAILS] * (20 - int(h * 20) - u), "h": h},
         "arm_o": outcome(o),
         "flat_exact": {"learned": None if t2 == UNDEFINED else flat, "given": None if given == UNDEFINED else flat},
         "m1": {"valid": True, "reason": "", "learned": outcome(HOLDS), "given": outcome(FAILS)},
@@ -54,7 +54,7 @@ def present(template: str) -> bool:
 class WordingTests(unittest.TestCase):
     def test_the_constants_are_the_text_of_prereg_section_4(self):
         for name in ("HOLDS_TEMPLATE", "FAILS_TEMPLATE", "INSUFFICIENT_TEMPLATE", "GIVEN_TEMPLATE", "TWIN_TEMPLATE", "FLAT_TEMPLATE",
-                     "FLAT_BEYOND", "FLAT_NOT_DISTINGUISHABLE", "SHUFFLE_TEMPLATE", "SPEARMAN_TEMPLATE", "EXPECTED_PARAGRAPH",
+                     "FLAT_BEYOND", "FLAT_NOT_DISTINGUISHABLE", "FLAT_ABOVE", "FLAT_NOT_ABOVE", "FLAT_NOTE", "SHUFFLE_TEMPLATE", "SPEARMAN_TEMPLATE", "EXPECTED_PARAGRAPH",
                      "LIMITATION"):
             text = getattr(R, name)
             quoted = f'"{text}"' if name not in ("INSUFFICIENT_TEMPLATE", "EXPECTED_PARAGRAPH", "LIMITATION") else text
@@ -222,31 +222,91 @@ class VerdictTests(unittest.TestCase):
             for word in ("second", "platform", "python", "numpy", "created", "date", "time", "runtime"):
                 self.assertNotIn(word, key.lower())
 
-    def test_the_flat_profile_sentence_and_its_follow_ups(self):
-        # 50 worlds, 45 hold, each with P_w = 3/4: sum = 37.5, the 95% quantile of Binomial(50, 3/4) is 42 (P(X <= 42) >= 0.95)
-        doc = R.build_verdicts(worlds(45, 5, 0, flat=F(3, 4)))
+    def test_the_flat_profile_sentence(self):
+        # 50 worlds, 48 hold, each with P_w = 3/4: sum = 37.5, the 95% quantile of Binomial(50, 3/4) is below 48
+        doc = R.build_verdicts(worlds(48, 2, 0, flat=F(3, 4)))
         flat = doc["verdict_table"]["flat"]["learned"]
         q = flat["q95"]
         self.assertEqual((flat["n_defined"], flat["n_holds"], flat["sum_p"], flat["n_statements"], flat["n_wrong"]),
-                         (50, 45, "37.5", 1500, 100))
+                         (50, 48, "37.5", 1500, 100))
         self.assertEqual(flat["pooled_error"], F(1, 15))
         expected = A.poisson_binomial([F(3, 4)] * 50)
         self.assertGreaterEqual(sum(expected[:q + 1]), F(95, 100))
         self.assertLess(sum(expected[:q]), F(95, 100))
-        sentence = doc["report"]["additional_sentences"][2]
-        self.assertEqual(sentence, "Against a flat error profile (the same band sizes and numbers of wrong statements, placed at "
-                                   f"random), 37.50 HOLDS were expected over the 50 defined worlds (95% quantile {q}); 45 were observed; "
-                                   "the pooled statement error is 1/15 (0.067).")
-        beyond = doc["report"]["additional_sentences"][3]
-        self.assertEqual(beyond, R.FLAT_BEYOND if 45 > q else R.FLAT_NOT_DISTINGUISHABLE)
-        self.assertEqual(beyond, R.FLAT_BEYOND)  # 45 > 42
-        # at P_w = 0.95 the quantile is 49 or 50: 45 observed is not beyond a flat profile
-        low = R.build_verdicts(worlds(45, 5, 0, flat=F(19, 20)))
-        self.assertEqual(low["report"]["additional_sentences"][3], R.FLAT_NOT_DISTINGUISHABLE)
-        # n_holds equal to q95 is not beyond
-        eq = R.build_verdicts(worlds(q, 50 - q, 0, flat=F(3, 4)))
-        self.assertEqual(eq["verdict_table"]["flat"]["learned"]["q95"], q)
-        self.assertEqual(eq["report"]["additional_sentences"][3], R.FLAT_NOT_DISTINGUISHABLE)
+        self.assertEqual(doc["report"]["additional_sentences"][2],
+                         "Against a flat error profile (the same band sizes and numbers of wrong statements, placed at "
+                         f"random), 37.50 HOLDS were expected over the 50 defined worlds (95% quantile {q}); 48 were observed; "
+                         "the pooled statement error is 1/15 (0.067).")
+
+    def test_every_branch_of_the_follow_up_sentence(self):
+        def follow(ws):
+            doc = R.build_verdicts(ws)
+            return doc["verdict_table"]["t2"]["verdict"], doc["verdict_table"]["flat"]["learned"], doc["report"]["additional_sentences"][3]
+
+        # HOLDS and n_holds > q
+        verdict, flat, text = follow(worlds(48, 2, 0, flat=F(3, 4)))
+        self.assertEqual((verdict, flat["n_holds"] > flat["q95"], flat["q95"] == flat["n_defined"]), ("HOLDS", True, False))
+        self.assertEqual(text, "The observed ordering goes beyond a flat error profile.")
+        # HOLDS and n_holds <= q (a flat profile at P_w = 0.99: q = 50 = d, so the note follows)
+        verdict, flat, text = follow(worlds(48, 2, 0, flat=F(99, 100)))
+        self.assertEqual((verdict, flat["q95"], flat["n_defined"]), ("HOLDS", 50, 50))
+        self.assertEqual(text, "The observed ordering is not distinguishable from a flat error profile: the system's confidence does "
+                               "not conflict with its accuracy, but this run does not show that the two go together. "
+                               "(At this error rate a flat profile holds on almost every world, so no count could exceed it.)")
+        # HOLDS, n_holds <= q, q < d: no note
+        verdict, flat, text = follow(worlds(48, 2, 0, flat=F(9, 10)))
+        self.assertEqual((verdict, flat["n_holds"] <= flat["q95"], flat["q95"] < flat["n_defined"]), ("HOLDS", True, True))
+        self.assertEqual(text, R.FLAT_NOT_DISTINGUISHABLE)
+        # FAILS and n_holds > q: the count is above, no claim
+        verdict, flat, text = follow(worlds(35, 15, 0, flat=F(1, 2)))
+        self.assertEqual((verdict, flat["n_holds"] > flat["q95"], flat["q95"] < flat["n_defined"]), ("FAILS", True, True))
+        self.assertEqual(text, "The number of worlds that hold is above what a flat error profile gives.")
+        # FAILS and n_holds <= q: not above (no note unless q = d)
+        verdict, flat, text = follow(worlds(30, 20, 0, flat=F(9, 10)))
+        self.assertEqual((verdict, flat["n_holds"] <= flat["q95"], flat["q95"] < flat["n_defined"]), ("FAILS", True, True))
+        self.assertEqual(text, "The number of worlds that hold is not above what a flat error profile gives.")
+        # FAILS, n_holds <= q = d: the note follows
+        verdict, flat, text = follow(worlds(30, 20, 0, flat=F(99, 100)))
+        self.assertEqual((verdict, flat["q95"], flat["n_defined"]), ("FAILS", 50, 50))
+        self.assertEqual(text, "The number of worlds that hold is not above what a flat error profile gives. "
+                               "(At this error rate a flat profile holds on almost every world, so no count could exceed it.)")
+        # insufficient worlds, with and without counts above the benchmark
+        verdict, flat, text = follow(worlds(14, 1, 35, flat=F(1, 2)))
+        self.assertEqual((verdict, flat["n_defined"], flat["n_holds"] > flat["q95"]), ("INSUFFICIENT", 15, True))
+        self.assertEqual(text, R.FLAT_ABOVE)
+        verdict, flat, text = follow(worlds(1, 14, 35, flat=F(19, 20)))
+        self.assertEqual((verdict, flat["n_holds"] <= flat["q95"]), ("INSUFFICIENT", True))
+        self.assertTrue(text.startswith(R.FLAT_NOT_ABOVE))
+        # no defined world at all: q = d = 0, so the note follows
+        verdict, flat, text = follow(worlds(0, 0, 50))
+        self.assertEqual((verdict, flat["n_defined"], flat["q95"], flat["n_holds"]), ("INSUFFICIENT", 0, 0, 0))
+        self.assertEqual(text, R.FLAT_NOT_ABOVE + " " + R.FLAT_NOTE)
+
+    def test_the_q_equals_d_note_is_the_prereg_text(self):
+        self.assertEqual(R.FLAT_NOTE, "(At this error rate a flat profile holds on almost every world, so no count could exceed it.)")
+        self.assertEqual(R.flat_follow_up("FAILS", 3, 5, 5), R.FLAT_NOT_ABOVE + " " + R.FLAT_NOTE)
+        self.assertEqual(R.flat_follow_up("FAILS", 3, 4, 5), R.FLAT_NOT_ABOVE)
+        self.assertEqual(R.flat_follow_up("HOLDS", 3, 5, 5), R.FLAT_NOT_DISTINGUISHABLE + " " + R.FLAT_NOTE)
+        self.assertEqual(R.flat_follow_up("HOLDS", 6, 4, 5), R.FLAT_BEYOND)
+        self.assertEqual(R.flat_follow_up("INSUFFICIENT", 6, 4, 5), R.FLAT_ABOVE)
+
+    def test_a_fails_or_insufficient_report_never_states_the_claim_in_the_flat_profile_sentences(self):
+        claim = "does not conflict with its accuracy"
+        cases = [worlds(30, 20, 0, flat=F(9, 10)), worlds(30, 20, 0, flat=F(99, 100)), worlds(35, 15, 0, flat=F(1, 2)),
+                 worlds(40, 10, 0, flat=F(9, 10)), worlds(10, 5, 35, flat=F(1, 2)), worlds(1, 14, 35, flat=F(19, 20)),
+                 worlds(0, 0, 50), worlds(0, 50, 0, flat=F(1, 2)), worlds(15, 0, 35, flat=F(99, 100))]
+        for ws in cases:
+            doc = R.build_verdicts(ws)
+            self.assertIn(doc["verdict_table"]["t2"]["verdict"], ("FAILS", "INSUFFICIENT"))
+            flat_sentences = doc["report"]["additional_sentences"][2:4]  # the flat-profile sentence and its follow-up
+            self.assertTrue(flat_sentences[0].startswith("Against a flat error profile"))
+            for text in flat_sentences:
+                self.assertNotIn(claim, text)
+            self.assertNotIn(claim, doc["report"]["verdict_sentence"])
+        # a HOLDS report may state it, in the follow-up only
+        doc = R.build_verdicts(worlds(48, 2, 0, flat=F(99, 100)))
+        self.assertIn(claim, doc["report"]["additional_sentences"][3])
+        self.assertNotIn(claim, doc["report"]["additional_sentences"][2])
 
     def test_the_flat_profile_counts_only_the_defined_worlds_of_each_system(self):
         doc = R.build_verdicts(worlds(40, 4, 6, flat=F(1, 2), given=FAILS))
@@ -259,24 +319,54 @@ class VerdictTests(unittest.TestCase):
                           none["verdict_table"]["flat"]["learned"]["pooled_error"]), (0, 0, None))
         self.assertIn("the pooled statement error is n/a.", none["report"]["additional_sentences"][2])
 
-    def test_the_shuffled_sentence(self):
-        ws = worlds(45, 5, 0, h=F(1, 2))
+    def test_the_shuffled_sentence_uses_the_corrected_shares(self):
+        ws = worlds(30, 20, 0, h=F(1, 2))  # H_w = 10 of 20 on every world: corrected share 11/21
         doc = R.build_verdicts(ws)
         s = doc["verdict_table"]["s"]
-        self.assertEqual((s["n_defined_t2"], s["n_holds"], s["sum_h"]), (50, 45, F(25)))
-        expected = sum(A.poisson_binomial([F(1, 2)] * 50)[45:])
+        self.assertEqual((s["n_defined_t2"], s["n_holds"], s["sum_h"], s["sum_u"]), (50, 30, F(25), 0))  # sum h is not corrected
+        expected = sum(A.poisson_binomial([F(11, 21)] * 50)[30:])
+        uncorrected = sum(A.poisson_binomial([F(1, 2)] * 50)[30:])
+        self.assertNotEqual(expected, uncorrected)
         self.assertEqual(s["p_at_least"], repr(A.exact_double(expected)))
         self.assertEqual(doc["report"]["additional_sentences"][4],
                          "With the learned degrees shuffled among the sources (20 permutations per world), 25.00 HOLDS were expected "
-                         f"over the 50 worlds where T-2 is defined (one-sided Poisson-binomial probability of at least 45: "
+                         "over the 50 worlds where T-2 is defined, with 0 undefined permutations (one-sided Poisson-binomial "
+                         "probability of at least 30, with each world's share corrected to (H + 1)/21: "
                          f"{format(A.exact_double(expected), '.3g')}).")
         self.assertNotIn("E", doc["verdict_table"]["arms"])  # the equal-degree arm is dropped (PREREG 3.4)
         self.assertNotIn("equal", doc["report"]["additional_sentences"][4])
 
+    def test_a_world_with_no_holding_permutation_does_not_decide_the_probability(self):
+        ws = worlds(50, 0, 0, h=F(1, 2))
+        ws[0]["arm_s"] = {"outcomes": [FAILS] * 20, "h": F(0)}  # H = 0: uncorrected, the probability of 50 holds would be exactly 0
+        s = R.build_verdicts(ws)["verdict_table"]["s"]
+        p = sum(A.poisson_binomial([F(1, 21)] + [F(11, 21)] * 49)[50:])
+        self.assertGreater(p, 0)
+        self.assertEqual(s["p_at_least"], repr(A.exact_double(p)))
+
+    def test_undefined_permutations_are_counted_over_the_defined_worlds_and_count_as_not_holding(self):
+        ws = worlds(40, 4, 6, h=F(1, 2), u=3)  # 3 undefined of 20, 10 holding, 7 failing
+        ws[0]["arm_s"] = {"outcomes": [UNDEFINED] * 20, "h": F(0)}
+        s = R.build_verdicts(ws)["verdict_table"]
+        self.assertEqual(s["s"]["sum_u"], 20 + 43 * 3)  # the 6 worlds where T-2 is undefined are left out
+        self.assertEqual(s["s"]["n_defined_t2"], 44)
+        self.assertEqual(s["s"]["sum_h"], F(43 * 10, 20))
+        sentence = R.build_verdicts(ws)["report"]["additional_sentences"][4]
+        self.assertIn(f"with {20 + 43 * 3} undefined permutations", sentence)
+
+    def test_a_probability_below_one_in_a_thousand_prints_as_less_than(self):
+        self.assertEqual(R.fmt_probability(F(1, 2000)), "< 0.001")
+        self.assertEqual(R.fmt_probability(F(0)), "< 0.001")
+        self.assertEqual(R.fmt_probability(F(1, 1000)), "0.001")
+        self.assertEqual(R.fmt_probability(F(123456, 1000000)), "0.123")
+        self.assertEqual(R.fmt_probability(F(1)), "1")
+        doc = R.build_verdicts(worlds(50, 0, 0, h=F(0)))  # every share 1/21: the chance of 50 holds is (1/21)^50
+        self.assertTrue(doc["report"]["additional_sentences"][4].endswith("(H + 1)/21: < 0.001)."))
+
     def test_arm_s_aggregates_over_the_worlds_where_t2_is_defined_only(self):
         ws = worlds(30, 5, 15, h=F(1, 4))
         s = R.build_verdicts(ws)["verdict_table"]["s"]
-        self.assertEqual((s["n_defined_t2"], s["n_holds"], s["sum_h"]), (35, 30, F(35, 4)))
+        self.assertEqual((s["n_defined_t2"], s["n_holds"], s["sum_h"], s["sum_u"]), (35, 30, F(35, 4), 0))
 
     def test_the_m1_and_contested_blocks(self):
         ws = worlds(48, 2, 0)

@@ -342,9 +342,11 @@ def agent_table(docs, draws, exacts):
                       "pooled_error": frac(Fraction(n_wr, n_st)) if n_st else None}
     mine = [d for d in docs if d["learned"]["t2"]["outcome"] != "UNDEFINED"]
     hs = [Fraction(d["arm_s"]["h"]) for d in mine]
+    corrected = [Fraction(d["arm_s"]["outcomes"].count("HOLDS") + 1, 21) for d in mine]
+    sum_u = sum(d["arm_s"]["outcomes"].count("UNDEFINED") for d in mine)
     n_holds = sum(1 for d in mine if d["learned"]["t2"]["outcome"] == "HOLDS")
-    tail = sum(distribution(hs)[n_holds:], Fraction(0))
-    s_block = {"n_defined_t2": len(mine), "n_holds": n_holds, "sum_h": frac(sum(hs, Fraction(0))),
+    tail = sum(distribution(corrected)[n_holds:], Fraction(0))
+    s_block = {"n_defined_t2": len(mine), "n_holds": n_holds, "sum_h": frac(sum(hs, Fraction(0))), "sum_u": sum_u,
                "p_at_least": repr(tail.numerator / tail.denominator)}
     sp = [d["spearman"] for d in docs if d["spearman"] is not None]
     srt = sorted(sp)
@@ -430,7 +432,7 @@ class F3EndToEnd(unittest.TestCase):
         table = json.loads((self.agent / "verdict_table.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(table["flat"]["learned"]),
                          ["n_defined", "n_holds", "n_statements", "n_wrong", "pooled_error", "q95", "sum_p"])
-        self.assertEqual(sorted(table["s"]), ["n_defined_t2", "n_holds", "p_at_least", "sum_h"])
+        self.assertEqual(sorted(table["s"]), ["n_defined_t2", "n_holds", "p_at_least", "sum_h", "sum_u"])
         self.assertIn("O", table["arms"])
 
     def test_the_run_is_the_sources_a_real_estimator_counts(self):
