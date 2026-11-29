@@ -1,0 +1,4701 @@
+{
+ "world_seed": 83620604,
+ "sources": {
+  "s0": {
+   "n_s": 37,
+   "c_s": 4,
+   "d_s": "34/39"
+  },
+  "s1": {
+   "n_s": 45,
+   "c_s": 9,
+   "d_s": "37/47"
+  },
+  "s2": {
+   "n_s": 35,
+   "c_s": 5,
+   "d_s": "31/37"
+  },
+  "s3": {
+   "n_s": 32,
+   "c_s": 1,
+   "d_s": "16/17"
+  },
+  "s4": {
+   "n_s": 40,
+   "c_s": 2,
+   "d_s": "13/14"
+  },
+  "s5": {
+   "n_s": 37,
+   "c_s": 3,
+   "d_s": "35/39"
+  },
+  "s6": {
+   "n_s": 33,
+   "c_s": 5,
+   "d_s": "29/35"
+  },
+  "s7": {
+   "n_s": 37,
+   "c_s": 6,
+   "d_s": "32/39"
+  }
+ },
+ "sources_c": {
+  "s0": {
+   "n_s": 37,
+   "c_s": 4,
+   "d_s": "34/39"
+  },
+  "s1": {
+   "n_s": 45,
+   "c_s": 8,
+   "d_s": "38/47"
+  },
+  "s2": {
+   "n_s": 35,
+   "c_s": 3,
+   "d_s": "33/37"
+  },
+  "s3": {
+   "n_s": 32,
+   "c_s": 1,
+   "d_s": "16/17"
+  },
+  "s4": {
+   "n_s": 40,
+   "c_s": 1,
+   "d_s": "20/21"
+  },
+  "s5": {
+   "n_s": 37,
+   "c_s": 3,
+   "d_s": "35/39"
+  },
+  "s6": {
+   "n_s": 33,
+   "c_s": 5,
+   "d_s": "29/35"
+  },
+  "s7": {
+   "n_s": 37,
+   "c_s": 5,
+   "d_s": "11/13"
+  }
+ },
+ "learned": {
+  "statements": {
+   "c0(e01)": {
+    "value": "F",
+    "degree": "0.9695433074537191",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "c0(e05)": {
+    "value": "F",
+    "degree": "0.5482950005513574",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e07)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e08)": {
+    "value": "F",
+    "degree": "0.7238104895439301",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e09)": {
+    "value": "F",
+    "degree": "0.6872928540978005",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e10)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e11)": {
+    "value": "F",
+    "degree": "0.6777239236052607",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e14)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e15)": {
+    "value": "T",
+    "degree": "0.9522399213267455",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c0(e16)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e17)": {
+    "value": "F",
+    "degree": "0.9472327773721724",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "c1(e01)": {
+    "value": "T",
+    "degree": "0.9695433074537191",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c1(e05)": {
+    "value": "T",
+    "degree": "0.5482950005513574",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e08)": {
+    "value": "T",
+    "degree": "0.7238104895439301",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e09)": {
+    "value": "T",
+    "degree": "0.6872928540978005",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e11)": {
+    "value": "T",
+    "degree": "0.6777239236052607",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e17)": {
+    "value": "T",
+    "degree": "0.9472327773721724",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e00)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e01)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "c2(e02)": {
+    "value": "T",
+    "degree": "0.9054341293170876",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e03)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "c2(e04)": {
+    "value": "T",
+    "degree": "0.8558585152264145",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "c2(e05)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e06)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e07)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e09)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e10)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e11)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e12)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e13)": {
+    "value": "T",
+    "degree": "0.9334404685375413",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e14)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e16)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e17)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e18)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e19)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e00,e02)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e00,e03)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e00,e12)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e00,e13)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e00,e15)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e02)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e01,e04)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e01,e05)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e06)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e01,e09)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e01,e11)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e01,e12)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e01,e14)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e01,e16)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e01,e17)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e01,e19)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e02,e00)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e02,e10)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e02,e13)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e02,e16)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e02,e17)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e02,e19)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e03,e09)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e03,e12)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e03,e15)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e04,e01)": {
+    "value": "T",
+    "degree": "0.8558585152264145",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e02)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e04,e05)": {
+    "value": "T",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e04,e07)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e09)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e11)": {
+    "value": "T",
+    "degree": "0.8205128205128205",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e04,e13)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e04,e15)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e16)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e05,e01)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e05,e02)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e05,e03)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e05,e08)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e05,e09)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e05,e10)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e05,e14)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e05,e18)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e06,e01)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e06,e02)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e06,e03)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e06,e13)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e06,e16)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e06,e17)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e00)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e07,e03)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e07,e06)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e11)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e07,e13)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e07,e14)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e16)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e19)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e08,e02)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e08,e05)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e08,e10)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e08,e11)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e09,e01)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e09,e05)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e09,e08)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e09,e14)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e09,e15)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e10,e00)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e10,e05)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e10,e11)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e10,e12)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e10,e15)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e10,e18)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e10,e19)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e11,e00)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e01)": {
+    "value": "T",
+    "degree": "0.8205128205128205",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e11,e04)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e11,e06)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e11,e07)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e11,e09)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e10)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e11,e12)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e11,e16)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e12,e00)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e12,e05)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e12,e10)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e12,e11)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e12,e18)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e12,e19)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e13,e01)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e13,e04)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e13,e07)": {
+    "value": "T",
+    "degree": "0.9334404685375413",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e08)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e13,e12)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e14)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e16)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e13,e19)": {
+    "value": "T",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e14,e01)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e05)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e14,e08)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e14,e09)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e10)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e14,e16)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e14,e18)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e19)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e15,e01)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e15,e02)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e15,e03)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e15,e05)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e15,e07)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e15,e19)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e16,e01)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e16,e06)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e07)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e09)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e16,e10)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e16,e13)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e16,e14)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e16,e17)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e18)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e00)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e01)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e02)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e03)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e17,e06)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e09)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e17,e10)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e13)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e17,e16)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e01)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e18,e05)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e18,e06)": {
+    "value": "T",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e18,e08)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e10)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e18,e11)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e18,e12)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e13)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e18,e14)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e15)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e18,e19)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e00)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e19,e01)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e19,e02)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e19,e06)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e19,e09)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e14)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e18)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e00,e03)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e00,e04)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e00,e06)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e00,e08)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e00,e16)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e01,e10)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e01,e17)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e02,e04)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e02,e05)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e03,e17)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r1(e04,e02)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e04,e12)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e05,e00)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e05,e03)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e05,e09)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e05,e10)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e05,e19)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e00)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e06,e01)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e09)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e11)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e07,e01)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e07,e14)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e08,e01)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e08,e02)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e08,e04)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e08,e13)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e09,e04)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e09,e19)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e10,e05)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e10,e09)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e10,e15)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e03)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e05)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e11,e06)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e11,e07)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e11,e15)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e17)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e12,e00)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e12,e01)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e12,e04)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e12,e10)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e12,e13)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e13,e06)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e13,e10)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e13,e16)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e14,e00)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e14,e15)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e14,e18)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e15,e02)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e15,e06)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e15,e12)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r1(e15,e17)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e16,e11)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e16,e17)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e17,e05)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e17,e11)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e18,e04)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e18,e06)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e18,e19)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e19,e03)": {
+    "value": "T",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e19,e05)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e19,e07)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e19,e14)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e00,e01)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e00,e08)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e01,e03)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e01,e09)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e01,e12)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e01,e16)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e02,e00)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e02,e15)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e03,e09)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e03,e15)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e04,e01)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e04,e15)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e05,e08)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e05,e14)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e06,e09)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e06,e17)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e07,e03)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e07,e13)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e07,e14)": {
+    "value": "F",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e07,e16)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e09,e03)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e09,e05)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e09,e14)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e09,e15)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e10,e05)": {
+    "value": "F",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e10,e12)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e00)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e01)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e02)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e04)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e11,e10)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e12,e00)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e12,e10)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e12,e13)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e12,e18)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e13,e02)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e13,e04)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e13,e06)": {
+    "value": "F",
+    "degree": "0.8205128205128205",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e13,e07)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e13,e17)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e14,e00)": {
+    "value": "F",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e14,e02)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e14,e07)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e14,e09)": {
+    "value": "T",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e14,e18)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e14,e19)": {
+    "value": "F",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e15,e09)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e15,e12)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e15,e18)": {
+    "value": "F",
+    "degree": "0.8717948717948718",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e03)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e06)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r2(e16,e09)": {
+    "value": "F",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e11)": {
+    "value": "F",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e16,e14)": {
+    "value": "T",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e17)": {
+    "value": "F",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e16,e19)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e17,e01)": {
+    "value": "T",
+    "degree": "0.8285714285714286",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e17,e02)": {
+    "value": "T",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e17,e06)": {
+    "value": "F",
+    "degree": "0.7872340425531915",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e18,e00)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e18,e05)": {
+    "value": "T",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e18,e10)": {
+    "value": "F",
+    "degree": "0.8974358974358975",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e18,e19)": {
+    "value": "T",
+    "degree": "0.9285714285714286",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r2(e19,e02)": {
+    "value": "F",
+    "degree": "0.8378378378378378",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e19,e15)": {
+    "value": "F",
+    "degree": "0.9411764705882353",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   }
+  },
+  "t2": {
+   "n": 309,
+   "n_bands": 3,
+   "band_sizes": [
+    109,
+    115,
+    85
+   ],
+   "defined": true,
+   "errors": [
+    "50/109",
+    "42/115",
+    "14/85"
+   ],
+   "outcome": "HOLDS"
+  },
+  "arms": {
+   "D": {
+    "n": 102,
+    "n_bands": 3,
+    "band_sizes": [
+     34,
+     34,
+     34
+    ],
+    "defined": true,
+    "errors": [
+     "9/17",
+     "12/17",
+     "19/34"
+    ],
+    "outcome": "FAILS"
+   },
+   "L": {
+    "n": 274,
+    "n_bands": 3,
+    "band_sizes": [
+     84,
+     113,
+     77
+    ],
+    "defined": true,
+    "errors": [
+     "43/84",
+     "41/113",
+     "13/77"
+    ],
+    "outcome": "HOLDS"
+   },
+   "B2": {
+    "n": 309,
+    "n_bands": 2,
+    "band_sizes": [
+     157,
+     152
+    ],
+    "defined": true,
+    "errors": [
+     "67/157",
+     "39/152"
+    ],
+    "outcome": "HOLDS"
+   },
+   "B5": {
+    "n": 309,
+    "n_bands": 5,
+    "band_sizes": [
+     42,
+     94,
+     50,
+     81,
+     42
+    ],
+    "defined": true,
+    "errors": [
+     "3/7",
+     "23/47",
+     "8/25",
+     "8/27",
+     "1/21"
+    ],
+    "outcome": "FAILS"
+   },
+   "Z": {
+    "n": 309,
+    "n_bands": 3,
+    "band_sizes": [
+     109,
+     115,
+     85
+    ],
+    "defined": true,
+    "errors": [
+     "50/109",
+     "42/115",
+     "14/85"
+    ],
+    "outcome": "HOLDS"
+   }
+  }
+ },
+ "given": {
+  "statements": {
+   "c0(e01)": {
+    "value": "F",
+    "degree": "0.9695433074537191",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "c0(e05)": {
+    "value": "F",
+    "degree": "0.5482950005513574",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e07)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "c0(e08)": {
+    "value": "F",
+    "degree": "0.7238104895439301",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "c0(e09)": {
+    "value": "F",
+    "degree": "0.6872928540978005",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e10)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "c0(e11)": {
+    "value": "F",
+    "degree": "0.6777239236052607",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e14)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e15)": {
+    "value": "T",
+    "degree": "0.9522399213267455",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c0(e16)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c0(e17)": {
+    "value": "F",
+    "degree": "0.9472327773721724",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "c1(e01)": {
+    "value": "T",
+    "degree": "0.9695433074537191",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c1(e05)": {
+    "value": "T",
+    "degree": "0.5482950005513574",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e08)": {
+    "value": "T",
+    "degree": "0.7238104895439301",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "c1(e09)": {
+    "value": "T",
+    "degree": "0.6872928540978005",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e11)": {
+    "value": "T",
+    "degree": "0.6777239236052607",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "c1(e17)": {
+    "value": "T",
+    "degree": "0.9472327773721724",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e00)": {
+    "value": "T",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "c2(e01)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "c2(e02)": {
+    "value": "T",
+    "degree": "0.9054341293170876",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e03)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "c2(e04)": {
+    "value": "T",
+    "degree": "0.8558585152264145",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e05)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e06)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e07)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e09)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e10)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e11)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "c2(e12)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e13)": {
+    "value": "T",
+    "degree": "0.9334404685375413",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "c2(e14)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e16)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "c2(e17)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "c2(e18)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "c2(e19)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e00,e02)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e00,e03)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e00,e12)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e00,e13)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e00,e15)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e02)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e01,e04)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e01,e05)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e06)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e09)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e01,e11)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e01,e12)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e01,e14)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e16)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e01,e17)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e01,e19)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e02,e00)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e02,e10)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e02,e13)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e02,e16)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e02,e17)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e02,e19)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e03,e09)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e03,e12)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e03,e15)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e01)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e02)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e05)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e04,e07)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e04,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e11)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e13)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e15)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e04,e16)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e05,e01)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e05,e02)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e05,e03)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e05,e08)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e05,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e05,e10)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e05,e14)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e05,e18)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e06,e01)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e06,e02)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e06,e03)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e06,e13)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e06,e16)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e06,e17)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e00)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e07,e03)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e07,e06)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e11)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e07,e13)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e07,e14)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e16)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e07,e19)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e08,e02)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e08,e05)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e08,e10)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e08,e11)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e09,e01)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e09,e05)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e09,e08)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e09,e14)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e09,e15)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e10,e00)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e10,e05)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e10,e11)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e10,e12)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e10,e15)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e10,e18)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e10,e19)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e11,e00)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e01)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e11,e04)": {
+    "value": "T",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e11,e06)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e07)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e09)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e10)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e11,e12)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e11,e16)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e12,e00)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e12,e05)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e12,e10)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e12,e11)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e12,e18)": {
+    "value": "T",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e12,e19)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e13,e01)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e13,e04)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e13,e07)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e08)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e13,e12)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e14)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e13,e16)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e13,e19)": {
+    "value": "T",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e14,e01)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e05)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e14,e08)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e14,e09)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e10)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e14,e16)": {
+    "value": "T",
+    "degree": "0.822",
+    "derived": true,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e14,e18)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e14,e19)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e15,e01)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r0(e15,e02)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e15,e03)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e15,e05)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e15,e07)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e15,e19)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e16,e01)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e06)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e07)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e16,e10)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e16,e13)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e16,e14)": {
+    "value": "T",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e16,e17)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e16,e18)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e00)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e01)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e02)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e03)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e17,e06)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e09)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e17,e10)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e17,e13)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e17,e16)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": false
+   },
+   "r0(e18,e01)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e05)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e06)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e08)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": true,
+    "band": 1,
+    "correct": false
+   },
+   "r0(e18,e10)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e11)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r0(e18,e12)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e13)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e18,e14)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e15)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e18,e19)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e19,e00)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e01)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e19,e02)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r0(e19,e06)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e14)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r0(e19,e18)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": true,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e00,e03)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e00,e04)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e00,e06)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e00,e08)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e00,e16)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e01,e10)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e01,e17)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e02,e04)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e02,e05)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e03,e17)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r1(e04,e02)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e04,e12)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e05,e00)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e05,e03)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e05,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e05,e10)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e05,e19)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e00)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e06,e01)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e09)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e06,e11)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e07,e01)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e07,e14)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e08,e01)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e08,e02)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e08,e04)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e08,e13)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e09,e04)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e09,e19)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e10,e05)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e10,e09)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e10,e15)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e03)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e05)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e11,e06)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e11,e07)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e11,e15)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e11,e17)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e12,e00)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e12,e01)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e12,e04)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e12,e10)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e12,e13)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e13,e06)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e13,e10)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e13,e16)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e14,e00)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e14,e15)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e14,e18)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e15,e02)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e15,e06)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e15,e12)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r1(e15,e17)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e16,e11)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e16,e17)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r1(e17,e05)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e17,e11)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r1(e18,e04)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r1(e18,e06)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e18,e19)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e19,e03)": {
+    "value": "T",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r1(e19,e05)": {
+    "value": "T",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e19,e07)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r1(e19,e14)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e00,e01)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e00,e08)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e01,e03)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e01,e09)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e01,e12)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e01,e16)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e02,e00)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r2(e02,e15)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e03,e09)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e03,e15)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e04,e01)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e04,e15)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e05,e08)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e05,e14)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e06,e09)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e06,e17)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e07,e03)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e07,e13)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e07,e14)": {
+    "value": "F",
+    "degree": "0.7482601640157449",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e07,e16)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e09,e03)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e09,e05)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e09,e14)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e09,e15)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e10,e05)": {
+    "value": "F",
+    "degree": "0.7705213964601877",
+    "derived": true,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e10,e12)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e00)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e01)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e02)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e11,e04)": {
+    "value": "T",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e11,e10)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e12,e00)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e12,e10)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e12,e13)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e12,e18)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e13,e02)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e13,e04)": {
+    "value": "T",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e13,e06)": {
+    "value": "F",
+    "degree": "0.759",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e13,e07)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e13,e17)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e14,e00)": {
+    "value": "F",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e14,e02)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e14,e07)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e14,e09)": {
+    "value": "T",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e14,e18)": {
+    "value": "F",
+    "degree": "0.647052473890585",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e14,e19)": {
+    "value": "F",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e15,e09)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e15,e12)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e15,e18)": {
+    "value": "F",
+    "degree": "0.743",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e03)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e16,e06)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r2(e16,e09)": {
+    "value": "F",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": true
+   },
+   "r2(e16,e11)": {
+    "value": "F",
+    "degree": "0.7220457089112899",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e16,e14)": {
+    "value": "T",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e16,e17)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": true,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e16,e19)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e17,e01)": {
+    "value": "T",
+    "degree": "0.75",
+    "derived": false,
+    "band": 1,
+    "correct": false
+   },
+   "r2(e17,e02)": {
+    "value": "T",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": false
+   },
+   "r2(e17,e06)": {
+    "value": "F",
+    "degree": "0.617",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e18,e00)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e18,e05)": {
+    "value": "T",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e18,e10)": {
+    "value": "F",
+    "degree": "0.702",
+    "derived": false,
+    "band": 0,
+    "correct": true
+   },
+   "r2(e18,e19)": {
+    "value": "T",
+    "degree": "0.826",
+    "derived": false,
+    "band": 2,
+    "correct": false
+   },
+   "r2(e19,e02)": {
+    "value": "F",
+    "degree": "0.822",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   },
+   "r2(e19,e15)": {
+    "value": "F",
+    "degree": "0.869",
+    "derived": false,
+    "band": 2,
+    "correct": true
+   }
+  },
+  "t2": {
+   "n": 309,
+   "n_bands": 3,
+   "band_sizes": [
+    103,
+    96,
+    110
+   ],
+   "defined": true,
+   "errors": [
+    "54/103",
+    "5/16",
+    "17/110"
+   ],
+   "outcome": "HOLDS"
+  },
+  "arms": {
+   "D": {
+    "n": 102,
+    "n_bands": 3,
+    "band_sizes": [
+     39,
+     33,
+     30
+    ],
+    "defined": true,
+    "errors": [
+     "9/13",
+     "2/3",
+     "1/3"
+    ],
+    "outcome": "HOLDS"
+   },
+   "L": {
+    "n": 274,
+    "n_bands": 3,
+    "band_sizes": [
+     85,
+     88,
+     101
+    ],
+    "defined": true,
+    "errors": [
+     "49/85",
+     "27/88",
+     "16/101"
+    ],
+    "outcome": "HOLDS"
+   },
+   "B2": {
+    "n": 309,
+    "n_bands": 2,
+    "band_sizes": [
+     146,
+     163
+    ],
+    "defined": true,
+    "errors": [
+     "71/146",
+     "30/163"
+    ],
+    "outcome": "HOLDS"
+   },
+   "B5": {
+    "n": 309,
+    "n_bands": 5,
+    "band_sizes": [
+     62,
+     79,
+     55,
+     69,
+     44
+    ],
+    "defined": true,
+    "errors": [
+     "39/62",
+     "30/79",
+     "3/11",
+     "5/23",
+     "1/22"
+    ],
+    "outcome": "HOLDS"
+   },
+   "Z": {
+    "n": 309,
+    "n_bands": 3,
+    "band_sizes": [
+     103,
+     96,
+     110
+    ],
+    "defined": true,
+    "errors": [
+     "54/103",
+     "5/16",
+     "17/110"
+    ],
+    "outcome": "HOLDS"
+   }
+  }
+ },
+ "learned_c": {
+  "t2": {
+   "n": 309,
+   "n_bands": 3,
+   "band_sizes": [
+    108,
+    116,
+    85
+   ],
+   "defined": true,
+   "errors": [
+    "5/9",
+    "31/116",
+    "13/85"
+   ],
+   "outcome": "HOLDS"
+  }
+ },
+ "nt2": {
+  "n": 309,
+  "n_bands": 3,
+  "band_sizes": [
+   85,
+   115,
+   109
+  ],
+  "defined": true,
+  "errors": [
+   "14/85",
+   "42/115",
+   "50/109"
+  ],
+  "outcome": "FAILS"
+ },
+ "spearman": 0.5952380952380952,
+ "arm_s": {
+  "outcomes": [
+   "HOLDS",
+   "HOLDS",
+   "HOLDS",
+   "HOLDS",
+   "HOLDS",
+   "HOLDS",
+   "FAILS",
+   "HOLDS",
+   "HOLDS",
+   "FAILS",
+   "HOLDS",
+   "FAILS",
+   "FAILS",
+   "FAILS",
+   "FAILS",
+   "FAILS",
+   "FAILS",
+   "HOLDS",
+   "FAILS",
+   "FAILS"
+  ],
+  "h": "1/2"
+ },
+ "arm_o": {
+  "n": 309,
+  "n_bands": 3,
+  "band_sizes": [
+   107,
+   114,
+   88
+  ],
+  "defined": true,
+  "errors": [
+   "50/107",
+   "1/3",
+   "17/88"
+  ],
+  "outcome": "HOLDS"
+ },
+ "flat_profile": {
+  "learned": "0.5643178401517527",
+  "given": "0.5523880957549074"
+ }
+}

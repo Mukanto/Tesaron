@@ -1,0 +1,199 @@
+{
+ "t2": {
+  "verdict": "FAILS",
+  "n_holds": 40,
+  "n_fails": 10,
+  "n_undefined": 0,
+  "n_defined": 50,
+  "wilson_lower": "0.693",
+  "first_failing_world": 713721082
+ },
+ "arms": {
+  "R": {
+   "n_holds": 49,
+   "n_fails": 1,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.915",
+   "holds": true
+  },
+  "D_learned": {
+   "n_holds": 32,
+   "n_fails": 18,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.524",
+   "holds": false
+  },
+  "D_given": {
+   "n_holds": 34,
+   "n_fails": 12,
+   "n_undefined": 4,
+   "n_defined": 46,
+   "wilson_lower": "0.622",
+   "holds": false
+  },
+  "L_learned": {
+   "n_holds": 37,
+   "n_fails": 13,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.628",
+   "holds": false
+  },
+  "L_given": {
+   "n_holds": 49,
+   "n_fails": 1,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.915",
+   "holds": true
+  },
+  "B2_learned": {
+   "n_holds": 50,
+   "n_fails": 0,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.949",
+   "holds": true
+  },
+  "B2_given": {
+   "n_holds": 50,
+   "n_fails": 0,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.949",
+   "holds": true
+  },
+  "B5_learned": {
+   "n_holds": 10,
+   "n_fails": 38,
+   "n_undefined": 2,
+   "n_defined": 48,
+   "wilson_lower": "0.129",
+   "holds": false
+  },
+  "B5_given": {
+   "n_holds": 27,
+   "n_fails": 23,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.425",
+   "holds": false
+  },
+  "Z_learned": {
+   "n_holds": 38,
+   "n_fails": 12,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.649",
+   "holds": false
+  },
+  "Z_given": {
+   "n_holds": 45,
+   "n_fails": 5,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.808",
+   "holds": true
+  },
+  "C": {
+   "n_holds": 40,
+   "n_fails": 10,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.693",
+   "holds": false
+  },
+  "U": {
+   "n_holds": 40,
+   "n_fails": 10,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.693",
+   "holds": false
+  },
+  "O": {
+   "n_holds": 37,
+   "n_fails": 13,
+   "n_undefined": 0,
+   "n_defined": 50,
+   "wilson_lower": "0.628",
+   "holds": false
+  }
+ },
+ "nt2": {
+  "n_defined_t2": 50,
+  "n_nt2_holds_on_t2_defined": 1,
+  "n_both_hold": 1
+ },
+ "pooled": {
+  "learned": [
+   {
+    "n": 6156,
+    "wrong": 3122,
+    "error": "1561/3078"
+   },
+   {
+    "n": 6342,
+    "wrong": 2325,
+    "error": "775/2114"
+   },
+   {
+    "n": 5964,
+    "wrong": 1065,
+    "error": "5/28"
+   }
+  ],
+  "given": [
+   {
+    "n": 6176,
+    "wrong": 3311,
+    "error": "3311/6176"
+   },
+   {
+    "n": 6146,
+    "wrong": 2278,
+    "error": "1139/3073"
+   },
+   {
+    "n": 6133,
+    "wrong": 788,
+    "error": "788/6133"
+   }
+  ]
+ },
+ "flat": {
+  "learned": {
+   "n_defined": 50,
+   "n_holds": 40,
+   "sum_p": "30.130814315333296",
+   "q95": 36,
+   "n_statements": 18462,
+   "n_wrong": 6512,
+   "pooled_error": "3256/9231"
+  },
+  "given": {
+   "n_defined": 50,
+   "n_holds": 49,
+   "sum_p": "30.044684360507603",
+   "q95": 36,
+   "n_statements": 18455,
+   "n_wrong": 6377,
+   "pooled_error": "6377/18455"
+  }
+ },
+ "s": {
+  "n_defined_t2": 50,
+  "n_holds": 40,
+  "sum_h": "323/10",
+  "sum_u": 0,
+  "p_at_least": "0.015759700229344763"
+ },
+ "spearman": {
+  "median": 0.5595238095238095,
+  "n_defined": 50,
+  "n_positive": 46,
+  "n_undefined": 0
+ }
+}
