@@ -69,9 +69,11 @@ an anomaly, and the readings are marked as unreliable.
 
 ## 3. Worlds and pairs
 
-- **Development worlds (main):** the v0.3 development sets of `audit/v03/seeds.py` with the development core: 40
-  calibration worlds for a τ by Q-40 at (α₀ = 0.7, k = 0), and 50 test worlds. These are the worlds of v0.3's power
-  study.
+- **Development worlds (main):** the v0.3 development sets of `audit/v03/seeds.py` with the development core:
+  - 40 calibration worlds, the first 40 valid ones from seed 930100 upward (the development runner's calibration set),
+    for a τ by Q-40 at (α₀ = 0.7, k = 0);
+  - 50 test worlds, the first 50 valid ones from seed 930000 upward. These are the test worlds of v0.3's power study
+    (whose 40 calibration draws were permutations, not this set).
 - **Pairs read:**
   - **T-1 pairs:** every pair (p, q) of feasible k = 0 points under that τ with uncertainty(q) < uncertainty(p). A pair
     is **violating** if new_false(q) − new_false(p) > max(1/20, 1/n(q)) (v0.3's rule).
