@@ -253,11 +253,13 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(payload["tag"], "v0.5.1")
         self.assertEqual(payload["kapi_oss_commit"], "deadbeef")
         self.assertEqual(payload["files"], gate_file_hashes(ROOT))
+        real = ROOT / "audit" / "v05" / "gate" / "GATE_TOOL.json"
+        before = real.read_bytes() if real.exists() else None  # absent before section 8 step 6, written there
         out = c.write_gate_tool("deadbeef", {"t2": 0}, tmp / "tool.json", None, tmp)
         raw = out.read_bytes()
         self.assertNotIn(b"\r", raw)
         self.assertEqual(json.loads(raw)["certificates"]["t2"]["body_sha256"], "abc")
-        self.assertFalse((ROOT / "audit" / "v05" / "gate" / "GATE_TOOL.json").exists())
+        self.assertEqual(real.read_bytes() if real.exists() else None, before)  # the writer touched only the given path
 
     def test_the_file_table_covers_the_new_packages_and_not_caches(self):
         files = self.certify.file_hashes()

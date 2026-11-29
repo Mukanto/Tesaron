@@ -1,6 +1,6 @@
 # Tesaron: spec amendments for v0.5
 
-**Status: draft.** It is frozen together with `prereg/PREREG_v0.5.md`.
+**Status: FROZEN** with `prereg/PREREG_v0.5.md`, by the manifest `prereg/v05/FREEZE_v0.5.json`; see `prereg/v05/FREEZE_RECORD.md`.
 
 - It follows `prereg/v05/PLAN.md` (commit `f6fb78a`).
 - `SPEC.md` (v0.2) and `SPEC_v0.3.md` stay authoritative for everything this file does not name; they are not edited.

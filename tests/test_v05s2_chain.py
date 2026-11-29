@@ -22,6 +22,15 @@ ROOT = Path(__file__).resolve().parent.parent
 PREREG = (ROOT / "prereg" / "PREREG_v0.5.md").read_text(encoding="utf-8")
 SKIP_GIT = os.environ.get("TESARON_SKIP_GIT_TESTS") == "1"
 SALT = "ab" * 32
+REAL_MANIFEST = ROOT / "prereg" / "v05" / "FREEZE_v0.5.json"
+
+
+def snapshot(path: Path):
+    """The bytes of a file, or None if it does not exist."""
+    return path.read_bytes() if path.exists() else None
+
+
+REAL_MANIFEST_AT_IMPORT = snapshot(REAL_MANIFEST)  # before any test of this module runs
 
 
 def norm(text):
@@ -149,7 +158,9 @@ class FreezeToolTests(unittest.TestCase):
         self.assertEqual(FZ.main(["verify", "--repo", str(Path(self.tmp) / "nowhere")]), 2)
 
     def test_the_real_repository_is_not_frozen_by_these_tests(self):
-        self.assertFalse((ROOT / "prereg" / "v05" / "FREEZE_v0.5.json").exists())
+        # the tests write manifests only into scratch roots: the real manifest is as it was when this module was imported
+        # (absent before the freeze, the frozen bytes after it)
+        self.assertEqual(snapshot(REAL_MANIFEST), REAL_MANIFEST_AT_IMPORT)
 
 
 @unittest.skipIf(SKIP_GIT, "TESARON_SKIP_GIT_TESTS=1")
@@ -438,8 +449,8 @@ class PreFreezeTests(GitRepoCase):
         put(self.root, PC.PREREG_REL, "\n".join(ok_prereg) + "\n")
         self.assertEqual(PC.main(["--status", "--repo", str(self.root)]), 1)
 
-    def test_the_real_files_have_an_empty_fourth_line_today(self):
-        # draft 3: one status line, then an empty line (the frozen line itself is still refused, line 3)
+    def test_the_real_files_have_an_empty_fourth_line(self):
+        # one status line, then an empty line (R1-15)
         problems = PC.check_status_line(ROOT)
         self.assertFalse([p for p in problems if "is not empty" in p], problems)
 
@@ -463,9 +474,9 @@ class PreFreezeTests(GitRepoCase):
         put(self.root, PC.PREREG_REL, "\n".join(lines[:11] + ["DRAFT"]) + "\n")  # line 12 is inside
         self.assertTrue(PC.check_status_line(self.root))
 
-    def test_the_real_draft_files_are_refused_today(self):
-        problems = PC.check_status_line(ROOT)
-        self.assertTrue(any("PREREG_v0.5.md" in p for p in problems))
+    def test_the_real_files_carry_their_frozen_status_lines(self):
+        # from the freeze preparation on (section 8 step 6) the tree carries the frozen lines; drafts are refused (tests above)
+        self.assertEqual(PC.check_status_line(ROOT), [])
 
     def test_a_missing_status_file_is_a_problem(self):
         self.assertTrue(any("cannot read" in p for p in PC.check_status_line(self.root / "nowhere")))

@@ -1,6 +1,6 @@
 # Pre-registration: Tesaron v0.5
 
-**Status: DRAFT 4, not frozen.** The drafts, the repairs after the blind reviews and the changes from the plan are in §10.
+**Status: FROZEN.** The manifest is `prereg/v05/FREEZE_v0.5.json`; the freeze commit, its date and the core hash are in `prereg/v05/FREEZE_RECORD.md`. The drafts and their changes are listed in §10.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
   (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent").
