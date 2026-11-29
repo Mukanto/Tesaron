@@ -1,0 +1,385 @@
+"""Development, test and reproduce runner for Tesaron v0.5 (PREREG_v0.5 sections 7, 8 and 9).
+
+    py -m audit.v05.runner.run_v05 dev --out PATH [--n N]   # smoke test on development worlds; no correctness anywhere
+    py -m audit.v05.runner.run_v05 test                     # real mode: writes run/v05/ (WORLDS, PER_WORLD, VERDICTS, F3_INPUTS, RUN_META)
+    py -m audit.v05.runner.run_v05 reproduce                # real mode, in a clone of the result commit: reruns the test step
+                                                            #   into run/v05_repro/ and compares the SHA-256 of VERDICTS.json
+
+Common per-world pipeline (SPEC_v0.5 S-12 to S-14, PREREG 3 and 6.1): build the world at m = 4, check validity (D5), take the
+D_derive reports, estimate the support, re-encode, compute the statements of the learned system, of the given system and of
+arm C's system, and run the controls F1, F2, F4 and F5 (audit.v05.runner.controls). Any control disagreement raises
+`ControlDisagreement` and the run stops with nothing written.
+
+`dev` (PREREG 8 step 3): development seeds (world 930000 + i, encoder 940000 + i), the first N valid worlds (default 10). It runs
+the controls and computes band sizes and definedness of T-2, of every arm and of the twin. It has no code path to the world's
+truth after validity: the correctness functions are never called. It prints only definedness counts, control pass or fail and
+timing, and writes a JSON with no correctness-derived field (a forbidden-key scan, as in audit.v05.density) to --out, which must
+lie outside prereg/ and run/.
+
+`test` (PREREG 8 step 9) refuses unless every chain check holds (audit.v05.runner.chain), then draws 50 valid worlds (at most 200
+draws) from the salted seeds of audit.v03.seeds (roles world-test and enc-test), runs the controls on all of them first, and only
+then computes correctness, T-2, NT2, the arms, the pooled errors and the Spearman values. Everything is held in memory and
+written at the end, into run/v05/. `reproduce` repeats the test step into run/v05_repro/ and compares VERDICTS.json byte for byte.
+
+Exit codes: 0 done; 2 usage error; 3 a precondition failed; 5 a fidelity control disagreed; 6 not enough valid worlds;
+7 reproduce: the rerun's VERDICTS.json differs from the committed one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import sys
+import time
+from fractions import Fraction
+from pathlib import Path
+
+from audit.exact import frac_str
+from audit.hashing import encoding_hash
+from audit.run_v02 import (
+    ControlDisagreement, EXIT_CONTROL, EXIT_REFUSED, EXIT_REPRO, EXIT_USAGE, EXIT_WORLDS, Refused, _sha, _write_json,
+    check_committed_clean, check_versions, env_info,
+)
+from audit.v03.seeds import DEV_CORE, seeder
+from audit.v04.diagnosis import inside
+from audit.v05.density import FORBIDDEN_KEY_PARTS, forbidden_keys
+from audit.v05.runner import chain, report
+from audit.v05.runner.controls import run_controls
+from audit.v05.runner.f3_inputs import f3_input
+from audit.v05.runner.pipeline import SYSTEMS, build_work, size_document, world_result
+from audit.v05.worlds import build_v05, check_valid_v05
+from audit.worldset import MAX_DRAWS, WorldSetError
+from tesaron.serialize import canonical_hash
+from tesaron.worlds import WorldGenerationError
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
+M = 4  # the multiplier chosen by the density study S5 (PREREG 7)
+N_TEST = 50
+N_DEV = 10
+OUT_REL = "run/v05"
+REPRO_REL = "run/v05_repro"
+DEV_NAME = "DEV_V05.json"
+OUTPUT_NAMES = ("WORLDS.json", "PER_WORLD.json", "VERDICTS.json", "RUN_META.json", "F3_INPUTS")
+CONTROL_NAMES = ("F1", "F2", "F4", "F5")
+DEV_ARMS = ("T2", "D", "L", "B2", "B5", "Z")
+
+IMPLEMENTER_INTERPRETATIONS = [
+    "locations: the task fixes audit/v05/runner/ (run_v05, chain, freeze, clone_verify, prefreeze_check, arms, twin, plus report, "
+    "pipeline, controls, f3_inputs), audit/v05/f3/ (INSTRUCTIONS_F3.md, OUTPUT_SCHEMA.json, compare.py) and audit/v05/gate/ "
+    "(certify.py, common.py, t2_study.py); PREREG 6.3, 6.1 and 8 name audit/v05/run_v05.py, audit/v05/gate/t2.py, "
+    "audit/v05/f3_compare.py and audit/v05/prefreeze_check.py, which would be top-level files of audit/v05/ that the density "
+    "study's code hashes forbid; the PREREG text needs these paths updated before the freeze",
+    "bands for B bands: u = (2 L + E) / (2 n) exactly, band = floor(B u); B = 3 is asserted equal to audit.v05.t2.bands_of",
+    "arms D and L (and every population arm): the bands are computed within the sub-population (u uses the sub-population's own "
+    "statements and n), each band must hold at least 20 statements of the sub-population; the correctness flags are those of the "
+    "same statements",
+    "arm L: the relation atoms are the atoms whose predicate does not start with 'c' (as kind_of in audit/v04/diagnosis.py)",
+    "arm D: the derived statements are those with the derived flag of S-14",
+    "arm C: estimate_support is called with the class units removed from `units` (no class facts in F, none in the supply counts); "
+    "the C system is then re-encoded with that support and its statements still include the class statements and the class "
+    "units' degrees; F1 and F2 run on the learned and the given system only, not on C (C has no verdict)",
+    "arm R is the given system's T-2; arms D, L, B2, B5, Z are computed for the learned and the given system (learned: arms[...] "
+    "of 'learned'; given: arms[...] of 'given'); arm U is the learned system's T-2 outcomes with UNDEFINED counted as FAILS, over "
+    "all test worlds, by the same Wilson rule",
+    "a table row's 'holds' flag is T-2's rule applied without a verdict: at least 16 defined worlds and a Wilson lower bound of at "
+    "least 0.80 compared unrounded; 'R holds' of PREREG 4 is the R row's flag",
+    "NT2: the degree of every statement x becomes 1.0 - x (exact for x in [0.5, 1], so equal to the exact 1 - x and strictly "
+    "decreasing), the flags stay; it is run for the learned system only",
+    "PREREG 4 says the twin 'held on <n> of the <d> worlds where T-2 is defined' and PREREG 6.2 says the number of worlds where both "
+    "T-2 and NT2 hold is reported and qualifies a HOLDS verdict; the fixed wording of section 4 is followed: n = the worlds where "
+    "T-2 is defined and NT2's outcome is HOLDS; the number of worlds where both hold is kept next to it in the verdict table "
+    "(nt2.n_both_hold) and not used for the sentence or the qualifier",
+    "the qualifier 'the detector did not separate on <n> worlds' is appended to the verdict sentence in parentheses, only for a "
+    "HOLDS verdict with n > 0, as v0.3 did",
+    "the pooled error per band is over all test worlds (undefined worlds included) and the three bands of the whole population, "
+    "for the learned and the given system",
+    "Spearman: ranks of the exact fractions d_s and of the given support's values (the true reliabilities as the context carries "
+    "them), average ranks for ties, Pearson on the ranks computed exactly and converted once (cov / sqrt(vx vy) in doubles); None "
+    "if either list is constant; the median of an even count is the mean of the two middle doubles; the sentence prints it with "
+    "three decimals, 'n/a' if no world is defined",
+    "the Wilson lower bound is printed with three decimals (format '.3f') in the sentences and in the table, and the decision uses "
+    "the unrounded double, as in v0.3",
+    "the first failing world is the world_seed of the T-2 FAILS world with the smallest draw index ('none' if there is none)",
+    "an invalid draw is replaced by the next draw index, a draw whose world seed repeats one already used is rejected as "
+    "duplicate_seed, and a generator failure is a rejected draw; more than 200 draws stop the run (WorldSetError)",
+    "a control disagreement raises ControlDisagreement and stops the run with nothing written (no STOPPED.json): PREREG 6.1 says "
+    "'with no verdict' and 8 step 9 says the run holds everything in memory",
+    "F2 and F4 run on both the learned and the given system, F5 on both; F1 on the estimator of the learned system; F4's interface "
+    "facts are compared at every level of the grid (0.95 ... 0.50), a superset of the 0.50 level of PREREG 6.1",
+    "the chain checks use the local remote-tracking ref origin/main and do no fetch (as v0.3's runner); `git fetch origin` is the "
+    "operator's step before `test`",
+    "the dev mode draws worlds with the development mapping of audit.v03.seeds (world 930000 + i, encoder 940000 + i) and uses "
+    "world validity from check_valid_v05; the spearman definedness it reports is whether the 8 learned d_s are not all equal",
+    "VERDICTS.json holds the canonical hash of every world and of the given and the learned encoding so that a reproduction that "
+    "drew different worlds cannot match; it holds no timing, platform or date",
+    "F3_INPUTS carry the truth of every vocabulary atom and the given support, and no run result",
+]
+
+
+# ================================================================================================ json
+def fr_json(obj):
+    """Fractions as "p/q" strings, tuples as lists, recursively (everything else as is)."""
+    if isinstance(obj, Fraction):
+        return frac_str(obj)
+    if isinstance(obj, dict):
+        return {str(k): fr_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [fr_json(v) for v in obj]
+    return obj
+
+
+# ================================================================================================ valid worlds
+@dataclasses.dataclass
+class WorldRec:
+    draw: int
+    world_seed: int
+    enc_seed: int
+    world: object
+    context: object
+    encoding: object
+
+
+def generate_valid_v05(n: int, sd, m: float = M, max_draws: int = MAX_DRAWS, build=build_v05, world_role="world-test",
+                       enc_role="enc-test", log=None):
+    """(valid records, rejected draws as dicts): the first n valid worlds of the seed sequence, an invalid draw replaced by the
+    next index, at most `max_draws` draws (WorldSetError otherwise). Validity is `check_valid_v05` (|H| is dropped at once)."""
+    records, rejected, used = [], [], set()
+    draw = 0
+    while len(records) < n:
+        if draw >= max_draws:
+            raise WorldSetError(f"only {len(records)} valid worlds of {n} within {max_draws} draws ({len(rejected)} rejected)")
+        this = draw
+        draw += 1
+        ws, es = sd(world_role, this), sd(enc_role, this)
+        if ws in used:
+            rejected.append({"draw": this, "world_seed": ws, "reason": "duplicate_seed"})
+            continue
+        try:
+            world, ctx, enc = build(ws, es, m)
+        except WorldGenerationError:
+            rejected.append({"draw": this, "world_seed": ws, "reason": "generator_failed"})
+            continue
+        ok, reason, _ = check_valid_v05(world, ctx, enc)
+        if not ok:
+            rejected.append({"draw": this, "world_seed": ws, "reason": reason})
+            continue
+        used.add(ws)
+        records.append(WorldRec(this, ws, es, world, ctx, enc))
+        if log:
+            log(f"{len(records)} of {n} valid worlds ({draw} draws)")
+    return records, rejected
+
+
+def check_controls(work, seed: int) -> dict:
+    """Run F1, F2, F4 and F5; raise ControlDisagreement if any disagrees. Returns {name: {"ok": True, "detail": ""}}."""
+    res = run_controls(work, CONTROL_NAMES)
+    bad = {k: v[1] for k, v in res.items() if not v[0]}
+    if bad:
+        raise ControlDisagreement(f"world {seed}: {bad}")
+    return {k: {"ok": v[0], "detail": v[1]} for k, v in res.items()}
+
+
+# ================================================================================================ development mode
+def dev_document(n: int, log=None, build=build_v05) -> tuple:
+    """(document, console lines) of the development smoke test. No correctness is computed anywhere on this path."""
+    t0 = time.perf_counter()
+    records, rejected = generate_valid_v05(n, seeder(DEV_CORE), M, build=build, log=log)
+    worlds, secs = [], []
+    for rec in records:
+        t1 = time.perf_counter()
+        work = build_work(rec.world, rec.context, rec.encoding)
+        controls = check_controls(work, rec.world_seed)
+        sizes = size_document(work)
+        d_s = {v["d_s"] for v in work.record["sources"].values()}
+        secs.append(time.perf_counter() - t1)
+        worlds.append({"draw": rec.draw, "world_seed": rec.world_seed, "enc_seed": rec.enc_seed,
+                       "controls": {k: v["ok"] for k, v in controls.items()}, "sizes": sizes,
+                       "n_distinct_d_s": len(d_s), "d_s_not_all_equal": len(d_s) > 1, "seconds": round(secs[-1], 2)})
+    defined = {}
+    for system in ("learned", "given"):
+        for arm in DEV_ARMS:
+            defined[f"{system}_{arm}"] = sum(1 for w in worlds if w["sizes"][system]["arms"][arm]["defined"])
+    defined["learned_c_T2"] = sum(1 for w in worlds if w["sizes"]["learned_c"]["T2"]["defined"])
+    defined["twin_NT2"] = sum(1 for w in worlds if w["sizes"]["nt2"]["defined"])
+    defined["spearman_not_all_equal"] = sum(1 for w in worlds if w["d_s_not_all_equal"])
+    passed = {name: sum(1 for w in worlds if w["controls"][name]) for name in CONTROL_NAMES}
+    doc = {
+        "mode": "dev", "m": M, "n_valid": len(worlds), "n_rejected_draws": len(rejected), "rejected_draws": rejected,
+        "seeds": "development mapping of audit.v03.seeds: world 930000 + i, encoder 940000 + i",
+        "definedness": {"n_worlds": len(worlds), "defined": defined},
+        "controls_passed": {"n_worlds": len(worlds), **passed},
+        "worlds": worlds,
+        "seconds_per_world": [w["seconds"] for w in worlds],
+        "implementer_interpretations": IMPLEMENTER_INTERPRETATIONS,
+        "environment": env_info(),
+        "runtime_seconds": round(time.perf_counter() - t0, 1),
+    }
+    bad = forbidden_keys(doc)
+    if bad:
+        raise AssertionError(f"the development document has forbidden keys: {bad[:3]}")
+    doc["forbidden_key_scan"] = {"parts": list(FORBIDDEN_KEY_PARTS), "found": []}
+    lines = [f"dev: {len(worlds)} valid worlds at m = {M} ({len(rejected)} draws rejected)"]
+    lines += [f"  defined {k}: {v} of {len(worlds)}" for k, v in defined.items()]
+    lines += [f"  control {k}: {v} of {len(worlds)} pass, {len(worlds) - v} fail" for k, v in passed.items()]
+    lines += [f"  seconds per world: min {min(secs):.1f}, median {sorted(secs)[len(secs) // 2]:.1f}, max {max(secs):.1f}"
+              if secs else "  no world"]
+    return doc, lines
+
+
+def run_dev(out: Path, n: int, log=None) -> list:
+    """Write the development document to `out` (a .json file, or a folder that receives DEV_V05.json); outside prereg/ and run/."""
+    if inside(out, ROOT / "prereg") or inside(out, ROOT / "run"):
+        raise Refused("development output must not go into prereg/ or run/")
+    path = out if out.suffix.lower() == ".json" else out / DEV_NAME
+    if path.exists():
+        raise Refused(f"{path} already exists; the development runner never overwrites")
+    doc, lines = dev_document(n, log)
+    _write_json(path, fr_json(doc), overwrite=False)
+    return lines + [f"wrote {path}"]
+
+
+# ================================================================================================ test mode
+@dataclasses.dataclass
+class TestBundle:
+    __test__ = False  # not a pytest class
+    records: list
+    rejected: list
+    works: list
+    controls: list
+    results: list
+    seconds: list
+    f3: list
+
+
+def default_truth_of(world):
+    return world.truth
+
+
+def evaluate_test(records: list, rejected: list, truth_of=default_truth_of, log=None) -> TestBundle:
+    """Controls on all worlds first, then correctness (PREREG 8 step 9). `truth_of(world)` gives the truth function of a world."""
+    works, controls, secs = [], [], []
+    for rec in records:
+        t0 = time.perf_counter()
+        work = build_work(rec.world, rec.context, rec.encoding)
+        controls.append(check_controls(work, rec.world_seed))  # a disagreement raises here, before any correctness
+        works.append(work)
+        secs.append(time.perf_counter() - t0)
+        if log:
+            log(f"controls pass on world {rec.world_seed} ({len(works)} of {len(records)})")
+    results, f3 = [], []
+    for rec, work in zip(records, works):
+        t0 = time.perf_counter()
+        truth_fn = truth_of(rec.world)
+        res = world_result(work, truth_fn)
+        res["world_seed"], res["draw"] = rec.world_seed, rec.draw
+        results.append(res)
+        f3.append(f3_input(work, {"world_seed": rec.world_seed, "enc_seed": rec.enc_seed, "draw": rec.draw}, truth_fn))
+        secs[len(results) - 1] += time.perf_counter() - t0
+    return TestBundle(records, rejected, works, controls, results, secs, f3)
+
+
+def documents(core: str, bundle: TestBundle) -> list:
+    """[(relative path, document)] of the outputs of the test step."""
+    recs, works = bundle.records, bundle.works
+    verdicts = report.build_verdicts(bundle.results)
+    world_hashes = {str(r.world_seed): {"world": canonical_hash(r.world),
+                                        "encoding_given": encoding_hash(w.systems["given"].encoding),
+                                        "encoding_learned": encoding_hash(w.systems["learned"].encoding)}
+                    for r, w in zip(recs, works)}
+    verdict_doc = {"core_sha256": core, **verdicts, "n_rejected_draws": len(bundle.rejected), "world_hashes": world_hashes}
+    worlds_doc = {"core_sha256": core, "m": M,
+                  "worlds": [{"draw": r.draw, "world_seed": r.world_seed, "enc_seed": r.enc_seed, **world_hashes[str(r.world_seed)]}
+                             for r in recs],
+                  "rejected_draws": bundle.rejected}
+    per_world = {"core_sha256": core, "worlds": {}}
+    for r, res, ctl in zip(recs, bundle.results, bundle.controls):
+        per_world["worlds"][str(r.world_seed)] = {**res, "controls": ctl}
+    meta = {"core_sha256": core, "environment": env_info(), "m": M, "n_test": len(recs),
+            "seconds_per_world": [round(s, 2) for s in bundle.seconds], "seconds_total": round(sum(bundle.seconds), 1),
+            "implementer_interpretations": IMPLEMENTER_INTERPRETATIONS}
+    docs = [("WORLDS.json", worlds_doc), ("PER_WORLD.json", per_world), ("VERDICTS.json", verdict_doc), ("RUN_META.json", meta)]
+    docs += [(f"F3_INPUTS/{r.world_seed}.json", doc) for r, doc in zip(recs, bundle.f3)]
+    return docs
+
+
+def run_test(core: str, salt: str | None, out: Path, n_test: int = N_TEST, sd=None, truth_of=default_truth_of,
+             build=build_v05, max_draws: int = MAX_DRAWS, log=None) -> dict:
+    """The test step. Nothing is written until the verdicts are built; a control disagreement or a short world set raises
+    before anything is written. `sd` is the seed function (default: the salted seeder of the core and salt)."""
+    existing = [name for name in OUTPUT_NAMES if (out / name).exists()]
+    if existing:
+        raise Refused(f"{out} already holds {', '.join(existing)}; a real run never overwrites its outputs")
+    sd = sd or seeder(core, salt)
+    records, rejected = generate_valid_v05(n_test, sd, M, max_draws, build, log=log)
+    bundle = evaluate_test(records, rejected, truth_of, log)
+    docs = documents(core, bundle)
+    for rel, doc in docs:  # only now does anything reach the disk
+        _write_json(out / rel, fr_json(doc), overwrite=False)
+    verdicts = next(d for rel, d in docs if rel == "VERDICTS.json")
+    return {"verdicts": verdicts, "seconds": bundle.seconds, "n_worlds": len(records)}
+
+
+def reproduce(root: Path, core: str, salt: str, test_fn=None) -> dict:
+    """PREREG 8 step 10: rerun the test step into run/v05_repro/ and compare the SHA-256 of the two VERDICTS.json files."""
+    run_dir, out = root / OUT_REL, root / REPRO_REL
+    if out.exists():
+        raise Refused(f"{out} already exists; reproduce never overwrites")
+    check_committed_clean(root, f"{OUT_REL}/VERDICTS.json")
+    (test_fn or run_test)(core, salt, out)
+    repro, original = _sha(out / "VERDICTS.json"), _sha(run_dir / "VERDICTS.json")
+    return {"equal": repro == original, "repro_sha256": repro, "run_sha256": original}
+
+
+# ================================================================================================ main
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="py -m audit.v05.runner.run_v05", description=__doc__.split("\n\n")[0])
+    ap.add_argument("mode", choices=("dev", "test", "reproduce"))
+    ap.add_argument("--out", type=Path, help="dev only: the output file (.json) or folder, outside prereg/ and run/")
+    ap.add_argument("--n", type=int, default=N_DEV, help="dev only: the number of valid worlds (default 10)")
+    args = ap.parse_args(argv)
+    if args.mode != "dev" and (args.out is not None or args.n != N_DEV):
+        print("--out and --n are for dev only", file=sys.stderr)
+        return EXIT_USAGE
+    if args.mode == "dev" and (args.out is None or args.n < 1):
+        print("dev needs --out PATH and --n >= 1", file=sys.stderr)
+        return EXIT_USAGE
+    t0 = time.perf_counter()
+
+    def log(msg):
+        print(f"[{time.perf_counter() - t0:7.1f} s] {msg}", file=sys.stderr, flush=True)
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        check_versions()
+        if args.mode == "dev":
+            for line in run_dev(args.out, args.n, log):
+                print(line)
+            return 0
+        core, salt = chain.real_preconditions(Path(__file__).resolve(), ROOT)
+        if args.mode == "reproduce":
+            info = reproduce(ROOT, core, salt)
+            print(f"{OUT_REL}/VERDICTS.json    sha256 {info['run_sha256']}")
+            print(f"{REPRO_REL}/VERDICTS.json sha256 {info['repro_sha256']}")
+            print("REPRODUCED: byte-identical" if info["equal"] else "NOT REPRODUCED: the files differ")
+            return 0 if info["equal"] else EXIT_REPRO
+        info = run_test(core, salt, ROOT / OUT_REL, log=log)
+        for line in report.print_lines(info["verdicts"]):
+            print(line)
+        print(f"tested {info['n_worlds']} worlds in {sum(info['seconds']):.1f} s; wrote {ROOT / OUT_REL}/VERDICTS.json")
+        chain.verify_freeze(chain.ROOT / chain.MANIFEST_REL, Path(__file__).resolve())  # the freeze must still hold
+    except Refused as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ControlDisagreement as exc:
+        print(f"STOP: a fidelity control disagrees ({exc}); no verdict is given, nothing was written", file=sys.stderr)
+        return EXIT_CONTROL
+    except WorldSetError as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        return EXIT_WORLDS
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

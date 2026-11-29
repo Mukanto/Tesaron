@@ -1,0 +1,207 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "F3 agent output (PREREG v0.5 section 6.1; read by audit/v05/f3/compare.py)",
+  "description": "The F3 agent writes, into its output folder: <world_seed>.json for every test world (per_world_file) and verdict_table.json (verdict_table_file). Every fraction is a string \"p/q\" in lowest terms with q >= 1 (an integer n is written \"n/1\", zero \"0/1\"). A degree is the string Python's repr() gives for the IEEE double (for example \"0.7\", \"0.8461538461538461\"); all other numbers are plain JSON integers, except a Spearman value, which is a plain JSON number (compared with an absolute tolerance of 1e-9) or null. An undefined value is null. Nothing else is written into the folder.",
+  "definitions": {
+    "fraction": {"type": "string", "pattern": "^[0-9]+/[1-9][0-9]*$"},
+    "fractionOrNull": {"oneOf": [{"$ref": "#/definitions/fraction"}, {"type": "null"}]},
+    "degree": {"type": "string", "description": "repr() of an IEEE double in [0.5, 1]."},
+    "outcomeName": {"enum": ["HOLDS", "FAILS", "UNDEFINED"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n_s", "c_s", "d_s"],
+      "properties": {
+        "n_s": {"type": "integer", "minimum": 0, "description": "the number of D_derive reports of the source"},
+        "c_s": {"type": "integer", "minimum": 0, "description": "the number of them that are implicated"},
+        "d_s": {"$ref": "#/definitions/fraction", "description": "(n_s - c_s + 1) / (n_s + 2)"}
+      }
+    },
+    "sources": {
+      "type": "object",
+      "description": "{source name: source} for every source of the input's `sources`.",
+      "additionalProperties": {"$ref": "#/definitions/source"}
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "degree", "derived", "band", "correct"],
+      "properties": {
+        "value": {"enum": ["T", "F"]},
+        "degree": {"$ref": "#/definitions/degree"},
+        "derived": {"type": "boolean"},
+        "band": {"enum": [0, 1, 2], "description": "the statement's band in the 3-band T-2 population of this system (all statements)"},
+        "correct": {"type": "boolean", "description": "true iff value equals the world's truth of the atom"}
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "n_bands", "band_sizes", "defined", "errors", "outcome"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 0, "description": "the number of statements of the population"},
+        "n_bands": {"type": "integer", "enum": [2, 3, 5]},
+        "band_sizes": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "n_bands counts, lowest band first"},
+        "defined": {"type": "boolean", "description": "every band holds at least 20 statements"},
+        "errors": {
+          "oneOf": [{"type": "null"}, {"type": "array", "items": {"$ref": "#/definitions/fraction"}}],
+          "description": "the error (wrong statements / statements) of each band, lowest band first, n_bands fractions; null if not defined"
+        },
+        "outcome": {"$ref": "#/definitions/outcomeName"}
+      }
+    },
+    "armRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n_holds", "n_fails", "n_undefined", "n_defined", "wilson_lower", "holds"],
+      "properties": {
+        "n_holds": {"type": "integer", "minimum": 0},
+        "n_fails": {"type": "integer", "minimum": 0},
+        "n_undefined": {"type": "integer", "minimum": 0},
+        "n_defined": {"type": "integer", "minimum": 0},
+        "wilson_lower": {"oneOf": [{"type": "string", "pattern": "^[0-9]\\.[0-9]{3}$"}, {"type": "null"}], "description": "Python format(bound, \".3f\"); null if n_defined is 0"},
+        "holds": {"type": "boolean", "description": "n_defined >= 16 and the unrounded bound >= 0.80"}
+      }
+    },
+    "pooledBand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "wrong", "error"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 0},
+        "wrong": {"type": "integer", "minimum": 0},
+        "error": {"$ref": "#/definitions/fractionOrNull"}
+      }
+    }
+  },
+  "per_world_file": {
+    "description": "<world_seed>.json of a test world.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["world_seed", "sources", "sources_c", "learned", "given", "learned_c", "nt2", "spearman"],
+    "properties": {
+      "world_seed": {"type": "integer"},
+      "sources": {"$ref": "#/definitions/sources", "description": "the estimator of S-12, with class facts at mu_pos >= 0.7"},
+      "sources_c": {"$ref": "#/definitions/sources", "description": "arm C: the same estimator with no class facts in F"},
+      "learned": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["statements", "t2", "arms"],
+        "properties": {
+          "statements": {"type": "object", "description": "{atom text: statement} of the learned system (support = the learned d_s as doubles), one entry per vocabulary atom that has a statement; the atom text is as in the input's `vocabulary`, for example \"r0(e01,e02)\".", "additionalProperties": {"$ref": "#/definitions/statement"}},
+          "t2": {"$ref": "#/definitions/outcome", "description": "T-2: all statements, 3 bands, tolerance 1/20"},
+          "arms": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["D", "L", "B2", "B5", "Z"],
+            "properties": {
+              "D": {"$ref": "#/definitions/outcome", "description": "the derived statements only, 3 bands, tolerance 1/20"},
+              "L": {"$ref": "#/definitions/outcome", "description": "the statements on relation atoms only, 3 bands, tolerance 1/20"},
+              "B2": {"$ref": "#/definitions/outcome", "description": "all statements, 2 bands"},
+              "B5": {"$ref": "#/definitions/outcome", "description": "all statements, 5 bands"},
+              "Z": {"$ref": "#/definitions/outcome", "description": "all statements, 3 bands, tolerance 0"}
+            }
+          }
+        }
+      },
+      "given": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["statements", "t2", "arms"],
+        "description": "The same structure for the given system (support = given_support). Its `t2` is the reference arm R.",
+        "properties": {
+          "statements": {"type": "object", "additionalProperties": {"$ref": "#/definitions/statement"}},
+          "t2": {"$ref": "#/definitions/outcome"},
+          "arms": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["D", "L", "B2", "B5", "Z"],
+            "properties": {
+              "D": {"$ref": "#/definitions/outcome"},
+              "L": {"$ref": "#/definitions/outcome"},
+              "B2": {"$ref": "#/definitions/outcome"},
+              "B5": {"$ref": "#/definitions/outcome"},
+              "Z": {"$ref": "#/definitions/outcome"}
+            }
+          }
+        }
+      },
+      "learned_c": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["t2"],
+        "description": "Arm C: the system with the support of `sources_c`; only T-2 is written.",
+        "properties": {"t2": {"$ref": "#/definitions/outcome"}}
+      },
+      "nt2": {"$ref": "#/definitions/outcome", "description": "NT2: the learned system's T-2 with every degree x replaced by 1 - x before banding, the same correctness flags"},
+      "spearman": {"oneOf": [{"type": "number"}, {"type": "null"}], "description": "Spearman correlation between the 8 learned d_s and the 8 true reliabilities (the given support), average ranks; null if either is constant"}
+    }
+  },
+  "verdict_table_file": {
+    "description": "verdict_table.json: the aggregation over all test worlds (in draw order, `draw_index` of the inputs).",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["t2", "arms", "nt2", "pooled", "spearman"],
+    "properties": {
+      "t2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "n_holds", "n_fails", "n_undefined", "n_defined", "wilson_lower", "first_failing_world"],
+        "properties": {
+          "verdict": {"enum": ["HOLDS", "FAILS", "INSUFFICIENT"], "description": "INSUFFICIENT if fewer than 16 worlds are defined; else HOLDS iff the Wilson bound >= 0.80, else FAILS"},
+          "n_holds": {"type": "integer", "minimum": 0},
+          "n_fails": {"type": "integer", "minimum": 0},
+          "n_undefined": {"type": "integer", "minimum": 0},
+          "n_defined": {"type": "integer", "minimum": 0},
+          "wilson_lower": {"oneOf": [{"type": "string", "pattern": "^[0-9]\\.[0-9]{3}$"}, {"type": "null"}]},
+          "first_failing_world": {"oneOf": [{"type": "integer"}, {"type": "null"}], "description": "the world_seed of the world whose T-2 outcome is FAILS and whose draw_index is the smallest; null if none"}
+        }
+      },
+      "arms": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["R", "D_learned", "D_given", "L_learned", "L_given", "B2_learned", "B2_given", "B5_learned", "B5_given", "Z_learned", "Z_given", "C", "U"],
+        "description": "R: the given system's T-2. X_learned and X_given: arm X of the learned and of the given system. C: arm C's T-2. U: the learned T-2 outcomes with UNDEFINED counted as FAILS, over all worlds.",
+        "properties": {
+          "R": {"$ref": "#/definitions/armRow"}, "D_learned": {"$ref": "#/definitions/armRow"}, "D_given": {"$ref": "#/definitions/armRow"},
+          "L_learned": {"$ref": "#/definitions/armRow"}, "L_given": {"$ref": "#/definitions/armRow"},
+          "B2_learned": {"$ref": "#/definitions/armRow"}, "B2_given": {"$ref": "#/definitions/armRow"},
+          "B5_learned": {"$ref": "#/definitions/armRow"}, "B5_given": {"$ref": "#/definitions/armRow"},
+          "Z_learned": {"$ref": "#/definitions/armRow"}, "Z_given": {"$ref": "#/definitions/armRow"},
+          "C": {"$ref": "#/definitions/armRow"}, "U": {"$ref": "#/definitions/armRow"}
+        }
+      },
+      "nt2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["n_defined_t2", "n_nt2_holds_on_t2_defined", "n_both_hold"],
+        "properties": {
+          "n_defined_t2": {"type": "integer", "minimum": 0, "description": "the worlds where the learned T-2 is defined"},
+          "n_nt2_holds_on_t2_defined": {"type": "integer", "minimum": 0, "description": "among them, the worlds where NT2's outcome is HOLDS"},
+          "n_both_hold": {"type": "integer", "minimum": 0, "description": "the worlds where the learned T-2 and NT2 both HOLD"}
+        }
+      },
+      "pooled": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["learned", "given"],
+        "description": "The pooled error per band of the 3-band T-2 population, over all test worlds (undefined worlds included).",
+        "properties": {
+          "learned": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/pooledBand"}},
+          "given": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/pooledBand"}}
+        }
+      },
+      "spearman": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["median", "n_defined", "n_positive", "n_undefined"],
+        "properties": {
+          "median": {"oneOf": [{"type": "number"}, {"type": "null"}], "description": "the median of the defined per-world values (the mean of the two middle values for an even count); null if none"},
+          "n_defined": {"type": "integer", "minimum": 0},
+          "n_positive": {"type": "integer", "minimum": 0},
+          "n_undefined": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

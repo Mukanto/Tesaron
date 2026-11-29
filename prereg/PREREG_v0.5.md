@@ -1,7 +1,7 @@
 # Pre-registration: Tesaron v0.5
 
-**Status: DRAFT 1, not frozen.** Written 2026-11-29 after the density study (`7251222`). The stage-2 code, the gate
-certificate and the blind reviews follow; the drafts and their changes are listed in §10.
+**Status: DRAFT 2, not frozen.** Written 2026-11-29 after the density study (`7251222`); draft 2 after the stage-2 code.
+The gate certificate and the blind reviews follow; the drafts and their changes are listed in §10.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
   (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent").
@@ -176,8 +176,8 @@ Fixed wording:
 - **Additional sentences,** printed in this order with every verdict:
   - "With the given degrees (true reliabilities; reference arm, no verdict), <h> of <d> defined worlds hold (Wilson lower
     bound <b>)."
-  - "The degree-reversal twin held on <n> of the <d> worlds where T-2 is defined." If n > 0 and the verdict is HOLDS, the
-    verdict is qualified: "the detector did not separate on <n> worlds".
+  - "The degree-reversal twin held on <n> of the <d> worlds where T-2 is defined; T-2 and the twin both held on <m> of
+    them." If m > 0 and the verdict is HOLDS, the verdict is qualified: "the detector did not separate on <m> worlds".
   - "Learned source degrees against true reliabilities (descriptive, computed after the verdict): median Spearman
     correlation <r> over <k> worlds where it is defined; positive on <p> of them."
 
@@ -225,7 +225,7 @@ loop).
 |---|---|---|---|
 | F1 | the estimator's n_s, c_s and d_s per source, and the implicated row ids | the brute-force definition of S-12 (one closure per singly supplied report, no cone) over the brute-force closure | exactly equal, on every test world |
 | F2 | the survival map, the statements (atom, value, degree, derived flag) and the bands, for the learned and the given system | the max–min fixpoint over the brute-force closure, and the statement and band rules written again | exactly equal, on every test world |
-| F3 | d_s, the statements, the bands, the band errors, every per-world outcome of T-2 and of every arm, the Spearman values and the verdict table | after the run, a recomputation by a fresh agent in the Independent session, from frozen instructions (`audit/v05/f3/INSTRUCTIONS_F3.md`) and a frozen output schema. Its inputs are the world truth of the vocabulary atoms, the rules, the entities, the `D_derive` report rows, the class units (μ⁺, status), the given support, the floor 0.50 and this file. The frozen script `audit/v05/f3_compare.py` compares every field exactly. | 0 disagreements; resolution as in v0.3 (below) |
+| F3 | d_s, the statements, the bands, the band errors, every per-world outcome of T-2 and of every arm, the Spearman values and the verdict table | after the run, a recomputation by a fresh agent in the Independent session, from frozen instructions (`audit/v05/f3/INSTRUCTIONS_F3.md`) and a frozen output schema. Its inputs are the world truth of the vocabulary atoms, the rules, the entities, the `D_derive` report rows, the class units (μ⁺, status), the given support, the floor 0.50 and this file. The frozen script `audit/v05/f3/compare.py` compares every field exactly, except the Spearman values (absolute tolerance 1e-9). | 0 disagreements; resolution as in v0.3 (below) |
 | F4 | the encoding with the learned support: PCM fit, class units, relation units (μ⁺, μ⁻ = max of d_s over the reporting sources), interface facts at 0.50 | v0.3's independent PCM loop and unit recomputation, with the support taken from the estimator instead of the world | centers and class μ⁺ equal to 1e-12, everything else exactly, on every test world |
 | F5 | decoder agreement: for each grid α (0.95, …, 0.50) and k = 0, the unchanged decoder's verdict on every vocabulary atom | Belnap.from_channels(s⁺ ≥ α, s⁻ ≥ α) from the survival map | equal for every atom and α, both systems, on every test world |
 
@@ -236,8 +236,9 @@ F1, F2, F4 and F5 run before any correctness is computed. A disagreement stops t
 - the row selection and split (SPEC §5, steps 1–2), taken from the system;
 - the wording of the fixed sentences, which the post-run audit reads against §4.
 
-**Resolution of an F3 disagreement** (as in v0.3). The field-to-test map of `audit/v05/f3_compare.py` names the affected
-outcome: every field that feeds T-2 maps to T-2; the arm fields map to "none". A second fresh agent recomputes the
+**Resolution of an F3 disagreement** (as in v0.3). The field-to-test map of `audit/v05/f3/compare.py` names the affected
+outcome: every field that feeds T-2 maps to T-2, NT2's fields included (they feed the qualifier of a HOLDS); the arm,
+pooled and Spearman fields map to "none". A second fresh agent recomputes the
 disagreeing worlds.
 - If it agrees with the run, the first agent erred and the verdict stands.
 - If it agrees with the first agent, the run's code is taken to be wrong, and T-2 gets no verdict in this version.
@@ -254,17 +255,23 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 
 ### 6.3 Layer 1: the gate (Truth_Gate v0.5.1)
 
-- **One study file,** `audit/v05/gate/t2.py`, on development worlds (930000 upward, m = 4; degrees and bands only). The
+- **One study file,** `audit/v05/gate/t2_study.py` (helpers in `audit/v05/gate/common.py`), on development worlds (930000 upward, m = 4; degrees and bands only). The
   judge is the same function as in Layer 2, with arrays collected and judged separately.
 - **The `plus` world** has the real band structure of a development world and synthetic correctness: a statement is
   wrong iff its u < 0.15. Errors then fall in band 0 only, so T-2 holds by construction. No real correctness is
   computed ("no pilot", §2).
 - **The `minus` world** is `plus` with NT2.
+- **The control** worsens `plus`: every statement of the top band is made wrong with probability 1/2.
+- **Malformed input is not judged:** the judge returns FAILS when a degree lies outside (0, 1] or a flag is not 0 or 1,
+  as v0.3's judges treat malformed data. Without this rule the gate's noise probe found T-2 not falsifiable: on
+  synthetic random correctness inside the domain, a world HOLDS with probability about 0.65 (bands of about 100
+  statements, tolerance 1/20). T-2's power to reject a flat error profile lies in the aggregate rule (§3.3), not in a
+  single world. This figure comes from synthetic flags, not from any real world.
 - **The driver:** `py -m audit.v05.gate.certify t2` (and `--verify`), as in v0.3, from the `kapi-oss` checkout at
   `v0.5.1`. The certificate must be FALSIFIABLE. Budget: 100 samples.
 - **Just before the freeze:** `certify t2 --verify`; `audit/v05/gate/GATE_TOOL.json` records the output, the kapi-oss
   commit and the SHA-256 of every file in `audit/` and `tesaron/`.
-- **Pre-freeze check:** `audit/v05/prefreeze_check.py` refuses the freeze unless:
+- **Pre-freeze check:** `audit/v05/runner/prefreeze_check.py` refuses the freeze unless:
   - the GATE_TOOL hashes equal the current files and the certificate is FALSIFIABLE with `verify_exit` 0;
   - the files the freeze verifier would hash are exactly the git-tracked files under the manifest paths, and equal
     their staged blobs;
@@ -301,7 +308,8 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 ## 8. Run plan
 
 1. ~~Plan, spec, stage-1 code, density study~~ (`f6fb78a`, `f85ae9e`, `7251222`).
-2. **Stage-2 code (`kodlayici`):** the runner `audit/v05/run_v05.py`, `audit/v05/indep/` (F1, F2, F4), F5, NT2, the
+2. **Stage-2 code (`kodlayici`), in subpackages** (so that the stage-1 files whose hashes the density study records stay
+   unchanged): the runner `audit/v05/runner/run_v05.py`, `audit/v05/indep/` (F1, F2, F4), F5, NT2, the
    arms, the F3 materials (instructions, schema, compare script), the gate study and driver, the pre-freeze check, the
    freeze and clone-verify tools, and tests. No earlier file is changed.
 3. **Smoke test** on development worlds (930000 upward, m = 4): F1, F2, F4 and F5, definedness of T-2 and of every arm.
@@ -343,7 +351,7 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
     - A stop or a crash ends the run with no verdict. A code change after that is a new version, with a new freeze and
       a new salt.
     - The first complete run is the result; it is committed and pushed at once (author's OK).
-    - `py -m audit.v05.run_v05 reproduce`, in a fresh clone of the result commit on the machine named in the freeze
+    - `py -m audit.v05.runner.run_v05 reproduce`, in a fresh clone of the result commit on the machine named in the freeze
       record, repeats the test into `run/v05_repro/` and must reproduce `VERDICTS.json` byte for byte.
 11. **F3** and the **blind post-run audit** (two parts, the order checked in the transcript; provenance in a fresh
     public clone), both in the Independent session.
@@ -381,3 +389,4 @@ both T-2 and NT2 hold is reported, and a HOLDS verdict is qualified by it (§4).
 | Draft | Date | Change |
 |---|---|---|
 | 1 | 2026-11-29 | first draft, after the density study |
+| 2 | 2026-11-29 | after the stage-2 code: file paths moved into subpackages (§6, §8); §4's twin sentence and qualifier now count the worlds where T-2 and the twin both hold, as §6.2 and v0.3 do (draft 1 was inconsistent); §6.3 records the judge's rule for malformed input and the control; §6.1 maps NT2's fields to T-2 and states the Spearman tolerance |
