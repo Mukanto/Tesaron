@@ -1,0 +1,101 @@
+# Author decisions
+
+The author of Tesaron (Hazar Şimşek) makes the theory decisions. The designer, an AI model (Claude, by Anthropic),
+presents options and implements the decisions. The full record is in Turkish, in the author's notes. This file
+summarizes, in English, the decisions that shaped the published design.
+
+When a specification, pre-registration or report applies one of these decisions, it names it (for example "author
+decision A-2").
+
+## Design (2026-11-22)
+
+**Aim.** A scheme that turns semantic information into data, inspired by Turing and Shannon:
+- an encoder that selects data stochastically within a context, with fuzzy logic;
+- a meaning unit: a purpose-directed interpretation derived from data;
+- a decoder that derives information from meaning with deterministic logic;
+- a "wisdom" criterion: constrained Pareto;
+- Truth_Gate as the methodological audit layer.
+
+| Id | Question | Decision |
+|---|---|---|
+| K1 | reference | constructed worlds whose meaning is known in advance |
+| K2 | interface | (μ⁺, μ⁻) → Belnap's four values |
+| K3 | clustering | possibilistic c-means |
+| K4 | expansion | shares of new true and new false conclusions |
+| K5 | first logic | propositional logic, Datalog, Belnap |
+| K6 | location | a new repository; Truth_Gate as a separate dependency |
+| A-1 | name | Tesaron |
+| A-2 | evidence aggregation | max; repeating the same evidence does not inflate support |
+| A-3 | threshold | one α |
+| A-4 | abduction | present from the first version; single step, with a cap on the number of candidates |
+| A-5 | Datalog engine | an own small evaluator, cross-tested against naive evaluation |
+| A-6 | hypotheses | not counted as expansion; kept separate and descriptive only |
+| A-7 | thesis | "the least uncertainty and the highest accuracy do not conflict", tested as a hypothesis with a pre-registered threshold (T-1): where the constraints hold, uncertainty falls without new false conclusions rising |
+| A-8 | numbers | 10 calibration and 30 test worlds per test; a deterministic test fails on one violation; a quantitative test needs 28 of 30 worlds; a world has 20 entities, 3 classes, 6 rules and 3 sources |
+
+The license is MIT. The repository became public on 2026-11-22.
+
+## v0.2 (2026-11-22)
+
+| Id | Decision |
+|---|---|
+| D1 | τ is the worst value of each metric at the default setting (α 0.7, k 5) on 10 calibration worlds |
+| D2 | T-1 tolerance δ = 0.05; undefined worlds leave the denominator; at least 16 defined worlds and a Wilson lower bound of at least 0.80 |
+| D3 | grid: α from 0.95 to 0.50 in steps of 0.05, k ∈ {0, 5, 10}; 30 points |
+| D4a | G2b (stability across seeds) is descriptive only |
+| D4b | G8 is read on the abduction axis (ε_f = 0.05, ε_d = 0.02); the whole-grid reading is descriptive |
+| D5 | a valid world has \|H\| ≥ 10 |
+| I-1 | all tests use one common set of 10 + 30 worlds |
+| Q-ε_d | ε_d = 0.02 stays; pilot numbers were known, so relaxing it would fit the criterion to the system |
+| AQ1 | T-1 stays and is described as what it tests: the effect of admitting the weakest source within reasonable bounds. A graded test with continuous reliabilities is left to v0.3 |
+| AQ2 | G7 becomes G7a, a deterministic property of the criterion; G7b (the system's own score) is descriptive |
+| AQ3 | 30 test worlds; a power table is printed; HOLDS means "the per-world rate is at least 0.80 with 95% one-sided confidence" |
+| AQ4 | G7a's claim is narrowed to the five baselines of SPEC §10 |
+| AQ5 | the design stays (D1, N, δ unchanged); the report is strengthened: T-1's sentence is computed from the structure arm, and HOLDS carries a warning |
+
+## v0.3 (2026-11-23)
+
+v0.3 is a new pre-registration; the frozen files of v0.2 are not touched.
+
+| Id | Decision |
+|---|---|
+| A4 | classes overlap, through single entities: in each world 2 of the 20 entities stop 80% of the way from their class toward another class's prototype (40% in v0.2); the prototype radius stays 3.0 |
+| A1 | τ and T-1's feasibility are computed at k = 0: T-1 tests evidence admission only, and abduction is G8's subject |
+| G8 | descriptive in v0.3; T-1 is the only primary test |
+| A3 | τ rule Q-40: the fourth worst value over 40 calibration worlds at (α₀, k = 0) |
+| N | 50 test worlds |
+| S-10 | 8 sources per world, reliabilities drawn from U(0.55, 0.97) and rounded to 3 decimals; q_true 0.1875, q_false 0.0075 |
+| G7a | narrowed to four baselines (echo, all_false, all_unknown, all_both); all_true becomes a descriptive arm |
+
+## v0.4 (2026-11-29)
+
+1. **Aim:** diagnosis first, as a design study without a verdict, with its criteria written in advance.
+2. **"Uncertainty" in A-7:** reading (a), the share of undecided atoms, which is what T-1 measures. Reading (b),
+   confidence, is left untested.
+3. **Path:** a pre-study of a conflict-aware decoder. This would be a new system's claim and would not rescue the
+   current system's result.
+4. **Closure:** close the line and report.
+
+## v0.5 (2026-11-29)
+
+1. **Reopen** the line to test reading (b): "confidence and accuracy go together". The verdicts of v0.2–v0.4 stand.
+2. **Form:** an ordering, not a calibration. A statement's degree is the highest α at which the unchanged decoder still
+   makes it, so degrees are carried by min. There is no calibration arm.
+3. **Scope:** the system learns its source degrees from the data instead of receiving them. Test and system therefore
+   change together; this was chosen knowingly. The designer added a mitigation: the same test is applied to the given
+   degrees as a reference arm.
+4. **Estimation principle:** consistency with the rules, not agreement among sources. A source whose reports lead to a
+   conflict loses degree. The designer writes the method before code and data, and justifies each choice from the
+   principle.
+5. **Worlds:** the report density is chosen blind, by a criterion that uses no truth.
+6. **Rigour:** a full pre-registration with a verdict.
+7. **T-2's scope:** all statements, observed and derived. Derived statements alone are reported without a verdict.
+8. **Meaning of HOLDS:** "The verdict comes from T-2. HOLDS shows that the system's confidence does not conflict with
+   accuracy."
+
+## After v0.5 (2026-11-30)
+
+- **Scope statement** in the README and sections 1–4 of [`LIMITATIONS.md`](../LIMITATIONS.md), in the author's words.
+- **Claim levels:** three in the README (implemented, demonstrated, open research questions).
+- **Principle:** "Implementation is not evidence. Consistency is not truth. Synthetic validation is not real-world
+  validation."

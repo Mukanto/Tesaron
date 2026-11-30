@@ -1,0 +1,83 @@
+# Unit tests and freeze checks. The freeze manifests of v0.2, v0.3 and v0.5 hash tesaron/, audit/, tests/ and
+# pyproject.toml; this workflow only reads them.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      reproduce_v05:
+        description: "Also rerun the v0.5 test step on Linux and compare VERDICTS.json byte for byte (about 15 minutes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    # The exact environment of the v0.5 run (requirements-lock.txt).
+    name: v0.5 environment, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.2"
+      - name: Install the pinned environment
+        run: |
+          python -m pip install -r requirements-lock.txt
+          python -m pip install -e . --no-deps
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+      - name: Verify the freeze manifests
+        run: |
+          python -m audit.freeze verify prereg/FREEZE_v0.2.json
+          python -m audit.v03.freeze verify
+          python -m audit.v05.runner.freeze verify
+
+  portability:
+    # Informative only: other Python versions and the newest NumPy. Tests that pin exact versions or hashes may fail here.
+    name: Python ${{ matrix.python }}, ${{ matrix.os }}, newest NumPy
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install -e ".[audit]"
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+  reproduce-v05:
+    # Manual only. Reruns the v0.5 test step at the result commit on Linux; the original run was on Windows.
+    if: github.event_name == 'workflow_dispatch' && inputs.reproduce_v05
+    name: Reproduce v0.5 on Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e3fa40e15b31b423c910c10dd2c15a8adf412d0
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.2"
+      - name: Install the pinned environment
+        run: |
+          python -m pip install "numpy==2.4.1" "truth-gate @ git+https://github.com/Mukanto/truth_gate@0aed4249f9023a449ee7efc86d17c090777f5eac"
+          python -m pip install -e . --no-deps
+      - name: Rerun the test step and compare
+        run: python -m audit.v05.runner.run_v05 reproduce
