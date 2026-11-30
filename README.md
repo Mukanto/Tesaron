@@ -132,21 +132,33 @@ The author closed the Tesaron line with v0.4 and reopened it for v0.5.
 
 ```
 git clone https://github.com/Mukanto/Tesaron
+git clone --no-checkout https://github.com/Mukanto/truth_gate
+git -C truth_gate checkout v0.5.1
 cd Tesaron
-python -m pip install -e ".[audit]"
+python -m pip install -r requirements-lock.txt
+```
+
+Set the environment variable `TRUTH_GATE_DIR` to the `truth_gate` folder. Then, from the repository root:
+
+```
 python -m unittest discover -s tests
 python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 ```
 
-- **Requirements:** Python ≥ 3.12 and NumPy. On Windows, `py -m` works in place of `python -m`.
-- **Where to run:** run the `audit` modules from the repository root.
-- **Exact v0.5 environment:** Python 3.14.2, NumPy 2.4.1 and Truth_Gate at commit `0aed424`. These are pinned in
-  [`requirements-lock.txt`](requirements-lock.txt):
-
-  ```
-  python -m pip install -r requirements-lock.txt
-  python -m pip install -e . --no-deps
-  ```
+- **Only NumPy is installed.**
+  - The tests and the audit modules run from the repository root.
+  - Truth_Gate stays a git checkout. The gate driver checks that its `truth_gate/`, `kapi/` and `protocol/` equal tag
+    v0.5.1, so it refuses an installed copy. `--no-checkout` avoids paths in later Truth_Gate commits that are too
+    long for Windows.
+  - An editable install of Tesaron would write `tesaron.egg-info/` into the repository, and one of the tests reports
+    that file on Windows.
+- **Versions:**
+  - The runners need exactly the environment of the v0.5 run: Python 3.14.2 and NumPy 2.4.1.
+    [`requirements-lock.txt`](requirements-lock.txt) pins NumPy.
+  - The core library alone needs Python ≥ 3.12 and NumPy.
+  - On Windows, `py -m` works in place of `python -m`.
+- **CI:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the unit tests and the freeze checks in
+  this layout, on Windows and Linux.
 - **v0.5 commands:**
   - `python -m audit.v05.runner.freeze verify --coverage` verifies the freeze;
   - `python -m audit.v05.runner.run_v05 reproduce`, in a fresh clone, repeats the test step into `run/v05_repro/` and
@@ -161,9 +173,10 @@ studies.
 - **What it produces:** a hash-addressed certificate saying whether the rule can fail at all (FALSIFIABLE).
 - **What it is not:** a certificate is not a verdict on truth.
 
-Tesaron uses Truth_Gate v0.5.1:
-- `pyproject.toml` names the tag;
-- `requirements-lock.txt` names its commit, since a tag can be moved.
+Tesaron uses Truth_Gate v0.5.1, commit `0aed424`:
+- the optional `audit` extra in `pyproject.toml` names the tag;
+- the audit code loads a git checkout of the tag from `TRUTH_GATE_DIR`, checks that it equals the tag, and records its
+  commit (for v0.5, in `audit/v05/gate/GATE_TOOL.json`).
 
 ## How this project was made
 
