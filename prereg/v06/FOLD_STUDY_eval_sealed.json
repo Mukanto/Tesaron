@@ -1,0 +1,99 @@
+{
+ "draws": 100,
+ "grid_F": [
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8
+ ],
+ "n_valid": 100,
+ "numpy": "2.4.1",
+ "omega": 1.0,
+ "per_F": {
+  "2": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "3": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "4": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "5": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "6": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "7": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  },
+  "8": {
+   "eligibility_rate": 1.0,
+   "failed_worlds_by_component": {
+    "D": 0,
+    "OC": 0,
+    "OR": 0
+   },
+   "n_eligible_worlds": 100,
+   "n_worlds": 100
+  }
+ },
+ "python": "3.14.2",
+ "quick": false,
+ "runtime_seconds": 599.6,
+ "sealed": true,
+ "seeds": {
+  "enc_base": 710000,
+  "max_draws": 200,
+  "split_base": 720000,
+  "world_base": 700000
+ },
+ "study": "sealed_eligibility",
+ "world_m": 4
+}

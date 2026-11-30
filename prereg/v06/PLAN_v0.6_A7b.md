@@ -76,7 +76,7 @@ Designer's notes:
 |---|---|---|---|
 | learned (cross-fitted) | source degrees learned from consistency with the rules (S-12) on the training fold, applied to the evaluation fold | the main system; H1 and H3 (confirmatory), H2 (descriptive) | the learned system (then in-sample) |
 | equal | every source at one common degree c (rule below) | homogeneous-degree control; H2, descriptive (revised D6) | considered and dropped (see below) |
-| shuffled | the cross-fitted learned degrees permuted among the sources, K permutations | source-specific learning; H3 | arm S |
+| shuffled | the cross-fitted learned degrees permuted among the sources, P permutations | source-specific learning; H3 | arm S |
 | true | the sources' true reliabilities | reference performance, descriptive | arm R (given system) |
 | in-sample learned | degrees learned on the evaluation fold itself, as in v0.5 | the effect of in-sample blame, descriptive | the learned system |
 
@@ -236,8 +236,8 @@ no learning, depends on c, and gated H3. The author revised D6:
     assigning the source degrees differently: relation claims whose score is capped by a low typicality keep the same
     score in every arm and stay in the mask.
   - **Definition.** For each world, evaluation pass and claim: s_0(f) is the score in the L arm, s_k(f) the score under
-    the k-th random source assignment, K the prespecified number of permutations.
-    M_A(f) = 1 if max_{0≤k≤K} s_k(f) − min_{0≤k≤K} s_k(f) > ε, and 0 otherwise.
+    the k-th random source assignment, P the prespecified number of permutations.
+    M_A(f) = 1 if max_{0≤k≤P} s_k(f) − min_{0≤k≤P} s_k(f) > ε, and 0 otherwise.
     - 1: the score varies across the examined source assignments.
     - 0: the score stays constant across all examined source assignments.
     - The numerical tolerance ε is fixed in advance: the numerical counterpart of "a zero difference" must be defined.
@@ -248,10 +248,10 @@ no learning, depends on c, and gated H3. The author revised D6:
     4. it is never changed after looking at results;
     5. its results are reported descriptively only.
     - It is not an invariance test under all possible permutations. It is a sensitivity classification conditional on
-      the K examined permutations.
+      the P examined permutations.
   - **What the symmetry gives, and what it does not.** H3's null is H0: E[AUC_L − AUC_S] ≤ 0. That is not the same as
     the sharp null under which the source assignments are fully exchangeable.
-    - The mask is symmetric in L and the K permutations. So it does not systematically favour L when: the source
+    - The mask is symmetric in L and the P permutations. So it does not systematically favour L when: the source
       assignments are exchangeable under the null; the permutation mechanism preserves that exchangeability; and, where
       sources differ in reporting opportunity or coverage, the allowed permutation space takes this into account. Under
       these conditions, no systematic advantage of L over the permutations is expected under the common, symmetric mask.
@@ -411,7 +411,7 @@ Designer's reading, confirmed by the author (2026-11-30):
 - By D1 the primary analysis uses held-out data, so AUC_learned is the AUC of the cross-fitted learned degrees on
   held-out statements.
 - AUC_equal and AUC_shuffled are computed on the same held-out evaluation data. The shuffled arm permutes the
-  cross-fitted degrees among the sources, and its AUC is averaged over K permutations per world.
+  cross-fitted degrees among the sources, and its AUC is averaged over P permutations per world.
 - The in-sample learned arm (the v0.5 system) is descriptive. Its difference from the cross-fitted arm shows the
   effect of in-sample blame.
 
@@ -692,18 +692,18 @@ independent synthetic world.
     as complementary estimates.
   - The t-tests carry the hypotheses; the bootstrap intervals assess the uncertainty by a second method.
 - **The shuffled arm.**
-  - Each world's score is the mean AUC over K permutations of the source degrees: AUC_S,w = (1/K) Σ_k AUC_S,w,k.
-  - K is prespecified and the same for every world.
+  - Each world's score is the mean AUC over P permutations of the source degrees: AUC_S,w = (1/P) Σ_k AUC_S,w,k.
+  - P is prespecified and the same for every world.
   - The permutation seeds and every permutation's result are stored (in the confirmatory run).
-  - The Monte Carlo uncertainty is assessed during development, by checking that it shrinks as K grows, and reported
+  - The Monte Carlo uncertainty is assessed during development, by checking that it shrinks as P grows, and reported
     in the methods.
   - **Revised after blind review 1 (R1-4, author, 2026-11-30).** The real shuffled-arm permutation distribution is
-    not examined during development. K is chosen from:
+    not examined during development. P is chosen from:
     - prespecified theoretical Monte Carlo error bounds for scores bounded in [0, 1];
     - plasmode simulations with synthetic scores and prespecified structural and tie scenarios;
     - a conservative sensitivity range for score and permutation variability.
-    - The real system's permutation AUC distribution, or a pooled standard deviation of it, cannot be used to choose K.
-    - K, the randomization procedure and the permutation seeds or seed-generation protocol are frozen before
+    - The real system's permutation AUC distribution, or a pooled standard deviation of it, cannot be used to choose P.
+    - P, the randomization procedure and the permutation seeds or seed-generation protocol are frozen before
       confirmatory generation.
 - **Validity of the t-test.**
   - The macro-AUC of three components can be discrete and asymmetric, above all with small groups. A bounded measure
@@ -721,7 +721,7 @@ Designer's note on the development checks:
   world.
 - **What may be read.** For example:
   - the type-I error rate of the test under degrees permuted within each group;
-  - ~~for the Monte Carlo error, only the spread of the shuffled AUCs across permutations and how it falls with K~~
+  - ~~for the Monte Carlo error, only the spread of the shuffled AUCs across permutations and how it falls with P~~
     (withdrawn: blind review 1, R1-4, found that this spread needs real permutation AUCs and shows the scale of H3's
     effect before the freeze; the author withdrew the permission).
 - The author fixed the boundary as a separate decision (§7), revised after blind review 1 (R1-4). The
@@ -868,6 +868,281 @@ deferred to v0.7.**
       chosen by structural training sufficiency; T-2 is reported under the chosen m.
     - The per-pass medians C_{w,p}(m) are structural outputs of the development runner (truth-free; they count
       conflicts, not errors).
+  - **Result of the density study and the methodological review (2026-11-30).**
+    - The study (100 development worlds per m, truth-free) gave median C_A / C_B: m = 4: 1.5 / 1.75; 5: 2.0 / 2.0;
+      6: 2.5 / 2.0; 8: 3.0 / 3.0; 10: 4.5 / 4.5; 12: 6.0 / 5.5. Read literally, the rule gives m* = 12.
+    - **The grid's upper part is outside the valid parameter space (designer's error).** The generator draws whether a
+      source considers an atom with `rng.random() < q`, and q_true = 0.1875 m exceeds 1 for m > 16/3 ≈ 5.33; it is
+      silently capped at 1. At m = 12 every source considers every true base fact while q_false = 0.09 keeps
+      growing: the ratio of considered false to true atoms is 2.25 times v0.5's. m then no longer produces a denser
+      instance of the same world family but another reporting regime. The designer did not check q_true ≤ 1 when
+      proposing the grid.
+    - **Author's decision (2026-11-30): m = 12 is rejected and the design is not frozen** (safeguard 5). The valid
+      parameter space is m ≤ 16/3 under the present generator; in the grid only 4 and 5 are valid, and neither meets
+      the condition, so m* is undefined. Methodological review, in order: (1) the m = 12 selection is void (code, tests
+      and the density file are not committed); (2) the valid space is fixed; (3) the rationale of c_s ≥ 5 is examined
+      (statistical necessity or historical structural reference; it is not lowered to fit the observed counts without
+      an independent justification); (4) alternative density mechanisms are evaluated (training share; more atom or
+      atom-cluster opportunities at valid q_true and q_false); (5) the new design is justified independently and frozen,
+      then the structural validation, plasmode and power analysis are redone.
+    - **Known information:** m = 4 and 5 did not meet the condition; m ≥ 6 exceeded the q_true bound; m = 12 met it
+      numerically, in the invalid region; no world was rejected in 100; 9 minutes of computing; no AUC and no truth
+      label were used. The m = 12 result is kept: it revealed the generator's silent saturation.
+    - **Principle (author):** finding a data regime that could show H3 better is not the same as testing H3 better.
+      The new density mechanism must give the learned and the random-assignment arms the same world-generation
+      conditions.
+    - **Step 3 decided (author, 2026-11-30): the standard of five is kept.** Pre-registration text: "Training
+      sufficiency standard: the condition of at least 5 for the median number of implicated reports per source is kept.
+      This threshold is the historical structural evidence standard used in v0.5, set independently of truth labels. It
+      is not a condition for the S-12 estimator to be mathematically defined, and it rests on no normal-approximation
+      assumption. In v0.6 the same standard is applied separately to the training folds of each world's two
+      cross-fitting passes. The condition requires, for each pass, that the median over worlds of the world-level
+      source medians is at least 5; it does not guarantee that every single source meets the threshold. The R1-3
+      source-level plasmode analysis separately examines how the present amounts of evidence affect the estimator's
+      noise and the power of H3. That analysis cannot be used to change the structural threshold."
+      - Why (author): if H3 is not rejected, "there is no learnable source-specific information" and "the training
+        fold holds too few implicated reports to learn it" must not be confused; the standard guards that distinction.
+      - The plasmode also takes into account the distribution of c_s across sources (the low-evidence tail), not only
+        its median.
+    - **Step 4 decided (author, 2026-11-30): the observation share ω.** Principle: "Do not change the synthetic
+      world's truth structure, atom topology or the sources' reporting mechanism to increase training evidence. Bring a
+      larger part of the reports already generated in the world into learning and evaluation."
+      - **Parameter.** ω = the share of report and feature rows assigned to `D_derive`; ω₀ = 0.8 × 0.7 = 0.56.
+        Operationally sampling_ratio = 1 and derive_fraction = ω. The old 0.8 × 0.7 and the new 1 × 0.56 give the same
+        expected share, but equivalence of the row-level distribution is not assumed without checking the encoder's
+        actual behaviour.
+      - **The world parameter** is v0.5's frozen, valid m = 4.
+      - **Grid.** G_ω = {0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84, 0.88, 0.92, 0.96, 1.00}; all values are valid
+        shares. The same 100 world seeds for every ω; nested row selection (a higher ω keeps the `D_derive` rows of a
+        lower ω and adds new ones); fold assignments independent of ω and fixed.
+      - **The rule, unchanged:** ω* = min { ω ∈ G_ω : median_w C_{w,A}(ω) ≥ 5 and median_w C_{w,B}(ω) ≥ 5 }. No H1,
+        H3, AUC or truth label; only the implicated-report counts per source, the world and pass medians, structural
+        validity and the reasons for failure.
+      - **Failure condition.** If the threshold is not met even at ω = 1, B has failed: the threshold is not lowered,
+        the grid is not extended after looking at results, and there is no automatic switch to another mechanism; a
+        new methodological review is opened.
+      - **Decisions reopened, and kept.** R1-5 E (the encoder's row selection stays unchanged) is reopened in a limited
+        way. Kept: the split of the `D_derive` relation reports into two folds; all reports of one atom in one fold;
+        one shared PCM fit (now with more feature rows); `D_validate` unused in A-7(b); the POS/NEG channels; S-12; the
+        standard of five; H1 → H3.
+      - **PCM.** A larger `D_derive` fits PCM on more feature rows, so class typicalities can change, with effects not
+        only on OC but also on claims derived through class evidence and on D. B's effect cannot be read only as an
+        improvement of S-12's learning.
+      - **T-2.** The frozen functions, T-2-L, T-2-S, T-2-Flat and the in-sample/cross-fitted separation are kept. But
+        "a verbatim repetition of v0.5's T-2 algorithm is not a verbatim repetition of v0.5's experiment at the same
+        observation scope": the algorithm is unchanged, its input (`D_derive`) is wider. The interpretation of T-2
+        states this.
+      - **To be revalidated (because the observation mechanism changes):** the R1-2 null family (source opportunity
+        and coverage at the new ω; H3's false-positive behaviour under the null); the R1-4 redaction (a wider
+        `D_derive` opens no real AUC or truth link in development); the D5 power analysis (estimator noise and
+        cross-arm dependence at ω*, N recomputed); D2.4 eligibility, the S-12 safety wall and the undefined-component
+        conditions.
+      - **Known information:** at a `D_derive` share of 56% the two-fold training was structurally insufficient; m ≥ 6
+        is the invalid region, and raising the density through m is abandoned; keeping `D_validate` out of A-7(b) has an
+        opportunity cost; a wider `D_derive` gives PCM more input (typicalities can change); more training reports affect
+        S-12 (a potential positive effect for H3, not a guarantee); the new observation share widens T-2's input (the
+        scope difference of the historical comparison is reported).
+      - **Conceptual distinction (author).** B keeps v0.5's latent synthetic world distribution but changes v0.6's
+        observation and evaluation scope: not the same experiment as v0.5, but a new experiment in the same world
+        family with a wider observation scope.
+      - **Designer's code check.** With sampling_ratio = 1 the frozen encoder selects every row; the split permutation
+        is drawn independently of derive_fraction, and `D_derive` is its first round(ω · n) rows. With the same encoder
+        seed, nestedness across ω holds by construction.
+      - **Result (2026-11-30): B failed.** The ω study (`prereg/v06/DENSITY_STUDY_omega.json`; m = 4; 100 development
+        worlds valid at every ω, no rejection; truth-free) gave median C_A / C_B: 0.56: 1.5 / 1.5; 0.60: 1.5 / 2.0;
+        0.64–0.80: 2.0 / 2.0; 0.84: 2.25 / 2.0; 0.88–0.96: 2.5 / 2.5; 1.00: 3.0 / 3.0. No ω of the grid meets the
+        condition ("NO omega IN GRID"). By the author's rule the threshold is not lowered, the grid is not extended and
+        there is no automatic switch; a new methodological review is opened.
+      - **Structural observation (designer; two candidate explanations, not yet verified).** v0.5's single estimator
+        on a 56% `D_derive` gave a median of 5; in v0.6 at ω = 1 each training fold holds roughly half of the rows, yet
+        the median is 3. Possible causes: (1) the atom-cluster split cuts conflicts that arise between different,
+        rule-linked atoms (R1, R3, R4) across the folds; (2) a larger ω raises the number of reports per atom, so facts
+        are more often supplied by several reports and fewer are singly supplied (only singly supplied facts can be
+        implicated). Both can be separated by a truth-free structural measurement.
+      - **The truth-free diagnosis (author's decision; `prereg/v06/DIAGNOSIS_blame.json`, m = 4, the same 100 worlds,
+        all 12 ω).** Median C: no split (one estimator on the whole `D_derive`) 4.5 at ω = 0.56, 5.0 at 0.60, 6.0 at
+        0.72, 7.0 at 0.88, 8.5 at 1.00; a random half of the report rows (not atom-clustered) 2.0–2.5, 3.0, 4.0,
+        4.0–4.5; the atom-cluster folds 1.5, 2.0, 2.5, 3.0.
+        - **The volume effect dominates.** Halving the training data roughly halves C; even a random half reaches at
+          most 4.5 at any ω.
+        - **The clustering effect (H-A) is secondary but real.** 68% of the potential rule instances are cut by the
+          two-fold atom split (R2, R3, R5: 50% head cut; R4: 25% head cut and 50% premises cut; R1 retained by
+          construction), the shares expected from a random two-fold assignment. Derived conflicts at ω = 1: 4153 with no
+          split, about 1233 in a random half, 560 in an atom-cluster fold; most derived conflict channels come from R4.
+          The implicated reports at ω = 1: 7079 with no split, about 3775 in a random half, about 2421 in an
+          atom-cluster fold.
+        - **H-B is not supported.** With no split, the share of singly supplied facts stays flat across ω (about 0.76;
+          POS 0.53 → 0.56, NEG 0.91 → 0.85); the per-source median share of reports on singly supplied facts falls
+          mildly (0.54 → 0.46). C with no split grows almost in proportion to the reports. The reporting mechanism meets
+          the standard without a split from ω = 0.60.
+      - **Decision after the diagnosis (author, 2026-11-30): F-fold atom-cluster cross-fitting, as a last bounded
+        feasibility review; deferring H3 to v0.7 is the prespecified exit gate.** Not yet a final design decision.
+        - **Why.** The diagnosis separated the causes: the problem is first of all that two-fold cross-fitting halves
+          the training data, not the report-generating mechanism. Rule-linked clusters alone are not a solution (even a
+          random half stays below 5), and combining them with more folds would change two things at once.
+        - **Hidden cost.** With F independently assigned folds, two linked atoms fall into different folds with
+          probability 1 − 1/F (0.50 at F = 2, 0.80 at F = 5), which can worsen the R1-2 dependence: evaluation claims can
+          have rule-linked atoms in training. So success needs more than c_s ≥ 5; the R1-2 null family must pass too.
+        - **A. The split.** F-fold atom-cluster cross-fitting: both polarities and all source reports of one ground atom
+          stay in one fold; each pass trains on F − 1 folds and evaluates one; every direct report is evaluated exactly
+          once; the shared PCM fit as decided in R1-5.
+        - **B. The density condition.** C_{w,f} = median_s c_{s,w,−f}, where −f is all training folds except the
+          evaluation fold f. Condition: min over f = 1..F of median_w C_{w,f} ≥ 5. The smallest F of a prespecified grid
+          that meets it is chosen, so the standard rests on every evaluation pass's training sufficiency, not on the
+          average training volume.
+        - **C. The world statistic.** AUC^macro_{w,a} = (1/F) Σ_f AUC^macro_{w,a,f} for a = L, S, E; for H3,
+          Δ_{w,H3} = (1/F) Σ_f (AUC^macro_{w,L,f} − AUC^macro_{w,S,f}). The folds are not independent experimental units;
+          each world stays one statistical unit. The evaluation scores of different training models are never pooled
+          into one set; the prespecified equal-weight mean of the fold-level macro-AUCs is kept.
+        - **Four mandatory safeguards, all required:** training sufficiency (median C ≥ 5 in every training pass);
+          evaluation sufficiency (correct and wrong claims in OC, OR and D in every fold); the R1-2 null family passes
+          under the new F and split algorithm; the joint H1 → H3 power is recomputed with the new fold structure. An
+          undefined fold is never dropped from the mean, and the remaining folds are never reweighted; eligibility and the
+          sample size are recomputed for the new F.
+        - **Symbols.** F is the number of folds; P is the number of permutations of the shuffled arm (formerly K in
+          this plan; renamed so that the two are not confused).
+        - **Not now: rule-linked clusters.** Not rejected, but there is not enough evidence to require them; the size
+          distribution of the connected components would come first (a giant component could make F balanced folds
+          impossible), and adding them would change two variables at once. Order: first the feasibility of the F-fold
+          atom-cluster design, then its null-family behaviour; if it fails, rule-linked clusters are not added
+          automatically to rescue it.
+        - **The exit gate (4), prespecified.** H3 is no longer tested confirmatorily in v0.6 if any of these occurs: no F
+          of the prespecified grid meets c_s ≥ 5; training sufficiency is met but the evaluation folds are too small; the
+          R1-2 null family fails; the recomputed joint power target cannot be met; solving these requires changing the
+          world-generation mechanism and the experimental architecture together. Then the independent v0.7 generator is
+          designed with cross-fitting in mind, so that H3's training/evaluation separation fits the synthetic world from
+          its generation onwards. H1's status in v0.6 is then examined separately: deferring H3 does not mean that H1
+          automatically stays sound.
+        - **ω and the F grid (author, 2026-12-01).** ω = 1.00, fixed (only F is searched; the two variables are never
+          searched together); m = 4; every eligible report and feature row is in `D_derive`; `D_validate` is unused.
+          ω = 1 keeps v0.5's latent generation mechanism but not its observation scope, so no historical experimental
+          equivalence is claimed. G_F = {2, 3, 4, 5, 6, 7, 8}: F = 2 stays as the reference of the known design (a
+          consistency check against C = 3.0 at ω = 1); 7 is included so that no value is skipped. Training sufficiency
+          is not assumed to improve monotonically with F; every F is measured.
+          - **Selection rule:** F* = min { F ∈ G_F : E_train(F) and E_eval(F) }. E_train: median_w C_{w,f} ≥ 5 in every
+            training pass. E_eval: in every evaluation fold of every world, each of OC, OR and D holds at least one
+            correct and one wrong claim; a separate sealed module checks it and releases only eligible or not and the
+            failing component (no counts of correct or wrong claims, no claim identities, no score–truth mappings).
+          - The same 100 development worlds for every F; the split algorithm, the seeds and the balancing procedure are
+            fixed in advance; split seeds are never changed to make an F look better.
+          - **Order:** training and evaluation sufficiency now; the R1-2 null family after F is chosen; the D5 joint power
+            after the null family passes; the freeze after every condition passes.
+          - **If no F meets both conditions:** the design is not frozen; a new methodological review; the threshold is not
+            lowered and the grid is not extended. That F = 8 meets training sufficiency is not a success on its own if
+            the evaluation folds become too small.
+          - **How E_eval(F) is judged (author, 2026-12-01; fixed before any eligibility rate was seen).**
+            I_{w,F} = 1 iff every one of the F evaluation folds of world w holds at least one correct and one wrong
+            claim in each of OC, OR and D; p̂_F = (1/100) Σ_w I_{w,F}; E_eval(F) iff p^sim_{L,F} ≥ 0.50.
+            - p^sim_{L,F} is the one-sided Wilson lower bound at level 1 − 0.05/7 (Bonferroni over the seven
+              candidate F, simultaneous one-sided 95%; it does not require the F to be independent). With 100
+              development worlds this needs at least 63 eligible worlds for an F (59 without the correction).
+              Designer's check: z = 2.449998, 63 → 0.5075, 62 → 0.4975.
+            - Why 0.50 (author): the chosen F must keep evaluation sufficiency in at least half of the world family to
+              be generated; 100 of 100 is needlessly strict (D2.4 already removes ineligible worlds); a higher threshold
+              such as 0.80 has no independent justification.
+            - The condition applies to each candidate F; F* is the smallest F with E_train and E_eval (designer's
+              reading of the boxed "min over F" in the author's text, reported to the author).
+            - **D5.4:** the chosen F's corrected bound is the p_L of the attempt cap: M = ⌈2N / p^sim_L⌉.
+            - **Reporting:** per F only the number of eligible worlds, the eligibility rate, the number of worlds in
+              which OC, OR or D failed (not mutually exclusive: a world can fail in several components) and E_eval
+              pass or fail; never counts of correct or wrong claims, claim identities or score–truth mappings.
+            - **Boundary (author):** passing E_eval does not show that the whole world family is represented; it
+              conservatively supports that the prespecified eligibility definition holds in at least half of it.
+          - **Result (2026-12-01): F* = 4.**
+            - Training sufficiency (`prereg/v06/FOLD_STUDY_train.json`; m = 4, ω = 1.00; 100 worlds, all valid;
+              truth-free): min over folds of median_w C_{w,f} = F 2: 2.5 (folds 2.5, 2.75); 3: 4.25; 4: 5.0 (folds 5.5,
+              5.5, 5.0, 5.0); 5: 5.75; 6: 6.0; 7: 6.5; 8: 6.5. E_train first holds at F = 4.
+            - Evaluation sufficiency (`prereg/v06/FOLD_STUDY_eval_sealed.json`, sealed): 100 of 100 worlds eligible at
+              every F, no component failure; p^sim_L ≈ 0.94 ≥ 0.50, so E_eval holds at every F.
+            - By the rule, F* = 4. **No margin:** two folds sit exactly at 5.0, as v0.5's m = 4 met its density rule
+              with no margin (post-run audit A2). The rule says ≥ 5, so F = 4 passes; choosing a larger F for a margin
+              would be a post-hoc choice.
+            - At F = 4 an evaluation fold holds a median of 125 reports (at least 79); the median of the smallest
+              per-source report count is 11 (at least 5).
+            - Consistency: with the balanced assignment F = 2 gives 2.5 / 2.75; the ω study's independent draws gave
+              3.0 / 3.0 (close, not identical; a different assignment procedure).
+            - **F = 4 is fixed (author, 2026-12-01).** Known information: "F = 4 met the training sufficiency
+              condition in two folds exactly at the threshold, 5.0. There is no safety margin. Larger F values produce
+              higher training sufficiency, but they were not preferred, by the prespecified rule of the smallest
+              eligible F." A known sensitivity of the design, not a failure.
+          - **Order of work (author, 2026-12-01).** N is both the output of the power analysis and a structural input of
+            a null experiment; this dependence is neither hidden nor removed by redefining R1-2.
+            1. The R1-3 source-level plasmode (F = 4, ω = 1, m = 4, the new cross-fitting structure; prespecified
+               estimator-noise and dependence scenarios; fully independent of real system AUCs) gives a provisional N₀,
+               the eligibility bound p_L and M₀ = ⌈2N₀ / p_L⌉.
+            2. The R1-2 null family: every independent complete null experiment holds N₀ eligible worlds and runs the
+               full H1 → H3 sequence; pass criterion: one-sided 95% Wilson upper bound ≤ 0.10; the unit is the complete
+               null experiment.
+            3. The final D5: P(R1 ∩ R3) ≥ 0.80; the final N and M.
+            4. N consistency: if the final N equals N₀, the null-family result stands; otherwise R1-2 is rerun with the
+               new N. No freeze without a validated null family.
+            - If R1-2 fails, N is not changed to make it pass; a new methodological review follows. A larger final N
+              does not make an earlier null-family result automatically valid for it.
+          - **Designer's plasmode specification, DRAFT awaiting the author (2026-12-01).** Every element below is a
+            proposal; nothing is coded before the author approves.
+            - **Population.** The 100 development worlds of the F study (m = 4, ω = 1, F = 4, balanced folds, split seed
+              720000 + i). A simulated experiment of size N draws N worlds with replacement from them, with fresh
+              synthetic randomness per draw.
+            - **Kept real (structure and labels):** each fold's claim universe and groups; the max–min derivation
+              structure; which sources report each relation fact; the training-fold report counts n_s and blame counts
+              c_s; the reference truth labels (an allowed input under D5.1, read only inside a sealed runner).
+            - **Synthetic, with their relation to truth set only by parameters:**
+              - *Learned source degrees (the H3 effect, source level as R1-3 asks).* c̃_s ~ Binomial(n_s, b_s) and
+                d̃_s = (n_s − c̃_s + 1)/(n_s + 2), the S-12 formula. The blame rates are b_s = b̄_w · g_κ(e_s), with b̄_w =
+                Σ_s c_s / Σ_s n_s the world's real blame rate (truth-free anchor of the estimator noise and of the low-c_s
+                tail), e_s the source's error share on its training reports (from the labels), and g_κ normalized to mean
+                1. κ = 0: blame unrelated to accuracy (the H3 null); κ > 0: more blame for more errors.
+              - *Class typicalities.* The real multiset of a world's typicality values is reassigned to its class units
+                through a latent variable whose association with the class atom's truth is a parameter λ (the D5.1
+                note: the pairing of real claims with real degree values is never kept, because that pairing is the real
+                AUC).
+              - The equal arm uses c = median of d̃; the shuffled arm P permutations of d̃.
+            - **Scenarios.** H3 boundary: κ = 0 at realistic levels. H1 boundary: scores permuted within each component
+              with the tie multiplicities kept. Alternatives: κ and λ set so that the mean world-level Δ_H3 = 0.020 and the
+              mean macro-AUC_L = 0.556 (if the agreement structure alone already exceeds 0.556, the lowest reachable value
+              is used and this is reported as a boolean). Conservative variance: a world-level random effect on κ that
+              doubles SD(Δ_H3,w) (R1-3, item 4); N₀ is read from this scenario (R1-3, item 6).
+            - **Power and size.** N on a fixed grid {30, 40, …, 200}; 2,000 simulated experiments per N (Monte Carlo SE
+              about 0.009 at a power of 0.80); P fixed for the plasmode at 100 permutations; N₀ = the smallest N whose
+              lower 95% Monte Carlo bound of P(R1 ∩ R3) is ≥ 0.80; the sizes of the H1 and H3 t-tests at their
+              boundaries and the family-wise error of H1 → H3 are reported.
+            - **The redaction question (for the author first).** Because the real reporting structure and the real
+              labels are kept, the plasmode's synthetic AUCs come close to the real architecture's ordering (the
+              agreement effect of R1-1), even though no real learned degree is used. The design therefore runs the
+              plasmode as a sealed runner, like the null family.
+            - **Decided (author, 2026-12-01): the plasmode runs sealed.** The sealing covers not only the synthetic
+              AUCs but the calibration process, the values of κ and λ and every intermediate result. D5.1 allows the
+              real structure and labels as simulation inputs; that does not mean opening every intermediate output to the
+              development environment.
+              - **Open outputs:** the provisional N₀; the joint power curve over the N grid; the H1 and H3 step powers;
+                the t-test sizes at the null boundaries; the Monte Carlo uncertainty; two booleans: is the H1 target 0.556
+                reachable, is the H3 target +0.020 reachable.
+              - **Sealed:** the synthetic AUCs (per world too); κ and λ; the per-source synthetic degrees; the calibration
+                history; the intermediate optimization results; the pairings of real claims with synthetic scores. No
+                intermediate AUC is written to a file or a log, or kept in an object the development runner can reach.
+                The sealed plasmode runner is separate from the development runner.
+              - **κ and λ fixed before running:** the allowed range of λ and the function that reassigns typicalities are
+                defined in advance; the meaning of negative values is justified mathematically; the calibration never
+                changes parameters by hand to reach a target; if the target is unreachable within the allowed range, this
+                is reported as a failure and only the reachability is disclosed. At the H3 null κ = 0 exactly; the null
+                hypothesis is never changed by the calibration.
+              - **Two purposes:** H1: the power of the ordinal test under nulls and alternatives built by within-component
+                permutation. H3: the power of the L–S difference through the source-level κ mechanism, with estimator
+                noise based on the real source structure; the c_s distribution and its low tail are kept. At the H3 null,
+                source identity carries no reliability information conditional on the prespecified reporting-opportunity
+                and coverage conditions, consistent with the R1-2 null family.
+              - **Author's emphasis:** separating the ordinal signal the architecture produces by itself from the
+                contribution of the learned source degrees has become one of the most delicate questions of A-7(b).
+                Sealing does not solve that separation; it keeps calibration information about the architecture's
+                performance from steering design choices before the confirmatory experiment. "We want to design the
+                experiment without seeing the real system's success in advance."
+          - **Designer's balancing procedure (fixed before any run):** the sorted relation atoms of the vocabulary are
+            permuted with PCG64(720000 + i); the atom at position j gets fold j mod F (equal atom counts ±1); the same
+            seed for every F. At F = 2 this balanced assignment differs from the earlier independent draws.
+        - **Principle (author).** F is not the fold count that produces the highest c_s, but the smallest one that meets
+          every prespecified structural and statistical condition. Enough interventions have been made to rescue the v0.5
+          generator; the F-fold design is the last reasonable test with the present world family, and moving to v0.7 if
+          it fails is not a scientific step back.
 - **Separate seeds and independence.** Development and confirmatory seeds are kept apart. Variants derived from one
   base world do not count as independent worlds.
 - **The estimand** depends on the present synthetic world distribution.
@@ -1092,7 +1367,7 @@ before the freeze. Eligibility then narrows the estimand noticeably, and that sh
 | Id | Decision | Status |
 |---|---|---|
 | D1 | the primary claim: B1, as superiority or as non-inferiority | **decided (2026-11-30):** (c) superiority primary (H0: AUC ≤ 0.50, H1: AUC > 0.50, ties 0.5) on held-out data, with dependence-aware uncertainty; the v0.5-compatible T-2 secondary; effect size, confidence intervals and strata reported. **Bounded after blind review 1 (R1-6, 2026-11-30):** H1 = within-component discrimination summarized by the equal-weight macro-AUC (not each component above 0.50); the information claim rests on H3; secondary descriptive cross-component pooled AUC and H3 on the source-path-sensitive subset (s_all1 ≠ s_class) |
-| D2 | the primary measure and verdict rule: AUC or another ordinal measure; unit of inference; observed and derived statements; threshold | **D2.1 decided (2026-11-30):** (a) the world is the unit, one AUC per arm per world, equal weights, paired differences for H2 and H3, eligibility rule prespecified, pooled AUC only descriptive. **D2.2 decided (2026-11-30):** (c) three strata OC, OR, D assigned by direct evidence independently of degrees; equal-weight macro-AUC = (AUC_OC + AUC_OR + AUC_D)/3 for every arm and hypothesis; component AUCs always reported; weights never renormalized. **D2.3 decided (2026-11-30):** (c) common claim universe per world and evaluation partition, built from all evaluation evidence without the 0.50 threshold; score = unthresholded polarity-specific support (0 only without any support); contested atoms keep both claims; correctness from the reference world; groups by direct evidence; v0.5-compatible T-2 secondary with its own definitions. **D2.4 decided (2026-11-30):** (a) eligible if each of OC, OR and D has at least one correct and one wrong claim (truth labels and universe only); the first N eligible worlds from a prespecified seed sequence, with a maximum number of attempts; otherwise "not enough eligible worlds" and no confirmatory result; rejections, acceptance rate and selection effects reported; no imputation, no renormalization. **After blind review 1 (R1-17):** the minimum stays at one correct and one wrong claim per component and pass, never raised from development results; a descriptive ≥ 5/≥ 5 sensitivity analysis after the confirmatory run. **D2.5 decided (2026-11-30):** (a) one-sided one-sample t-tests at α = 0.05 on world-level values (H1 against 0.50; H2, H3 on paired differences; H2 descriptive since the revised D6); world-level paired bootstrap intervals with a one-sided 95% lower bound; shuffled arm = mean over a fixed K, seeds and results stored, Monte Carlo error assessed in development (since R1-4: K from theoretical bounds and plasmode simulations, never from real permutation AUCs); t-test validity checked by null simulations before confirmatory data; no change after results. D2 complete; the smallest AUC of interest moves to D5. **D2.2–D2.3 made operational after blind review 1 (R1-5, 2026-11-30):** initial facts μ > 0; score s(f) = max λ ∈ (0, 1] over first-stage closures, two independent computations; common universe with a zero-score invariant; OC = shared-PCM observed class (μ⁺ > 0), OR = same-polarity report in the evaluation fold, D = Derived / Other; D_derive rows only, D_validate unused; two mandatory verification tests |
+| D2 | the primary measure and verdict rule: AUC or another ordinal measure; unit of inference; observed and derived statements; threshold | **D2.1 decided (2026-11-30):** (a) the world is the unit, one AUC per arm per world, equal weights, paired differences for H2 and H3, eligibility rule prespecified, pooled AUC only descriptive. **D2.2 decided (2026-11-30):** (c) three strata OC, OR, D assigned by direct evidence independently of degrees; equal-weight macro-AUC = (AUC_OC + AUC_OR + AUC_D)/3 for every arm and hypothesis; component AUCs always reported; weights never renormalized. **D2.3 decided (2026-11-30):** (c) common claim universe per world and evaluation partition, built from all evaluation evidence without the 0.50 threshold; score = unthresholded polarity-specific support (0 only without any support); contested atoms keep both claims; correctness from the reference world; groups by direct evidence; v0.5-compatible T-2 secondary with its own definitions. **D2.4 decided (2026-11-30):** (a) eligible if each of OC, OR and D has at least one correct and one wrong claim (truth labels and universe only); the first N eligible worlds from a prespecified seed sequence, with a maximum number of attempts; otherwise "not enough eligible worlds" and no confirmatory result; rejections, acceptance rate and selection effects reported; no imputation, no renormalization. **After blind review 1 (R1-17):** the minimum stays at one correct and one wrong claim per component and pass, never raised from development results; a descriptive ≥ 5/≥ 5 sensitivity analysis after the confirmatory run. **D2.5 decided (2026-11-30):** (a) one-sided one-sample t-tests at α = 0.05 on world-level values (H1 against 0.50; H2, H3 on paired differences; H2 descriptive since the revised D6); world-level paired bootstrap intervals with a one-sided 95% lower bound; shuffled arm = mean over a fixed P, seeds and results stored, Monte Carlo error assessed in development (since R1-4: P from theoretical bounds and plasmode simulations, never from real permutation AUCs); t-test validity checked by null simulations before confirmatory data; no change after results. D2 complete; the smallest AUC of interest moves to D5. **D2.2–D2.3 made operational after blind review 1 (R1-5, 2026-11-30):** initial facts μ > 0; score s(f) = max λ ∈ (0, 1] over first-stage closures, two independent computations; common universe with a zero-score invariant; OC = shared-PCM observed class (μ⁺ > 0), OR = same-polarity report in the evaluation fold, D = Derived / Other; D_derive rows only, D_validate unused; two mandatory verification tests |
 | D3 | how source degrees are cross-fitted | **decided (2026-11-30):** (a) two-fold cross-fitting by ground-atom clusters; each fold trains once and is evaluated once; M_w = mean of the two fold macro-AUCs; each evaluation fold eligible on its own; universe from the evaluation fold's relation evidence only; sources shared (structural coverage constraint if needed); one shared PCM fit as class context; R4 probability 0.25 per pass, 0.50 in at least one pass; unseen sources not tested. **Revised after blind review 1 (R1-2, 2026-11-30):** (a) the split isolates direct reports, not derived facts; claims can be scored in both passes; equal-reliability null family on the real pipeline before the freeze (Wilson upper bound of the H3 rejection rate ≤ 0.10, unit = a complete null experiment; failure blocks the freeze); safety-wall sensitivity (secondary); structural overlap diagnostics |
 | D4 | the independent world generator | **decided (2026-11-30):** (a) the present generator with new, prespecified, non-overlapping, previously unused seeds; an independent generator is deferred to v0.7 (§5, D4). **Density after blind review 1 (R1-7, 2026-11-30):** one m per world, m* = smallest m in {4, 5, 6, 8, 10, 12, 16} with median_w C_{w,A}(m) ≥ 5 and median_w C_{w,B}(m) ≥ 5; no grid extension; D5 redone after m is fixed |
 | D5 | the number of new worlds and the power calculation, including where its effect sizes come from (§7) | **D5.1 decided (2026-11-30):** (a) structural plasmode simulation with synthetic, arm-independent scores on development worlds; null and alternative regimes; fixed-sequence size and family-wise error checked; sensitivity ranges; N from a conservative prespecified scenario. **Revised after blind review 1 (R1-4):** strict performance redaction; real AUCs only transiently inside the sealed equal-reliability null-family runner, which releases only the aggregate H3 rejection rate, its Wilson upper bound and pass/fail. **D5.2 decided (2026-11-30):** δ1 = 0.056 (AUC 0.556, d ≈ 0.20), δ2 = δ3 = +0.020 macro-AUC; balanced and asymmetric component scenarios; design and interpretation targets only. **D5.3 decided (2026-11-30):** (a) N = smallest number of eligible worlds with P(R1 ∩ R2 ∩ R3) ≥ 0.80 (P(R1 ∩ R3) since the revised D6) at the smallest effects, under the conservative plasmode scenario, Monte Carlo uncertainty included; stepwise rejection and reach probabilities reported; over budget → more resources or an explicit lower target before the freeze. **D5.4 decided (2026-11-30):** M = ⌈2N / p_L⌉ with p_L the one-sided 95% Wilson lower bound of the joint (both-fold) eligibility rate on development worlds; P(Binomial(M, p_L) ≥ N) reported; fewer than N eligible worlds → no verdict; formula, sample, p_L and M frozen before confirmatory generation. **Diagnostic extended after blind review 1 (R1-14):** P(Binomial(M, p) ≥ N) at p̂, p_L and p_L/2, the critical rate p* (exact binomial, root finding) and p*/p_L; M unchanged; no new threshold. **D5 complete** |
@@ -1105,7 +1380,7 @@ the author before the freeze.
   by the author after blind review 1, R1-7: one m per world by the structural rule of D4; the designer runs the
   structural study and brings m* to the author);
 - the structural source-coverage constraint for the fold split, if one is needed (D3);
-- the number K of permutations, from theoretical bounds and plasmode simulations (D2.5 as revised after R1-4);
+- the number P of permutations, from theoretical bounds and plasmode simulations (D2.5 as revised after R1-4);
 - the specification of the plasmode and null simulations, the conservative scenario and the sensitivity ranges (D5);
 - the equal-reliability null family (R1-2): the common reliability value, the reporting-opportunity and coverage
   strata, the number of complete null experiments, and how they are built within the computing budget;
@@ -1140,7 +1415,7 @@ the author before the freeze.
   |---|---|
   | fold-split generator and seed role | PCG64 from a salted role; an ineligible split is never redrawn |
   | rows split | `D_derive` report rows only (decided, R1-5 E) |
-  | K permutations | independent uniform permutations per pass, the identity allowed, seeds stored; whether the space is restricted by opportunity strata is open (R1-6 follow-up) |
+  | P permutations | independent uniform permutations per pass, the identity allowed, seeds stored; whether the space is restricted by opportunity strata is open (R1-6 follow-up) |
   | the in-sample arm | degrees learned on the evaluation fold itself (v0.5 learned on the whole `D_derive`, which T-2-L keeps) |
   | bootstrap | percentile, B = 10,000 resamples, salted seed |
   | what counts against M | every draw: generation failures, v0.3 validity (PCM usable, \|H\| ≥ 10) and D2.4 eligibility |
@@ -1194,7 +1469,7 @@ the author before the freeze.
     - structural diagnostics of fold balance and source coverage;
     - empirical type-I error rates under prespecified null simulations;
     - simulated power from the plasmode simulations of D5.1;
-    - ~~permutation-to-permutation variability and its decrease as K grows~~ (withdrawn, R1-4);
+    - ~~permutation-to-permutation variability and its decrease as P grows~~ (withdrawn, R1-4);
     - the H3 rejection rate of the equal-reliability null family (R1-2), within the sealed exception below;
     - the structural diagnostics of cross-fold dependence (training-closure overlap by group, claim overlap between
       passes, Jaccard overlap, claims scored once and twice, atom-level report overlap, safety-wall exclusions; R1-2).
@@ -1231,9 +1506,9 @@ the author before the freeze.
       - its one-sided 95% Wilson upper confidence bound;
       - the prespecified pass or fail decision.
     - These summaries may be used only to evaluate the prespecified null-family calibration criterion. They cannot be
-      used to tune system parameters, K, effect assumptions or the confirmatory design.
-  - **C. Choosing K by Monte Carlo.** The real shuffled-arm permutation distribution is not examined during
-    development. K is chosen from theoretical Monte Carlo error bounds for scores bounded in [0, 1], plasmode
+      used to tune system parameters, P, effect assumptions or the confirmatory design.
+  - **C. Choosing P by Monte Carlo.** The real shuffled-arm permutation distribution is not examined during
+    development. P is chosen from theoretical Monte Carlo error bounds for scores bounded in [0, 1], plasmode
     simulations with synthetic scores and prespecified structural and tie scenarios, and a conservative sensitivity
     range for score and permutation variability (D2.5 as revised).
   - **D. The structural output allowlist.** Allowed structural summaries include:

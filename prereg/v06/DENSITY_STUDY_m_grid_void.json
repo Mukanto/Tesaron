@@ -1,0 +1,140 @@
+{
+ "all_grid": false,
+ "chosen_m": 12,
+ "criterion": "median over worlds of C_{w,A} >= 5 and median over worlds of C_{w,B} >= 5, C = median over sources of c_s",
+ "grid": [
+  4,
+  5,
+  6,
+  8,
+  10,
+  12,
+  16
+ ],
+ "grid_computed": [
+  4,
+  5,
+  6,
+  8,
+  10,
+  12
+ ],
+ "n_valid": 100,
+ "numpy": "2.4.1",
+ "per_m": {
+  "10": {
+   "C_A_range": {
+    "max": 10.5,
+    "min": 1.5
+   },
+   "C_B_range": {
+    "max": 12.5,
+    "min": 2.0
+   },
+   "draws": 100,
+   "m": 10,
+   "median_C_A": 4.5,
+   "median_C_B": 4.5,
+   "meets": false,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  },
+  "12": {
+   "C_A_range": {
+    "max": 11.5,
+    "min": 2.5
+   },
+   "C_B_range": {
+    "max": 12.5,
+    "min": 2.0
+   },
+   "draws": 100,
+   "m": 12,
+   "median_C_A": 6.0,
+   "median_C_B": 5.5,
+   "meets": true,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  },
+  "4": {
+   "C_A_range": {
+    "max": 3.5,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 3.5,
+    "min": 0.0
+   },
+   "draws": 100,
+   "m": 4,
+   "median_C_A": 1.5,
+   "median_C_B": 1.75,
+   "meets": false,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  },
+  "5": {
+   "C_A_range": {
+    "max": 5.5,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 4.5,
+    "min": 0.5
+   },
+   "draws": 100,
+   "m": 5,
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  },
+  "6": {
+   "C_A_range": {
+    "max": 5.5,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 4.5,
+    "min": 0.0
+   },
+   "draws": 100,
+   "m": 6,
+   "median_C_A": 2.5,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  },
+  "8": {
+   "C_A_range": {
+    "max": 6.5,
+    "min": 1.0
+   },
+   "C_B_range": {
+    "max": 9.0,
+    "min": 1.0
+   },
+   "draws": 100,
+   "m": 8,
+   "median_C_A": 3.0,
+   "median_C_B": 3.0,
+   "meets": false,
+   "n_valid": 100,
+   "rejected_by_reason": {}
+  }
+ },
+ "python": "3.14.2",
+ "quick": false,
+ "runtime_seconds": 535.5,
+ "seeds": {
+  "enc_base": 710000,
+  "max_draws": 200,
+  "split_base": 720000,
+  "test_vector_base": 740000,
+  "world_base": 700000
+ },
+ "stop_rule": "the first m that meets the criterion unless all_grid; the grid is never extended",
+ "study": "density"
+}

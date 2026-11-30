@@ -1,0 +1,249 @@
+{
+ "all_grid": false,
+ "chosen_omega": "NO omega IN GRID",
+ "criterion": "median over worlds of C_{w,A} >= 5 and median over worlds of C_{w,B} >= 5, C = median over sources of c_s",
+ "draws": 100,
+ "grid": [
+  0.56,
+  0.6,
+  0.64,
+  0.68,
+  0.72,
+  0.76,
+  0.8,
+  0.84,
+  0.88,
+  0.92,
+  0.96,
+  1.0
+ ],
+ "grid_computed": [
+  0.56,
+  0.6,
+  0.64,
+  0.68,
+  0.72,
+  0.76,
+  0.8,
+  0.84,
+  0.88,
+  0.92,
+  0.96,
+  1.0
+ ],
+ "n_valid": 100,
+ "numpy": "2.4.1",
+ "per_omega": {
+  "0.56": {
+   "C_A_range": {
+    "max": 3.5,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 4.0,
+    "min": 0.0
+   },
+   "median_C_A": 1.5,
+   "median_C_B": 1.5,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.56
+  },
+  "0.60": {
+   "C_A_range": {
+    "max": 4.0,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 4.0,
+    "min": 0.5
+   },
+   "median_C_A": 1.5,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.6
+  },
+  "0.64": {
+   "C_A_range": {
+    "max": 4.0,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 4.0,
+    "min": 0.5
+   },
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.64
+  },
+  "0.68": {
+   "C_A_range": {
+    "max": 4.0,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 4.5,
+    "min": 0.5
+   },
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.68
+  },
+  "0.72": {
+   "C_A_range": {
+    "max": 4.0,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 4.5,
+    "min": 0.5
+   },
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.72
+  },
+  "0.76": {
+   "C_A_range": {
+    "max": 4.5,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 5.0,
+    "min": 0.5
+   },
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.76
+  },
+  "0.80": {
+   "C_A_range": {
+    "max": 4.5,
+    "min": 0.0
+   },
+   "C_B_range": {
+    "max": 5.5,
+    "min": 0.5
+   },
+   "median_C_A": 2.0,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.8
+  },
+  "0.84": {
+   "C_A_range": {
+    "max": 5.0,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 5.5,
+    "min": 1.0
+   },
+   "median_C_A": 2.25,
+   "median_C_B": 2.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.84
+  },
+  "0.88": {
+   "C_A_range": {
+    "max": 5.5,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 6.0,
+    "min": 0.5
+   },
+   "median_C_A": 2.5,
+   "median_C_B": 2.5,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.88
+  },
+  "0.92": {
+   "C_A_range": {
+    "max": 5.5,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 6.0,
+    "min": 0.5
+   },
+   "median_C_A": 2.5,
+   "median_C_B": 2.5,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.92
+  },
+  "0.96": {
+   "C_A_range": {
+    "max": 5.0,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 6.0,
+    "min": 0.5
+   },
+   "median_C_A": 2.5,
+   "median_C_B": 2.5,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 0.96
+  },
+  "1.00": {
+   "C_A_range": {
+    "max": 6.0,
+    "min": 0.5
+   },
+   "C_B_range": {
+    "max": 6.0,
+    "min": 0.5
+   },
+   "median_C_A": 3.0,
+   "median_C_B": 3.0,
+   "meets": false,
+   "n_valid": 100,
+   "omega": 1.0
+  }
+ },
+ "python": "3.14.2",
+ "quick": false,
+ "rejected": {
+  "by_omega": {
+   "0.56": {},
+   "0.60": {},
+   "0.64": {},
+   "0.68": {},
+   "0.72": {},
+   "0.76": {},
+   "0.80": {},
+   "0.84": {},
+   "0.88": {},
+   "0.92": {},
+   "0.96": {},
+   "1.00": {}
+  },
+  "generator_failed": 0,
+  "n_rejected_draws": 0
+ },
+ "runtime_seconds": 385.7,
+ "seeds": {
+  "enc_base": 710000,
+  "max_draws": 200,
+  "split_base": 720000,
+  "test_vector_base": 740000,
+  "world_base": 700000
+ },
+ "stop_rule": "ascending omega, stop at the first omega that meets unless all_grid; the grid is never extended",
+ "study": "density",
+ "world_m": 4
+}
