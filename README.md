@@ -63,8 +63,33 @@ v0.4 asked why T-1 fails, in two descriptive design studies whose plans were com
 - **A conflict-aware decoder** (the possibilistic inconsistency cut) does not remove this: only about a fifth of the
   wrong evidence ever shows up as a conflict, and the cut removes about two correct facts for every wrong one.
 
-In this architecture, reducing uncertainty by admitting weaker evidence conflicts with accuracy. With v0.4 the author
-closed the Tesaron line.
+In this architecture, reducing uncertainty by admitting weaker evidence conflicts with accuracy. The author closed the
+Tesaron line with v0.4 and reopened it for v0.5.
+
+v0.5 tests the other reading of the thesis: the system's confidence and its accuracy go together, in the form of an
+ordering (statements of higher degree are not less often correct, test T-2). The system now learns its source degrees
+from rule consistency instead of being given them.
+- **Pre-registration:** [`prereg/PREREG_v0.5.md`](prereg/PREREG_v0.5.md), with [`SPEC_v0.5.md`](SPEC_v0.5.md); code in
+  [`audit/v05/`](audit/v05/).
+- **Blind reviews:** two ([`prereg/v05/reviews/`](prereg/v05/reviews/)).
+- **Freeze:** by the manifest `prereg/v05/FREEZE_v0.5.json`; the freeze record is
+  [`prereg/v05/FREEZE_RECORD.md`](prereg/v05/FREEZE_RECORD.md).
+- **Protection of the run:**
+  - no pilot was run on v0.5 worlds before the freeze;
+  - the worlds were drawn only after the freeze was public;
+  - the hash of the verdicts was recorded independently before any result was read.
+
+**v0.5 results** ([`REPORT_v0.5.md`](REPORT_v0.5.md)), on 50 synthetic test worlds:
+- T-2 is not demonstrated with the learned degrees. It holds on 40 of 50 worlds (Wilson lower bound 0.693, threshold
+  0.80; 45 were needed).
+- With the true reliabilities, a reference arm without a verdict, it holds on 49 of 50.
+- The learned ordering is above a flat error profile, and above the same degrees shuffled among the sources
+  (descriptive).
+- The verdict sits at the threshold. The post-run audit found that, on development worlds, the pre-registered rule is
+  met with two bands instead of three, or at the next report density (m = 5).
+
+The run was reproduced byte for byte, recomputed independently from blind inputs, and audited blind. The results say
+nothing about natural-language input or about calibration.
 
 ```
 py -m unittest discover -s tests
