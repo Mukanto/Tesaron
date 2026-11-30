@@ -117,9 +117,13 @@ absent.
 
 ### 5.9 Reproducibility scope
 
-- Byte-for-byte reproduction was verified on one platform: Windows 11, Python 3.14.2, NumPy 2.4.1. The v0.5 runner
-  refuses other versions.
-- NumPy does not guarantee identical random streams across versions. Other platforms and versions are untested.
+- Byte-for-byte reproduction was verified on Windows 11 with Python 3.14.2 and NumPy 2.4.1. The v0.5 runner refuses
+  other versions.
+- A rerun of the v0.5 test step on Linux (Ubuntu 24.04, the same Python and NumPy) gave the same verdicts, counts and
+  per-world outcomes, but not the same bytes ([`run/v05_linux/COMPARE.json`](run/v05_linux/COMPARE.json)):
+  - the class typicalities, and the statement degrees that come from them, differ by at most 21 units in the last place;
+  - the hashes of 2 of the 50 worlds differ.
+- NumPy does not guarantee identical results across versions and platforms. Other platforms and versions are untested.
 - G2 and G4 claim determinism only on the same machine and NumPy build.
 
 ### 5.10 Provenance

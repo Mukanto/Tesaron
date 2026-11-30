@@ -1,0 +1,72 @@
+{
+ "what": "the v0.5 test step on Windows (run/v05/) against a rerun on Linux; post hoc, changes no verdict",
+ "windows": {
+  "folder": "run/v05/",
+  "environment": {
+   "numpy": "2.4.1",
+   "platform": "Windows-11-10.0.26300-SP0",
+   "python": "3.14.2 (tags/v3.14.2:df79316, Dec  5 2025, 17:18:21) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "sha256": {
+   "VERDICTS.json": "4099d7659c996f2087f35db996035e7da2c3f2da992abc4bb04b7f60dbb2486c",
+   "WORLDS.json": "60178c1d2718fdb260a6803d6f44383eaddd6acb027f2e5f2b7be675dff55341",
+   "PER_WORLD.json": "9b8c4ced7d8bb5a98e4fe520855769b33aae1070e757743bd916e0f385b178ab",
+   "RUN_META.json": "9f782c703e13a8064b176fb5a874d7ba7573e4411a816693c1150d312598e25c"
+  }
+ },
+ "linux": {
+  "source": "CI run 46415762498, job 'Reproduce v0.5 on Linux', artifact v05-repro-linux",
+  "checked_out_commit": "2e3fa40e15b31b423c910c10dd2c15a8adf412d0",
+  "environment": {
+   "numpy": "2.4.1",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+   "python": "3.14.2 (main, Dec  8 2025, 02:53:13) [GCC 13.3.0]"
+  },
+  "sha256": {
+   "VERDICTS.json": "93e4414879951a19ac638ffb4e6d8f76a7291bb4a9ab268593d3410b90f93ce9",
+   "WORLDS.json": "40fdef2b5fe98351bfd6acc52a196f2d4e66b2e15b0ab089a9a820aa50a403b5",
+   "PER_WORLD.json": "76b2a4cf35d919460dc779a83db0668af106c7d7e669b97322a17b2d0798197c",
+   "RUN_META.json": "89fd5c1017875dcc97c3e4fa507189db6521f7f2247c7ed27567fbec84a3b994"
+  }
+ },
+ "verdicts_json": {
+  "n_differing_values": 2,
+  "differing_paths": [
+   "/world_hashes/627534734/world",
+   "/world_hashes/734590498/world"
+  ]
+ },
+ "worlds_json": {
+  "same_world_seeds_in_order": true,
+  "n_worlds": 50,
+  "seeds_whose_world_hash_differs": [
+   734590498,
+   627534734
+  ],
+  "seeds_whose_encoding_given_hash_differs": [],
+  "seeds_whose_encoding_learned_hash_differs": []
+ },
+ "per_world_json": {
+  "n_differing_values": 1502,
+  "n_numeric": 1502,
+  "field_names_that_differ": [
+   "degree"
+  ],
+  "max_relative_difference": 2.88e-15,
+  "max_units_in_last_place": 20,
+  "non_numeric_or_structural_differences": [],
+  "n_worlds_with_a_difference": 47,
+  "worlds_whose_t2_outcome_differs": []
+ },
+ "f3_inputs": {
+  "n_files": 50,
+  "same_file_names": true,
+  "n_files_that_differ": 50,
+  "n_differing_values": 1193,
+  "field_names_that_differ": [
+   "class_units[]/mu_pos"
+  ],
+  "max_units_in_last_place": 21,
+  "non_numeric_or_structural_differences": []
+ }
+}
