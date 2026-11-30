@@ -136,16 +136,20 @@ git clone --no-checkout https://github.com/Mukanto/truth_gate
 git -C truth_gate checkout v0.5.1
 cd Tesaron
 python -m pip install -r requirements-lock.txt
+python -c "import sys, sysconfig, pathlib; pathlib.Path(sysconfig.get_paths()['purelib'], 'truth_gate_checkout.pth').write_text(str(pathlib.Path(sys.argv[1]).resolve()) + '\n')" ../truth_gate
 ```
 
-Set the environment variable `TRUTH_GATE_DIR` to the `truth_gate` folder. Then, from the repository root:
+Use a virtual environment. The last line puts the Truth_Gate checkout on the interpreter's path with a `.pth` file. The
+audit code also reads the variable `TRUTH_GATE_DIR`, but one test starts an interpreter without environment variables.
+
+Then, from the repository root:
 
 ```
 python -m unittest discover -s tests
 python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 ```
 
-- **Only NumPy is installed.**
+- **Only NumPy is installed**, with jsonschema for the schema tests of the v0.3 F3 inputs.
   - The tests and the audit modules run from the repository root.
   - Truth_Gate stays a git checkout. The gate driver checks that its `truth_gate/`, `kapi/` and `protocol/` equal tag
     v0.5.1, so it refuses an installed copy. `--no-checkout` avoids paths in later Truth_Gate commits that are too
@@ -175,8 +179,8 @@ studies.
 
 Tesaron uses Truth_Gate v0.5.1, commit `0aed424`:
 - the optional `audit` extra in `pyproject.toml` names the tag;
-- the audit code loads a git checkout of the tag from `TRUTH_GATE_DIR`, checks that it equals the tag, and records its
-  commit (for v0.5, in `audit/v05/gate/GATE_TOOL.json`).
+- the audit code loads a git checkout of the tag, checks that it equals the tag, and records its commit (for v0.5, in
+  `audit/v05/gate/GATE_TOOL.json`).
 
 ## How this project was made
 

@@ -7,7 +7,14 @@
 # The repository itself is not installed: the tests and the audit modules run from its root.
 #
 # Truth_Gate is not installed either. The audit code uses a git checkout of tag v0.5.1 (commit
-# 0aed4249f9023a449ee7efc86d17c090777f5eac) named by the environment variable TRUTH_GATE_DIR, and the gate driver
+# 0aed4249f9023a449ee7efc86d17c090777f5eac) on the interpreter's path (a .pth file, see the README), and the gate driver
 # refuses a checkout whose truth_gate/, kapi/ or protocol/ differ from that tag. The v0.5 freeze record names kapi-oss
 # commit 41967f5, a later commit whose truth_gate/ and kapi/ packages are identical to the tag's.
 numpy==2.4.1
+
+# For the schema tests of the v0.3 F3 inputs (tests/test_v03_f3.py skips that class without jsonschema).
+jsonschema==4.26.0
+attrs==25.4.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==0.30.0
