@@ -118,3 +118,9 @@ jobs:
         run: python -c "import sys, sysconfig, pathlib; pathlib.Path(sysconfig.get_paths()['purelib'], 'truth_gate_checkout.pth').write_text(str(pathlib.Path(sys.argv[1]).resolve()) + '\n')" ../truth_gate
       - name: Rerun the test step and compare
         run: python -m audit.v05.runner.run_v05 reproduce
+      - name: Keep the rerun's outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v05-repro-linux
+          path: tesaron/run/v05_repro/
