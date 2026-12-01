@@ -183,5 +183,73 @@ class ModuleDocTests(unittest.TestCase):
         self.assertTrue(all(isinstance(k, str) and k for k in ALLOWED_KEYS))
 
 
+class K0ScreenTests(unittest.TestCase):
+    GRID = (30, 35, 40)
+
+    def curves(self, k):
+        return {"K0": {"R1R3": {"successes": [0, k, 0]}}}
+
+    def test_the_boundary_177_passes_and_178_fails(self):
+        ok = RUN._k0_screen({"N": 35, "status": "ok"}, self.curves(177), self.GRID, 2000)
+        self.assertEqual((ok["status"], ok["N"], ok["successes"], ok["pass"]), ("evaluated", 35, 177, True))
+        self.assertAlmostEqual(ok["upper"], 0.09951, places=5)
+        bad = RUN._k0_screen({"N": 35, "status": "ok"}, self.curves(178), self.GRID, 2000)
+        self.assertEqual((bad["successes"], bad["pass"]), (178, False))
+        self.assertAlmostEqual(bad["upper"], 0.10004, places=5)
+
+    def test_it_reads_the_successes_at_n0_only(self):
+        c = {"K0": {"R1R3": {"successes": [5, 177, 400]}}}
+        self.assertTrue(RUN._k0_screen({"N": 35, "status": "ok"}, c, self.GRID, 2000)["pass"])
+        self.assertFalse(RUN._k0_screen({"N": 40, "status": "ok"}, c, self.GRID, 2000)["pass"])
+        self.assertTrue(RUN._k0_screen({"N": 30, "status": "ok"}, c, self.GRID, 2000)["pass"])
+
+    def test_not_evaluated_without_n0_or_without_a_released_k0_curve(self):
+        none = {"status": "not_evaluated", "N": None, "successes": None, "upper": None, "pass": None}
+        self.assertEqual(RUN._k0_screen({"N": None, "status": "not_produced"}, self.curves(1), self.GRID, 2000), none)
+        self.assertEqual(RUN._k0_screen({"N": None, "status": "above_300"}, self.curves(1), self.GRID, 2000), none)
+        self.assertEqual(RUN._k0_screen({"N": 35, "status": "ok"}, {}, self.GRID, 2000), none)
+        self.assertEqual(RUN._k0_screen({"N": 35, "status": "ok"}, {"H": {}}, self.GRID, 2000), none)
+
+    def test_the_limit_is_0_10(self):
+        self.assertEqual(RUN.K0_SCREEN_LIMIT, 0.10)
+
+
+class ConditionalDocumentTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc, _ = quiet(RUN.run_plasmode, toy_pool(), TOY)
+
+    def test_the_s_arm_constant_and_n_perm_16(self):
+        self.assertEqual(self.doc["s_arm"], "within-pair, 16 enumerated permutations incl. identity")
+        self.assertEqual(self.doc["sizes"]["n_perm"], 16)
+        from audit.v06.plasmode.output import CONSTANT_STRINGS, S_ARM
+
+        self.assertIn(S_ARM, CONSTANT_STRINGS)
+        validate_output(self.doc)
+
+    def test_the_k0_screen_is_reported_and_changes_nothing(self):
+        screen = self.doc["k0_screen"]
+        self.assertIn(screen["status"], ("evaluated", "not_evaluated"))
+        n0 = self.doc["N"]["N0"]
+        if n0["status"] == "ok" and "K0" in self.doc["curves"]:
+            self.assertEqual(screen["N"], n0["N"])
+            idx = list(self.doc["sizes"]["grid_N"]).index(n0["N"])
+            self.assertEqual(screen["successes"], self.doc["curves"]["K0"]["R1R3"]["successes"][idx])
+            self.assertEqual(screen["pass"], screen["upper"] <= 0.10)
+        else:
+            self.assertEqual(screen["status"], "not_evaluated")
+            self.assertIsNone(screen["pass"])
+        self.assertEqual(set(self.doc["N"]), {"N_H1", "N_joint", "N0"})  # no N from K0
+
+    def test_the_quick_document_has_no_screen_values(self):
+        quick = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=True,
+                           h1_target=0.58, h3_target=0.034, tol_h1=0.03, tol_h3=0.03)
+        doc, _ = quiet(RUN.run_plasmode, toy_pool(), quick)
+        validate_output(doc)
+        self.assertNotIn("k0_screen", doc)
+        self.assertEqual(doc["s_arm"], "within-pair, 16 enumerated permutations incl. identity")
+        self.assertEqual(doc["sizes"]["n_perm"], 16)
+
+
 if __name__ == "__main__":
     unittest.main()

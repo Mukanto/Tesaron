@@ -4,6 +4,7 @@
     py -m audit.v06.dev_runner density    --n N --out FILE [--all] [--quick]
     py -m audit.v06.dev_runner diagnose   --n N --out FILE [--quick]
     py -m audit.v06.dev_runner folds      --n N --out FILE [--quick]
+    py -m audit.v06.dev_runner pairs      --n N --out FILE [--quick]
 
 World parameter fixed at v0.5's m = 4; omega is the share of report and feature rows assigned to D_derive (grid
 G_OMEGA = 0.56, 0.60, ..., 1.00). The earlier m-grid study is void and has no code path here.
@@ -21,6 +22,12 @@ decomposition, rule instances cut by the split, single-supply shares, for every 
 `folds` is the training-sufficiency study of F-fold atom-cluster cross-fitting (`audit.v06.foldstudy`; m = 4, omega = 1.00,
 F in 2..8, worlds valid at omega = 1.00). Evaluation sufficiency needs labels and lives in the separate sealed module
 `audit.v06.sealed_eligibility`, which this runner never imports.
+
+`pairs` is the structural support audit of the matched within-pair H3 (`audit.v06.pairstudy`, `audit.v06.pairs`; m = 4, omega = 1.00,
+F = 4, worlds valid at omega = 1.00): the weighted within-pair distances of the optimal pairing of the eight sources, within-pair
+differences of M_s / n_s, n_s and M_s relative to their spread, the within-pair differences of the evaluation-side structural access
+and coverage profile (r^OC, k^OR, k^D) with the counts of world-folds where each is constant, the best - second-best gap and
+|Omega| = 16. Counts and ratios only; no label, no degree, no AUC.
 
 --quick: 2 valid worlds (structural at the given omega; density over omega in (0.56, 0.60), whole grid computed; diagnose at
 omega in (0.56, 1.00); folds with F in (2, 3)); the output may not be written under prereg/ or run/. Console: progress lines on stderr only. The output file is never overwritten; a
@@ -44,12 +51,13 @@ from audit.v06.allowlist import OutputRefused, validate
 from audit.v06.diagnosis import aggregate_diagnosis, diagnose_world
 from audit.v06 import seeds as SEEDS
 from audit.v06 import foldstudy as FS
+from audit.v06 import pairstudy as PS
 from audit.v06.drawing import G_OMEGA, MAX_DRAWS, WORLD_M, WorldSetError, draw_valid_omega, omega_key
 from audit.v06.structural import aggregate_structural, world_structure
 from audit.v06.universe import InvariantViolation
 
 __all__ = ["ALLOWED_KEYS", "ROOT", "OutputRefused", "main", "run_density_study", "run_diagnosis_study", "run_folds_study",
-           "run_structural_study", "validate_output"]
+           "run_pairs_study", "run_structural_study", "validate_output"]
 
 # ===================================================================================================== output layer
 ALLOWED_KEYS = frozenset({
@@ -78,6 +86,9 @@ ALLOWED_KEYS = frozenset({
     # fold study (milestone 1d, part 1)
     "grid_F", "per_F", "n_folds", "fold_median_C", "fold_C_range", "min_fold_median_C", "E_train", "eval_reports",
     "eval_source_min", "eval_source_median",
+    # support audit of the matched within-pair H3
+    "n_world_folds", "pair_distance", "smallest", "second", "third", "largest", "pooled", "total", "pair_diff", "M_over_n", "M",
+    "access_diff", "oc_score_sensitivity", "gap", "ties", "constant", "undefined", "omega_size", "count_16", "q1", "q3",
 })
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -231,6 +242,33 @@ def run_folds_study(n_valid: int, log, quick: bool = False, grid=None, max_draws
     return _plain(doc)
 
 
+def run_pairs_study(n_valid: int, log, quick: bool = False, max_draws: int = MAX_DRAWS, build=None) -> dict:
+    """The structural support audit of the matched within-pair H3 at m = 4, omega = 1.00, F = 4."""
+    t0 = time.perf_counter()
+    kwargs = {} if build is None else {"build": build}
+    sel = draw_valid_omega((1.00,), n_valid, log, max_draws, keep=(1.00,), **kwargs)
+    records = []
+    for i, by_omega in sel["worlds"]:
+        records.append(PS.world_pair_study(i, by_omega[1.00]))
+        log(f"pair audit of {len(records)} of {n_valid} worlds done")
+    doc = {
+        "study": "pairs",
+        "quick": quick,
+        "world_m": WORLD_M,
+        "omega": 1.00,
+        "n_folds": PS.N_FOLDS,
+        "n_valid": len(records),
+        "draws": sel["draws"],
+        "rejected": _selection(sel),
+        "seeds": dict(SEED_NOTE),
+        "aggregate": PS.aggregate_pair_study(records),
+        "runtime_seconds": round(time.perf_counter() - t0, 1),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+    }
+    return _plain(doc)
+
+
 # ============================================================================================================ the CLI
 def _omega(text: str):
     """The grid value with this spelling ("0.56" or "0.6"), as the float literal of G_OMEGA."""
@@ -258,7 +296,9 @@ def main(argv=None) -> int:
     dg.add_argument("--n", type=int, default=DEN.N_VALID, help="valid worlds (default 100)")
     fo = sub.add_parser("folds", help="training sufficiency of F-fold cross-fitting, F = 2..8, omega = 1.00")
     fo.add_argument("--n", type=int, default=DEN.N_VALID, help="valid worlds (default 100)")
-    for p in (st, de, dg, fo):
+    pa = sub.add_parser("pairs", help="support audit of the matched within-pair H3, omega = 1.00, F = 4")
+    pa.add_argument("--n", type=int, default=DEN.N_VALID, help="valid worlds (default 100)")
+    for p in (st, de, dg, fo, pa):
         p.add_argument("--out", type=Path, required=True, help="output .json file; never overwritten")
         p.add_argument("--quick", action="store_true", help="2 valid worlds (density: omega in (0.56, 0.60), whole grid); not under prereg/ or run/")
     args = ap.parse_args(argv)
@@ -283,6 +323,8 @@ def main(argv=None) -> int:
             doc = run_diagnosis_study(n, log, quick=args.quick)
         elif args.command == "folds":
             doc = run_folds_study(n, log, quick=args.quick)
+        elif args.command == "pairs":
+            doc = run_pairs_study(n, log, quick=args.quick)
         else:
             doc = run_density_study(n, log, quick=args.quick, all_grid=args.all)
         validate_output(doc)

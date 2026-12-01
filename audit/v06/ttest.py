@@ -15,7 +15,7 @@ from functools import lru_cache
 
 import numpy as np
 
-__all__ = ["Z95", "t_cdf", "t_crit_95", "t_stat", "t_test_one_sided", "wilson_lcb"]
+__all__ = ["Z95", "t_cdf", "t_crit_95", "t_stat", "t_test_one_sided", "wilson_lcb", "wilson_ucb"]
 
 Z95 = 1.6448536269514722  # the one-sided 95% quantile of the standard normal distribution
 _EPS = 1e-16
@@ -110,6 +110,18 @@ def t_test_one_sided(values, mu0: float) -> bool:
     """One-sided one-sample t test of H0: mean <= mu0 against H1: mean > mu0 at the 5% level: reject iff t > t_{0.95, n-1}."""
     t, df = t_stat(values, mu0)
     return bool(t > t_crit_95(df))
+
+
+def wilson_ucb(k: int, n: int) -> float:
+    """The one-sided 95% Wilson UPPER confidence bound of k successes in n trials (177/2000 -> 0.09951, 178/2000 -> 0.10004)."""
+    if not (isinstance(k, (int, np.integer)) and isinstance(n, (int, np.integer)) and 0 <= k <= n and n > 0):
+        raise ValueError("wilson_ucb needs 0 <= k <= n and n > 0")
+    k, n = int(k), int(n)
+    z2 = Z95 * Z95
+    p = k / n
+    centre = p + z2 / (2.0 * n)
+    spread = Z95 * math.sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n))
+    return min(1.0, (centre + spread) / (1.0 + z2 / n))
 
 
 def wilson_lcb(k: int, n: int) -> float:

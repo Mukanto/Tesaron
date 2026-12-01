@@ -231,7 +231,7 @@ class K0ReferenceTests(unittest.TestCase):
 
 
 TOY_ABOVE = RUN.Config(n_worlds=6, cal_sizes=(10, 20), power_draws=40, n_experiments=100, n_grid=(30, 35), quick=False,
-                       h1_target=0.58, h3_target=-0.005, tol_h1=0.03, tol_h3=0.03)  # the toy's Delta at kappa = 0 is about 0.04
+                       h1_target=0.58, h3_target=-0.01, tol_h1=0.03, tol_h3=0.003)  # the toy conditional Delta at kappa = 0 is about 0.01
 
 
 class RunnerSideTests(unittest.TestCase):
@@ -303,7 +303,7 @@ class RunnerSideTests(unittest.TestCase):
 
     def test_quick_documents_carry_the_codes_but_no_curves_or_ns(self):
         cfg = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=True,
-                         h1_target=0.58, h3_target=-0.005, tol_h1=0.03, tol_h3=0.03)
+                         h1_target=0.58, h3_target=-0.01, tol_h1=0.03, tol_h3=0.003)
         d, _ = quiet(RUN.run_plasmode, self.pool, cfg)
         OUT.validate_output(d)
         for key in ("h3_unreachable_side", "k0_status", "k0_label", "reachable_H3_target"):
@@ -346,7 +346,7 @@ class OutputLayerTests(unittest.TestCase):
             OUT.validate_output({"k0_status": "c0(e01)"})
         with self.assertRaises(OutputRefused):
             OUT.validate_output({"unknown_key": "run_with_joint"})
-        self.assertEqual(OUT.CONSTANT_STRINGS, frozenset({OUT.K0_LABEL}))
+        self.assertEqual(OUT.CONSTANT_STRINGS, frozenset({OUT.K0_LABEL, OUT.S_ARM}))
 
     def test_a_constant_inside_a_list_or_under_another_key_is_still_a_string_check(self):
         with self.assertRaises(OutputRefused):

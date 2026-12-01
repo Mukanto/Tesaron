@@ -19,7 +19,7 @@ import sys
 from audit.v04.diagnosis import write_json_new
 from audit.v06.allowlist import OutputRefused, validate
 
-__all__ = ["ALLOWED_KEYS", "CONSTANT_STRINGS", "K0_LABEL", "OutputRefused", "progress", "stop", "validate_output", "write_output"]
+__all__ = ["ALLOWED_KEYS", "CONSTANT_STRINGS", "K0_LABEL", "S_ARM", "OutputRefused", "progress", "stop", "validate_output", "write_output"]
 
 ALLOWED_KEYS = frozenset({
     "study", "quick", "sealed", "world_m", "omega", "n_folds", "n_worlds", "sizes", "calibration_bank_start", "calibration_bank_max", "tolerance_h1", "tolerance_h3",
@@ -29,12 +29,13 @@ ALLOWED_KEYS = frozenset({
     "verified", "reachable_H1_target", "reachable_H3_target", "auc_s_prime_valid", "N", "N_H1", "N_joint", "N0", "status",
     "curves", "J1x", "J2x", "K0", "HB", "R1", "R1R3", "successes", "n", "p_hat", "lcb", "monotone_within_mc", "timing",
     "build", "calibration", "power_banks", "experiments", "runtime_seconds", "python", "numpy", "scenarios_run",
-    "lcb_threshold", "decision_rule", "h3_unreachable_side", "k0_status", "k0_label",
+    "lcb_threshold", "decision_rule", "h3_unreachable_side", "k0_status", "k0_label", "k0_screen", "upper", "pass", "s_arm",
 })
 
 K0_LABEL = ("rejection behaviour in the opportunity-conditional kappa = 0 reference scenario; not the type-I error of the exact H3 null; "
             "not evidence for the R1-2 null family")
-CONSTANT_STRINGS = frozenset({K0_LABEL})  # exact strings the allowlist accepts although they exceed the string length limit
+S_ARM = "within-pair, 16 enumerated permutations incl. identity"
+CONSTANT_STRINGS = frozenset({K0_LABEL, S_ARM})  # exact strings the allowlist accepts although they exceed the string length limit
 
 _LABELS = frozenset({"worlds built", "calibration evaluations", "power bank draws", "experiments (N values)", "phase done"})
 _STOPS = {

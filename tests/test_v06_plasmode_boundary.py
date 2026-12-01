@@ -13,7 +13,7 @@ from audit.v06.allowlist import OutputRefused
 from audit.v06.plasmode import output as OUT
 from audit.v06.sealed_labels import SealedLabels
 from tesaron.worlds import World
-from tests.test_v06_boundary import BLOCKED, ROOT, import_graph, module_file
+from tests.test_v06_boundary import BLOCKED, ROOT, direct_imports, import_graph, module_file
 
 SEALED_LABELS = "audit.v06.sealed_labels"
 LABEL_IMPORTERS = {"audit.v06.sealed_eligibility", "audit.v06.plasmode.pool"}  # the sealed runner modules
@@ -301,6 +301,43 @@ class OutputLayerTests(unittest.TestCase):
             OUT.progress("kappa = 0.3", 1, 2)
         with self.assertRaises(ValueError):
             OUT.stop("anything else")
+
+
+class PairsBoundaryTests(unittest.TestCase):
+    """`audit.v06.pairs` and `audit.v06.pairstudy` serve the development runner and the plasmode: label-free and AUC-free."""
+
+    MODULES = ("audit.v06.pairs", "audit.v06.pairstudy")
+
+    def test_neither_module_reaches_truth_auc_labels_or_the_plasmode(self):
+        for name in self.MODULES:
+            graph = import_graph(name)
+            self.assertIn(name, graph)
+            for m in graph:
+                self.assertFalse(m.startswith("audit.v06.plasmode") or m in (SEALED_LABELS, "audit.v06.auc",
+                                                                             "audit.v06.sealed_eligibility", "audit.v06.ttest"), (name, m))
+                self.assertFalse(m == "audit.v05.t2" or m.startswith("audit.v05.runner.arms"), (name, m))
+            for imp in direct_imports(name):
+                self.assertFalse("auc" in imp.split(".")[-1] or "metric" in imp, (name, imp))
+
+    def test_the_development_runner_uses_them_and_still_reaches_no_sealed_module(self):
+        graph = import_graph("audit.v06.dev_runner")
+        for name in self.MODULES:
+            self.assertIn(name, graph)
+        for m in graph:
+            self.assertFalse(m.startswith("audit.v06.plasmode") or m in (SEALED_LABELS, "audit.v06.sealed_eligibility", "audit.v06.auc"), m)
+
+    def test_no_truth_or_reliability_attribute_is_read_in_them(self):
+        for name in self.MODULES:
+            tree = ast.parse(module_file(name).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute):
+                    self.assertNotIn(node.attr, BLOCKED + ("support",), f"{name}:{node.lineno} .{node.attr}")
+                self.assertFalse(isinstance(node, ast.Name) and node.id in ("truth", "SealedLabels", "tie_aware_auc", "macro_auc"))
+
+    def test_the_plasmode_may_import_the_pairing(self):
+        tree = ast.parse((PLASMODE_DIR / "structure.py").read_text(encoding="utf-8"))
+        mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        self.assertIn("audit.v06.pairs", mods)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from audit.v06.ttest import Z95, t_cdf, t_crit_95, t_stat, t_test_one_sided, wilson_lcb
+from audit.v06.ttest import Z95, t_cdf, t_crit_95, t_stat, t_test_one_sided, wilson_lcb, wilson_ucb
 
 
 class TCdfTests(unittest.TestCase):
@@ -93,6 +93,25 @@ class WilsonTests(unittest.TestCase):
         for k, n in ((-1, 5), (6, 5), (1, 0)):
             with self.assertRaises(ValueError):
                 wilson_lcb(k, n)
+
+
+class WilsonUpperTests(unittest.TestCase):
+    def test_the_k0_screen_boundary_at_2000_experiments(self):
+        self.assertAlmostEqual(wilson_ucb(177, 2000), 0.09951, places=5)
+        self.assertAlmostEqual(wilson_ucb(178, 2000), 0.10004, places=5)
+        self.assertLessEqual(wilson_ucb(177, 2000), 0.10)
+        self.assertGreater(wilson_ucb(178, 2000), 0.10)
+
+    def test_extremes_monotonicity_and_the_mirror_of_the_lower_bound(self):
+        self.assertEqual(wilson_ucb(100, 100), 1.0)
+        self.assertGreater(wilson_ucb(0, 100), 0.0)
+        vals = [wilson_ucb(k, 50) for k in range(51)]
+        self.assertEqual(vals, sorted(vals))
+        for k in (0, 7, 25, 50):
+            self.assertAlmostEqual(wilson_ucb(k, 60), 1.0 - wilson_lcb(60 - k, 60), places=12)
+        for k, n in ((-1, 5), (6, 5), (1, 0)):
+            with self.assertRaises(ValueError):
+                wilson_ucb(k, n)
 
 
 if __name__ == "__main__":

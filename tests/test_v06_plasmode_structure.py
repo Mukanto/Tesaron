@@ -84,5 +84,34 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(repr(STRUCT.folds[0]), "FoldStruct()")
 
 
+class PairingStructureTests(unittest.TestCase):
+    def test_the_pair_permutations_come_from_the_label_free_pairing(self):
+        from audit.v06 import pairs as P
+        from audit.v06.folds import fold_reports_balanced
+
+        assignment = split_relation_atoms_balanced(INPUTS.vocab, 5, 4)
+        folds = fold_reports_balanced(INPUTS.reports, assignment, 4)
+        for f, fold in enumerate(STRUCT.folds):
+            profile = P.access_profile(INPUTS.class_units, folds[f], INPUTS.rules, INPUTS.vocab, INPUTS.sources)
+            pairing = P.pair_sources(fold.M_s.tolist(), fold.n_s.tolist(), profile["OC"], profile["OR"], profile["D"])
+            expected = P.within_pair_permutations(pairing.matching, len(INPUTS.sources))
+            self.assertTrue(np.array_equal(fold.pair_perms, expected))
+            self.assertEqual(fold.pair_perms.shape, (4, 4))  # four toy sources: two pairs, 2^2 permutations
+            self.assertEqual(fold.pair_perms[0].tolist(), [0, 1, 2, 3])  # the identity first
+
+    def test_the_pairing_features_are_label_free(self):
+        from audit.v06 import pairs as P
+
+        assignment = split_relation_atoms_balanced(INPUTS.vocab, 5, 4)
+        for f in range(4):
+            training = tuple(r for r in INPUTS.reports if assignment[r.atom] != f)
+            M = P.source_counts(P.opportunity_reports(training, INPUTS.class_units), INPUTS.sources)
+            self.assertEqual(M, STRUCT.folds[f].M_s.tolist())  # M_s from the reporting structure alone
+        import inspect
+
+        for fn in (P.opportunity_reports, P.coverage_counts, P.r1_accessibility, P.access_profile, P.pair_sources):
+            self.assertFalse([n for n in inspect.signature(fn).parameters if "label" in n or "truth" in n or "correct" in n])
+
+
 if __name__ == "__main__":
     unittest.main()

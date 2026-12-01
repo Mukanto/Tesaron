@@ -4,7 +4,9 @@
 Per world: the 60 class units with their real typicality values and, from the sealed label interface, their reference truth T_u;
 per evaluation fold (F = 4, balanced atom-cluster folds, split seed 720000 + i): the compiled max-min instances, the OC / OR / D
 groups, the correctness of every claim (sealed), eligibility (each component holds a correct and a wrong claim, else the run
-stops), and the blame structure of the TRAINING fold: n_s and c_s of the real S-12 run, the opportunity reports M_s (reports
+stops), the matched within-pair H3's pairing of the sources (label-free, `audit.v06.pairs`: M_s and n_s of the training fold, the
+evaluation-side structural access and coverage profile (r_s^OC, k_s^OR, k_s^D) of the evaluation fold, the optimal matching, the 2^pairs within-pair permutations, identity first), and the
+blame structure of the TRAINING fold: n_s and c_s of the real S-12 run, the opportunity reports M_s (reports
 whose (polarity, atom) fact has supply count 1, by the frozen estimator's own supply count; label-free), their wrongness W_s
 (sealed) and the invariants c_s <= M_s, C <= M.
 
@@ -18,10 +20,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from audit.v05.estimator import ALPHA_E, _evidence
 from audit.v06.estimate import learn_support
 from audit.v06.folds import fold_reports_balanced, split_relation_atoms_balanced
 from audit.v06.groups import GROUPS, assign_groups
+from audit.v06.pairs import access_profile, opportunity_reports, pair_sources, within_pair_permutations
 from audit.v06.plasmode.compiled import CompiledFold, compile_fold
 from audit.v06.plasmode.errors import PlasmodeError, WorldIneligible
 
@@ -42,6 +44,7 @@ class FoldStruct:
     W_s: np.ndarray  # SEALED: wrong opportunity reports per source
     opp_source: np.ndarray  # source index of each opportunity report, by row id
     opp_wrong: np.ndarray  # SEALED: wrongness of each opportunity report
+    pair_perms: np.ndarray  # (2^pairs, n_sources): the within-pair permutations of the S arm (identity first); label-free
 
     @property
     def M(self) -> int:
@@ -99,8 +102,7 @@ def build_world_struct(index: int, inputs, labels, split_seed: int, n_folds: int
             comp_correct.append(flags)
         training = tuple(r for r in inputs.reports if assignment[r.atom] != f)
         _, record = learn_support(training, inputs.class_units, inputs.rules, inputs.vocab, sources)
-        supply, _ = _evidence(training, inputs.class_units, ALPHA_E)
-        opp = [r for r in training if supply[(r.polarity, r.atom)] == 1]
+        opp = opportunity_reports(training, inputs.class_units)
         opp_source = np.array([src_index[r.source] for r in opp], dtype=np.int64)
         opp_wrong = labels.report_wrong(opp) if opp else np.zeros(0, dtype=bool)
         n_s = np.array([record["sources"][s]["n_s"] for s in sources], dtype=np.int64)
@@ -111,9 +113,12 @@ def build_world_struct(index: int, inputs, labels, split_seed: int, n_folds: int
             raise PlasmodeError("blame invariant violated: the implicated reports exceed the opportunity reports")
         if not set(record["implicated_row_ids"]) <= {r.row_id for r in opp}:
             raise PlasmodeError("blame invariant violated: an implicated report is outside the opportunity pool")
+        profile = access_profile(inputs.class_units, folds[f], inputs.rules, inputs.vocab, sources)
+        pairing = pair_sources(M_s.tolist(), n_s.tolist(), profile["OC"], profile["OR"], profile["D"])
         out.append(FoldStruct(compiled=compiled, eval_reports=tuple(folds[f]), comp_rows=tuple(comp_rows),
                               comp_correct=tuple(comp_correct), n_s=n_s, c_s=c_s, M_s=M_s, W_s=W_s,
-                              opp_source=opp_source, opp_wrong=opp_wrong))
+                              opp_source=opp_source, opp_wrong=opp_wrong,
+                              pair_perms=within_pair_permutations(pairing.matching, len(sources))))
     return WorldStruct(index=index, sources=sources, class_units=inputs.class_units, rules=tuple(inputs.rules),
                        vocab=inputs.vocab, class_atoms=class_atoms, typ_sorted=np.sort(typ),
                        class_truth=labels.class_truth(class_atoms), folds=tuple(out))

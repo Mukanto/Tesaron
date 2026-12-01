@@ -31,10 +31,11 @@ from audit.v06.drawing import MAX_DRAWS, WORLD_M, draw_valid_omega
 from audit.v06.plasmode import banks as BK
 from audit.v06.plasmode import calibrate as CAL
 from audit.v06.plasmode import experiments as EXP
-from audit.v06.plasmode.output import K0_LABEL, OutputRefused, progress, stop, write_output
+from audit.v06.plasmode.output import K0_LABEL, S_ARM, OutputRefused, progress, stop, write_output
 from audit.v06.plasmode.pool import OMEGA, LocalPool, WorldPool
-from audit.v06.plasmode.simulate import CAL_BASE, N_PERM, POWER_BASE, SCENARIO
+from audit.v06.plasmode.simulate import CAL_BASE, N_S_PERM, POWER_BASE, SCENARIO
 from audit.v06.plasmode.structure import N_FOLDS
+from audit.v06.ttest import wilson_ucb
 
 __all__ = ["Config", "FULL", "QUICK", "ROOT", "main", "run_plasmode"]
 
@@ -97,6 +98,20 @@ def _curve_rows(successes, n_exp: int) -> dict:
 def _n_status(n_grid, lcb) -> dict:
     n = EXP.n_required(n_grid, lcb)
     return {"N": n, "status": "ok" if n is not None else "above_300"}
+
+
+K0_SCREEN_LIMIT = 0.10  # U_Wilson,95%(P_K0(R1 and R3)) <= 0.10 at N0 (PLAN, "K0 stop rule"); a screen, not a type-I claim
+
+
+def _k0_screen(n0: dict, curves: dict, grid, n_exp: int) -> dict:
+    """The K0 screen at the candidate N0 = max(N_H1, N_joint): K0's R1 and R3 successes at that N and the one-sided 95% Wilson
+    upper bound. Reported only: it changes no N and nothing else. Not evaluated (null fields) if N0 is not produced or K0's curve
+    is not released."""
+    if n0["status"] != "ok" or "K0" not in curves or n0["N"] not in tuple(grid):
+        return {"status": "not_evaluated", "N": None, "successes": None, "upper": None, "pass": None}
+    k = int(curves["K0"]["R1R3"]["successes"][tuple(grid).index(n0["N"])])
+    upper = wilson_ucb(k, n_exp)
+    return {"status": "evaluated", "N": n0["N"], "successes": k, "upper": upper, "pass": bool(upper <= K0_SCREEN_LIMIT)}
 
 
 def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
@@ -208,7 +223,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         "n_folds": N_FOLDS,
         "n_worlds": pool.n_worlds,
         "sizes": {"calibration_bank_start": cfg.cal_sizes[0], "calibration_bank_max": cfg.cal_sizes[-1],
-                  "power_bank_draws": cfg.power_draws, "n_perm": N_PERM, "experiments_per_N": n_exp, "grid_N": list(grid),
+                  "power_bank_draws": cfg.power_draws, "n_perm": N_S_PERM, "experiments_per_N": n_exp, "grid_N": list(grid),
                   "tolerance_h1": cfg.tol_h1, "tolerance_h3": cfg.tol_h3},
         "seeds": {"calibration_base": CAL_BASE, "power_base": POWER_BASE, "experiment_base": EXP.EXP_BASE,
                   "world_base": SEEDS.WORLD_BASE, "enc_base": SEEDS.ENC_BASE, "split_base": SEEDS.SPLIT_BASE},
@@ -218,6 +233,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         "h3_unreachable_side": side,
         "k0_status": k0_status,
         "k0_label": K0_LABEL,
+        "s_arm": S_ARM,
         "auc_s_prime_valid": auc_s_prime_valid,
         "scenarios_run": scenarios_run,
         "timing": timing,
@@ -231,6 +247,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         doc["curves"] = curves
         doc["monotone_within_mc"] = monotone
         doc["N"] = n_out
+        doc["k0_screen"] = _k0_screen(n_out["N0"], curves, grid, n_exp)
     return doc
 
 

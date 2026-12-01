@@ -1697,6 +1697,63 @@ deferred to v0.7.**
                       screened as above; H3 calibration redone; 2× SD rebuilt and passed through the AUC_S′ gate. N₀ =
                       max(30, N_joint^cond); then the R1-2 null family with the conditional S arm and the new N₀ (repeated if
                       N changes, as decided).
+                    - **Amended (author, 2026-12-01, before any run of the pairing; option (c) with a stricter
+                      definition): the OC coverage feature.** The coder found k_s^OC ≡ 0 by construction: every OC claim has
+                      its own initial class fact, at degree 1 in the coverage measurement, so its score stays 1 whatever the
+                      sources; any constant class degree gives the same (R1 derivations are bounded by other class facts at
+                      the same constant); only varying real typicalities, which the contract forbids, would make OC
+                      source-sensitive. The z_OC term was therefore inert (effective weights ¼, ¼, ⅙, ⅙). Author: k_s^OC = 0
+                      does not show that OC is untouched by source-specific learning; it shows only that the chosen
+                      structural intervention is masked by OC's direct class evidence. Under R1-12, ΔOC may be expected to be
+                      small but is not assumed to be zero, so "k_s^OC = 0 ⇒ ΔOC ≈ 0" cannot be inferred; OC is one third of the
+                      primary macro-AUC, and its source-access differences are not left uncontrolled. Option (a) (drop it,
+                      reweight) would remove OC's only structural channel; (b) would keep a weight on an inert variable.
+                      - **Renamed block:** the evaluation-side structural access and coverage profile. Its three components
+                        need not be measured the same way; each represents by which structural routes a source can reach the
+                        corresponding evaluation component: OC, r_s^OC, source-specific R1 accessibility; OR, k_s^OR, and D,
+                        k_s^D, the number of claims sensitive to the source's degree (the score-sensitivity definitions
+                        unchanged). The difference is not hidden: the three are structural features of a source-access
+                        profile, not one common statistical measurement.
+                      - **r_s^OC** = #{f ∈ OC : f has at least one R1 path specific to s}; an R1 path is specific to s if the
+                        set of direct report sources of its relation premise in that evaluation fold is exactly {s}. Rules: (1)
+                        only the frozen R1 rule instances; (2) the direct report sources of the relation premise come from the
+                        evaluation fold (a derived, unreported relation premise has no direct report source and is not
+                        specific to anyone); (3) an OC claim counts once for a source however many s-specific R1 paths it has;
+                        (4) different sources that each give the same OC claim their own source-specific path each count it;
+                        (5) no real typicality, truth label, score, AUC or learned degree value; (6) the measurement needs no
+                        change of a real score, it only asks whether a valid structural path exists. Named "R1 structural
+                        accessibility", not score sensitivity; a structural proxy for source access that proves neither a
+                        real score effect nor accuracy information (stated in the preregistration amendment).
+                      - **Weights unchanged:** M_s ¼, n_s ¼, r_s^OC ⅙, k_s^OR ⅙, k_s^D ⅙; blocks 0.50 / 0.50. A dimension that
+                        is constant within a world-fold gets average ranks, 0.5 for every source, and its weight is never
+                        redistributed to the other variables, so the weights do not change by world.
+                      - The new feature can change the input of the matching; no earlier pairs are kept; the 105 matchings
+                        are scanned afresh with the five-dimensional distance. The K0 stop rule stays exactly (U_Wilson,95% ≤
+                        0.10); if K0 fails, neither the matching weights nor the stratum rule are changed on the results.
+                        Three layers: training opportunity (M_s, n_s) and evaluation access (r_s^OC, k_s^OR, k_s^D) are
+                        matched; whether the remaining relation between real accuracy and source reliability shows up by
+                        mistake as an H3 signal is screened by K0. Author: "If OC's structural score sensitivity cannot be
+                        measured, OC's structural source access must not be ignored either."
+                    - **Structural support audit (2026-12-01; `py -m audit.v06.dev_runner pairs --n 100`, 546 s; output
+                      `prereg/v06/PAIRS_SUPPORT_AUDIT.json`, sha256 3e235d86…8ea8a1; no truth label, no AUC).** The same 100
+                      worlds, 400 world-folds.
+                      - |Ω| = 16 in all 400 world-folds: the matched within-pair H3 is identifiable everywhere.
+                      - Within-pair weighted distance (a random pairing would give about 3/7 ≈ 0.43 on average): pooled median
+                        0.238 (quartiles 0.185, 0.298; max 0.667); per world-fold the four pairs sorted: smallest median 0.155,
+                        second 0.214, third 0.268, largest 0.333 (max 0.667); total median 0.976.
+                      - Within-pair differences divided by the spread (max − min) across the 8 sources: M_s/n_s median 0.268
+                        (quartiles 0.129, 0.444; max 1.0); n_s median 0.200 (0.083, 0.357); M_s median 0.195 (0.077, 0.333); no
+                        constant or undefined case.
+                      - Access profile differences: r^OC median 0 (q3 1, max 4; constant across the 8 sources in 6 world-folds);
+                        k^OR median 2 (q1 1, q3 3, max 15); k^D median 2 (q3 7, max 228); the OC score-sensitivity diagnostic is 0
+                        everywhere, as expected.
+                      - Uniqueness: best − second-best total median 0.048 (quartiles 0.024, 0.095); a tie (gap 0) in 37 of 400
+                        world-folds, resolved by the canonical order.
+                      - Designer's reading: support is complete; the matching is moderate, not tight: in a median pair the
+                        opportunity rate M_s/n_s differs by about a quarter of its range across the sources, and by more
+                        than 44% in a quarter of the pairs. Whether this residual lets opportunity-borne information through
+                        is what the K0 screen of run 3 measures; by the author's rule, neither the pairing nor the weights
+                        are changed on this audit or on K0.
                     - Author's verdict: the real success of the design is not that the permutations drop from 100 to 16,
                       but that H3 becomes a narrower but more honest claim that no longer confuses source-opportunity
                       differences with the contribution of learned reliability. If eight sources do not make the test

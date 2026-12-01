@@ -20,8 +20,9 @@ POS, NEG = Channel.POS, Channel.NEG
 ENT = tuple(f"e{k}" for k in range(6))
 VOCAB = build_vocabulary(ENT, 2, 2)
 SOURCES = tuple(f"s{k}" for k in range(4))
-RULES = (
-    Rule("R1", Literal("r1", ("X", "Z"), POS), (Literal("r0", ("X", "Y"), POS), Literal("r0", ("Y", "Z"), POS))),
+RULES = (  # the shapes of the generator's R1 (class head), R3, R4 and R6
+    Rule("R1", Literal("c1", ("Y",), POS), (Literal("r0", ("X", "Y"), POS), Literal("c0", ("X",), POS))),
+    Rule("R4", Literal("r1", ("X", "Z"), POS), (Literal("r0", ("X", "Y"), POS), Literal("r0", ("Y", "Z"), POS))),
     Rule("R3", Literal("r1", ("Y", "X"), POS), (Literal("r0", ("X", "Y"), POS),)),
     Rule("R6", Literal("c1", ("X",), NEG), (Literal("c0", ("X",), POS),)),
 )

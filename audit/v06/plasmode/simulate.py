@@ -6,11 +6,16 @@ common random numbers across parameter values):
   1. eps: 60 standard normals (one per class atom in sorted order), the same for all four folds;
   2. per fold f = 0..3, in this order:
        a. one uniform per opportunity report of the training fold (reports sorted by row id);
-       b. P = 100 permutations of the sorted sources, as the row-wise argsort of a (P, n_sources) uniform matrix;
+       b. a (P, n_sources) uniform matrix, P = 100: drawn and DISCARDED (run 2 turned it into the random S-arm permutations);
        c. per component OC, OR, D: one random order of its claims (rng.permutation) and then n iid uniform keys (dilution;
           drawn in every scenario, used only when pi > 0).
-The statistics of a draw: macro_L and Delta_H3 = macro_L - mean over the P permutations of macro_S, each macro the mean over the
-four folds of the fold macro-AUC; E is computed in the batch and used by no statistic.
+The statistics of a draw: macro_L and the conditional Delta_H3 = macro_L - mean over the within-pair permutations of macro_S, each
+macro the mean over the four folds of the fold macro-AUC; E is computed in the batch and used by no statistic. The S arm is the 2^pairs
+(16 for eight sources) ENUMERATED within-pair permutations of `audit.v06.pairs`, identity included (conditional H3, PLAN D5, "after
+run 2"): each permutation gets its own scores, its own AUC per component and its own fold macro, and the AUCs are averaged; the
+degrees are never averaged. A permutation applies to the whole fold. The (P, n_sources) uniform matrix of step b is still drawn
+and DISCARDED, so that every other random number (eps, the blame uniforms, the dilution draws) is bit-identical to run 2 and the L arm
+of every scenario reproduces it exactly.
 
 Parameters live on the bounded scales u = 1 - exp(-kappa), A = Phi(lambda_T / sqrt 2), pi (see `mechanisms`). A power bank accepts
 only a `FrozenParams`, which only a finished calibration (or `derive_*` of one) can construct.
@@ -25,11 +30,12 @@ import numpy as np
 from audit.v06.plasmode.compiled import assert_equal_frozen, evaluate, frozen_scores, reassigned_class_units
 from audit.v06.plasmode import mechanisms as MX
 
-__all__ = ["CAL_BASE", "FrozenParams", "N_PERM", "POWER_BASE", "Params", "SCENARIO", "draw_generator", "freeze",
+__all__ = ["CAL_BASE", "FrozenParams", "N_PERM", "N_S_PERM", "POWER_BASE", "Params", "SCENARIO", "draw_generator", "freeze",
            "simulate_draws"]
 
 CAL_BASE, POWER_BASE = 760000, 770000
-N_PERM = MX.N_PERM_DEFAULT
+N_PERM = MX.N_PERM_DEFAULT  # the width of the discarded uniform matrix of the random-number order (run 2's number of permutations)
+N_S_PERM = 16  # the number of S-arm permutations: 2^4 within-pair swaps of the four pairs of eight sources
 SCENARIO = {"J": 0, "H": 1, "K0": 2, "HB": 3}  # scenario indices of the spawn keys (calibration uses J = 0 and H = 1)
 _TOKEN = object()
 
@@ -72,17 +78,18 @@ def draw_generator(base: int, world_index: int, scenario: int, draw: int) -> np.
 
 
 def _draw_randomness(struct, rng, n_perm: int) -> tuple:
-    """(eps, [per fold: (uniforms, perms, orders, keys)]) in the documented consumption order."""
+    """(eps, [per fold: (uniforms, orders, keys)]) in the documented consumption order. The (n_perm, n_sources) uniform matrix of each
+    fold is drawn and discarded (the S arm is enumerated, not random; the draw keeps every later number identical to run 2)."""
     eps = rng.standard_normal(len(struct.class_atoms))
     per_fold = []
     for fold in struct.folds:
         u = rng.random(fold.opp_source.size)
-        perms = np.argsort(rng.random((n_perm, len(struct.sources))), axis=1)
+        rng.random((n_perm, len(struct.sources)))  # discarded
         orders, keys = [], []
         for rows in fold.comp_rows:
             orders.append(rng.permutation(rows.size))
             keys.append(rng.random(rows.size))
-        per_fold.append((u, perms, orders, keys))
+        per_fold.append((u, orders, keys))
     return eps, per_fold
 
 
@@ -100,10 +107,10 @@ def simulate_draws(struct, params: Params, base: int, scenario: int, draws, need
         class_deg = MX.reassign_typicalities(struct.typ_sorted, struct.class_truth, eps, lam)
         cu = reassigned_class_units(struct.class_units, struct.class_atoms, class_deg) if guard else None
         macros = []
-        for fold, (u, perms, orders, keys), (pi0, pi1) in zip(struct.folds, per_fold, pis):
+        for fold, (u, orders, keys), (pi0, pi1) in zip(struct.folds, per_fold, pis):
             c_tilde = MX.draw_blame(u, fold.opp_source, fold.opp_wrong, pi0, pi1, len(struct.sources))
             d = MX.learned_degrees(fold.n_s, c_tilde)
-            scores = evaluate(fold.compiled, class_deg, MX.arm_degrees(d, perms if need_delta else None))
+            scores = evaluate(fold.compiled, class_deg, MX.arm_degrees(d, fold.pair_perms if need_delta else None))
             if guard:
                 frozen = frozen_scores(cu, fold.eval_reports, dict(zip(struct.sources, d.tolist())), struct.rules,
                                        struct.vocab)
