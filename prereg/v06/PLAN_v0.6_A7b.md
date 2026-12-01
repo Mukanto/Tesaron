@@ -1476,6 +1476,88 @@ deferred to v0.7.**
                    graph (only sealed runner modules reach the interface), an AST scan of the sealed modules (no print,
                    logging, json, pickle or open except the single output writer; raise statements with constant
                    messages only) and the output-key allowlist.
+                - **Implementation record (coder, 2026-12-01; read against this contract by the designer; the author sees
+                  it).** Code: `audit/v06/plasmode/` (runner `py -m audit.v06.plasmode.runner`), `audit/v06/sealed_labels.py`,
+                  `audit/v06/ttest.py`, tests `tests/test_v06_plasmode_*.py`; `sealed_eligibility` now takes its labels
+                  from the interface. Interpretations:
+                  1. The AUC is a vectorized mid-rank Mann–Whitney computation, tested equal to `tie_aware_auc`; fold
+                     macros are floats.
+                  2. Exactness guard: in every power-bank draw (every fold's L arm against the frozen fixpoint); in the
+                     calibration, at the final point only, by recomputing every calibration draw there with the guard on
+                     and asserting equality with the cached values (at every bisection midpoint it would cost about 86
+                     CPU-hours).
+                  3. Bisection does not stop at the first midpoint within the tolerance if the precision rule fails
+                     there and could still hold at this bank size; it keeps halving (≤ 40). The tolerance is never
+                     loosened.
+                  4. The joint H1 condition's precision rule: Ê − 2·SE_w ≥ 0.5555 and Ê ≥ 0.556.
+                  5. The monotonicity pre-scan compares each grid value with the running extreme of the earlier values,
+                     not only with its neighbour (stricter).
+                  6. A false flag of the joint scenario, including an unreachable joint H1 condition (λ* = +∞), means J is
+                     not run and N_joint is not produced (contract item 1; it supersedes the draft's "the scenario runs at
+                     λ_T = +∞").
+                  7. H and HB compute only the L arm (only R1 is needed); the RNG consumption order is unchanged.
+                  8. The new AST scan covers `plasmode/*.py` and `sealed_labels.py`; the earlier `sealed_eligibility`
+                     console is outside it (its messages carry counts, never labels); the truth-read rule covers it.
+                  9. (Designer's edit.) A failed run prints a constant line plus the exception's class name from a fixed
+                     list ("other" otherwise), never the exception's message.
+                  10. The side of an unreachable H3 target and the K0 reference (author's decision below), as operationalized:
+                      the checks in the order H1 gate → monotonicity → end points; an ambiguous end point grows the
+                      calibration bank (internal state, never an output code); the K0 reference of the above case is
+                      calibrated on the joint scenario's calibration bank at its final size; `reachable_H3_target` is the
+                      joint h3 flag (`not_applicable` gives true even if the later bisection fails, which its own flags then
+                      show); `run_reference_above` stays the status if K0's power-bank verification fails (its curves are then
+                      not released); the long constant `k0_label` passes the allowlist through an exact-match constants
+                      parameter, the identity-string refusal unchanged for every other string.
+                  11. (Designer's fix of an inconsistency in the designer's own operationalization, raised by the coder.) In the H1-gate
+                      case the designer had written `k0_status` = not_run, which made `not_run_h1_gate` unreachable. Following
+                      the author's "if the H1 condition cannot be met at κ = 0, K0 cannot run either, and this is reported":
+                      in the gate case, if the inner H1 solve at u = 0 is unreached, `k0_status` = not_run_h1_gate (with K0's
+                      H1 flags target_reached false, calibration_valid true); if the gate fires only at a larger u, not_run.
+                  12. (Designer, on the coder's second question.) The gate stays over every u of the outer grid, although it
+                      is stricter than looking only at u*: the end-point classification needs the monotonicity of D along κ
+                      confirmed first (author), and D is undefined where the H1 condition cannot be met.
+                - **Decided (author, 2026-12-01): the side of an unreachable H3 target is reported, and K0 runs when the
+                  target is unreachable from above (option (a)).** Two different methodological failures are not merged
+                  under one boolean: below, Δ_H3(κ = +∞) < 0.020, the blame mechanism at its strongest cannot produce the
+                  target effect; above, Δ_H3(κ = 0) > 0.0205, the source opportunity structure produces more than the
+                  target without any κ-driven, accuracy-conditional effect (the more interesting diagnosis: the
+                  opportunity and coverage structure may already produce part of the H3 difference). With this addition
+                  the author regards the procedure as closed for the coding contract.
+                  - **Output:** `reachable_H3_target` (boolean) is kept; `h3_unreachable_side` ∈ {below, above,
+                    not_applicable (the target is reachable), indeterminate (calibration precision or the end-point check
+                    cannot set the side reliably), not_evaluated_h1_gate (the joint calibration cannot be evaluated
+                    because the H1 condition cannot be met; then it is not reported as H3 unreachability)}. The codes
+                    reveal no parameter and no synthetic performance value.
+                  - **Monotonicity first:** the end-point classification is valid only after the target function's
+                    monotonicity along κ is confirmed; if it is not, neither the bisection nor an end-point reachability
+                    result is accepted.
+                  - **K0 when unreachable from above:** J is not run; K0 runs on its own as a diagnostic scenario: κ = 0;
+                    the smallest λ_T that meets the H1 condition; a frozen parameter object from a finished calibration;
+                    the same 500-draw power bank, N grid and 2,000-experiment procedure; the sequential H1 → H3 test; the
+                    allowed aggregate rejection curves. No N_joint is assigned from K0; K0 does not replace the 2× SD
+                    conservative joint scenario. If the H1 condition cannot be met at κ = 0, K0 cannot run either, and this
+                    is reported.
+                  - **K0 is not H3's exact null (author):** at κ = 0, π₀ = π₁ = C/M, but M_s/n_s can differ across sources
+                    and relate to reliability. K0's rejection rates are never called the false-positive rate under the
+                    exact H3 null, the nominal type-I error rate, or evidence that the R1-2 null family passes; their name
+                    is "the rejection behaviour in the opportunity-conditional κ = 0 reference scenario". The R1-2 null
+                    family still runs under its own prespecified opportunity and coverage strata with the full H1 → H3
+                    pipeline; K0 gives a structural diagnosis and never replaces it.
+                  - **Designer's operationalization (for the code; the author sees it):** (1) H1 gate: if the inner H1
+                    solve is unreachable (λ* = +∞) at any point of the outer u-grid pre-scan → not_evaluated_h1_gate,
+                    `reachable_H3_target` = null; an invalid inner solve → indeterminate. (2) The outer pre-scan's
+                    monotonicity check (running extreme, tolerance 0.0005) fails → indeterminate, `reachable_H3_target` =
+                    null. (3) End points with a precision margin, D(u) = Ê_cal[Δ_H3](u, λ*(u)) and SE_w at each end: above
+                    iff D(0) − 2·SE_w > 0.0205; below iff D(1) + 2·SE_w < 0.0195 (the designer writes the below boundary
+                    symmetric to the above one: an end value within the tolerance band counts as reaching the target, as
+                    everywhere else in the calibration); reachable iff D(0) ≤ 0.0205 and D(1) ≥ 0.0195 (then the bisection
+                    and the precision rule as before); otherwise ambiguous → the calibration bank grows by the same rule
+                    (20 → 40 → 80 → 160) and the classification is repeated; still ambiguous at 160 → indeterminate. (4) K0
+                    in the above case: λ*(0) from the inner one-sided solve at u = 0, which must be reached, valid and
+                    precise (Ê − 2·SE_w ≥ 0.5555 and Ê ≥ 0.556), with the guarded recomputation at that point; then frozen
+                    and run; its power bank verified pass/fail on Ê[macro_L] ≥ 0.5555; curves released only if verified;
+                    never an N. `k0_status` ∈ {run_with_joint, run_reference_above, not_run_h1_gate, not_run}; K0 is not
+                    run in the below or indeterminate cases. A constant `k0_label` string in the output names K0 as above.
                 - **Decided (author, 2026-12-01): the designer's proposal below, Δ′ = Δ̄_ref + 2·(Δ − Δ̄_ref) with Δ̄_ref
                   the joint power bank's own pre-transformation mean, unrounded, computed once.** The author approved
                   the contract's other proposals with it.

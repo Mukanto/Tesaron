@@ -7,6 +7,7 @@ from unittest import mock
 from audit.v06 import sealed_eligibility as S
 from audit.v06.allowlist import OutputRefused
 from audit.v06.outer import WorldInputs
+from audit.v06.sealed_labels import SealedLabels
 from tesaron.atoms import Atom, build_vocabulary
 from tesaron.decoder.datalog import Literal, Rule
 from tesaron.degrees import Membership
@@ -55,11 +56,30 @@ class LabelTests(unittest.TestCase):
         world = ToyWorld({a("r0", "e0", "e1"), a("c0", "e0")})
         claims = [(POS, a("r0", "e0", "e1")), (NEG, a("r0", "e0", "e1")), (POS, a("r0", "e1", "e0")),
                   (NEG, a("r0", "e1", "e0")), (POS, a("c0", "e0")), (NEG, a("c0", "e1"))]
-        self.assertEqual(S.claim_labels(world, claims), dict(zip(claims, [True, False, False, True, True, True])))
+        self.assertEqual(SealedLabels(world).claim_labels(claims), dict(zip(claims, [True, False, False, True, True, True])))
 
     def test_labels_do_not_depend_on_anything_but_the_truth(self):
         world = ToyWorld(set())
-        self.assertEqual(S.claim_labels(world, [(POS, a("c0", "e0"))]), {(POS, a("c0", "e0")): False})
+        self.assertEqual(SealedLabels(world).claim_labels([(POS, a("c0", "e0"))]), {(POS, a("c0", "e0")): False})
+
+    def test_the_vectorized_reads_agree_with_the_dictionary_read(self):
+        world = ToyWorld({a("r0", "e0", "e1"), a("c0", "e0")})
+        labels = SealedLabels(world)
+        claims = [(POS, a("r0", "e0", "e1")), (NEG, a("r0", "e0", "e1")), (POS, a("r0", "e1", "e0")), (NEG, a("r0", "e1", "e0")),
+                  (POS, a("c0", "e0")), (NEG, a("c0", "e1"))]
+        self.assertEqual(labels.claim_correct_array(claims).tolist(), [labels.claim_labels(claims)[c] for c in claims])
+        self.assertEqual(labels.class_truth([a("c0", "e0"), a("c0", "e1")]).tolist(), [True, False])
+        reports = [rep(1, "s0", a("r0", "e0", "e1")), rep(2, "s0", a("r0", "e0", "e1"), NEG), rep(3, "s1", a("r0", "e1", "e0"), NEG)]
+        self.assertEqual(labels.report_wrong(reports).tolist(), [False, True, False])  # a wrong report is an incorrect claim
+        self.assertEqual(labels.report_wrong([]).tolist(), [])
+
+    def test_the_interface_never_shows_or_serializes_its_world(self):
+        import pickle
+
+        labels = SealedLabels(ToyWorld({a("c0", "e0")}))
+        self.assertEqual(repr(labels), "SealedLabels()")
+        with self.assertRaises(TypeError):
+            pickle.dumps(labels)
 
 
 class FoldFailureTests(unittest.TestCase):

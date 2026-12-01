@@ -2,8 +2,9 @@
 
     py -m audit.v06.sealed_eligibility --n N --out FILE [--quick]
 
-This is the only v0.6 module allowed to read a generated world's truth, and only inside `claim_labels`: a claim (ch, atom) is
-correct iff (ch is POS and the atom is true) or (ch is NEG and the atom is false), by `World.truth`. The development runner
+This module reads no truth itself: the labels come from the sealed label interface (`audit.v06.sealed_labels.SealedLabels`,
+the only v0.6 code that reads a generated world's truth), constructed here from the world this runner holds: a claim (ch, atom)
+is correct iff (ch is POS and the atom is true) or (ch is NEG and the atom is false), by `World.truth`. The development runner
 (`audit.v06.dev_runner`) never imports this module, and this module imports no AUC and no metric code of v0.6.
 
 For each valid world (m = 4, omega = 1.00; the first draws valid at omega = 1.00 of the seed sequence 700000 + i / 710000 + i /
@@ -36,12 +37,12 @@ from audit.v06.folds import fold_reports_balanced, split_relation_atoms_balanced
 from audit.v06.foldstudy import G_F, G_F_QUICK
 from audit.v06.groups import GROUPS, assign_groups
 from audit.v06.outer import inputs_of
+from audit.v06.sealed_labels import SealedLabels
 from audit.v06.seeds import dev_seeds
 from audit.v06.universe import InvariantViolation, common_universe, evaluate_pass
-from tesaron.enums import Channel
 from tesaron.worlds import WorldGenerationError
 
-__all__ = ["ALLOWED_KEYS", "ROOT", "claim_labels", "fold_failures", "main", "run_sealed", "validate_output",
+__all__ = ["ALLOWED_KEYS", "ROOT", "fold_failures", "main", "run_sealed", "validate_output",
            "world_eligibility"]
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -60,13 +61,6 @@ def validate_output(doc) -> None:
     validate(doc, ALLOWED_KEYS)
 
 
-# ======================================================================================== the only read of the truth
-def claim_labels(world, claims) -> dict:
-    """{claim: correct?}: (POS, a) is correct iff a is true, (NEG, a) iff a is false. The only truth read of v0.6."""
-    truth = world.truth
-    return {c: (bool(truth(c[1])) if c[0] is Channel.POS else not truth(c[1])) for c in claims}
-
-
 # ============================================================================================== eligibility logic
 def fold_failures(groups: dict, labels: dict) -> set:
     """The components among OC, OR, D that lack a correct or a wrong claim. `groups` maps claim -> component and `labels`
@@ -81,6 +75,7 @@ def fold_failures(groups: dict, labels: dict) -> set:
 
 def world_eligibility(world, inputs, n_folds: int, split_seed: int) -> set:
     """The set of components that failed in at least one of the F evaluation folds (empty = the world is eligible for F)."""
+    labels = SealedLabels(world)  # constructed here, from the world this sealed entry point holds
     assignment = split_relation_atoms_balanced(inputs.vocab, split_seed, n_folds)
     folds = fold_reports_balanced(inputs.reports, assignment, n_folds)
     support = {s: 1.0 for s in inputs.sources}
@@ -89,7 +84,7 @@ def world_eligibility(world, inputs, n_folds: int, split_seed: int) -> set:
         scores = evaluate_pass(inputs.class_units, folds[f], {"all1": support}, inputs.rules, inputs.vocab)
         universe = common_universe(scores)
         groups = assign_groups(universe, inputs.class_units, folds[f])
-        failed |= fold_failures(groups, claim_labels(world, universe))
+        failed |= fold_failures(groups, labels.claim_labels(universe))
     return failed
 
 

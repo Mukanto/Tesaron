@@ -20,7 +20,7 @@ class OutputRefused(RuntimeError):
     """The document would carry a key outside the allowlist, a list of non-numbers or a string that looks like an identity."""
 
 
-def problems(doc, allowed, path: str = "") -> list:
+def problems(doc, allowed, path: str = "", constants=frozenset()) -> list:
     bad = []
     if isinstance(doc, dict):
         for k, v in doc.items():
@@ -28,12 +28,14 @@ def problems(doc, allowed, path: str = "") -> list:
             if not (isinstance(k, str) and (k in allowed or _NUMERIC_KEY.match(k))):
                 bad.append(f"key not allowlisted: {here}")
                 continue
-            bad += problems(v, allowed, here)
+            bad += problems(v, allowed, here, constants)
     elif isinstance(doc, (list, tuple)):
         for i, v in enumerate(doc):
             if isinstance(v, bool) or not isinstance(v, (int, float)):
                 bad.append(f"list element that is not a number: {path}[{i}]")
     elif isinstance(doc, str):
+        if doc in constants:  # an exact, prespecified constant string of the runner (e.g. a fixed label)
+            return bad
         if len(doc) > ALLOWED_STRING_MAX or _FORBIDDEN_STRING.search(doc):
             bad.append(f"string that may carry an identity: {path}")
     elif doc is not None and not isinstance(doc, (bool, int, float)):
@@ -41,8 +43,9 @@ def problems(doc, allowed, path: str = "") -> list:
     return bad
 
 
-def validate(doc, allowed) -> None:
-    """Raises OutputRefused unless `doc` passes (see the module docstring)."""
-    bad = problems(doc, allowed)
+def validate(doc, allowed, constants=frozenset()) -> None:
+    """Raises OutputRefused unless `doc` passes (see the module docstring). `constants`: exact strings the runner prespecifies (a
+    fixed label longer than the string limit); any other string still faces the length and identity checks."""
+    bad = problems(doc, allowed, constants=constants)
     if bad:
         raise OutputRefused("; ".join(bad[:5]))

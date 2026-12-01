@@ -3,9 +3,11 @@ or to the generator's reliabilities, and its output layer refuses anything outsi
 
 (a) import graph of `audit.v06.dev_runner`; (b) AST scan of the v06 modules reachable from it; (c) the allowlist validator;
 (d) a runtime guard on a development world: the World's truth-bearing attributes may be read only inside the frozen v0.5
-world builder and validity check (`build_v05`, `check_valid_v05`) and the sealed labelling function
-`audit.v06.sealed_eligibility.claim_labels`, never by another v0.6 module; (e) the sealed eligibility module: the development
-runner never imports it, it imports no AUC and no metric code, and it reads the truth only inside `claim_labels`.
+world builder and validity check (`build_v05`, `check_valid_v05`) and the sealed label interface
+`audit.v06.sealed_labels.SealedLabels._truth_values`, never by another v0.6 module; (e) the sealed eligibility module: the
+development runner never imports it, it imports no AUC and no metric code, and it reads no truth itself (the labels come from the
+label interface, which reads the truth only inside `_truth_values`). The plasmode boundary (the label interface's importers, the
+AST scan of the sealed modules) is in tests/test_v06_plasmode_boundary.py.
 """
 
 import ast
@@ -114,8 +116,8 @@ class ImportBoundaryTests(unittest.TestCase):
                         self.assertNotIn(alias.name.split(".")[-1], FORBIDDEN_NAMES, f"{m}:{node.lineno}")
 
     def test_b_no_v06_module_but_the_sealed_one_reads_truth_or_reliabilities(self):
-        for path in sorted((ROOT / "audit" / "v06").glob("*.py")):
-            if path.stem == "sealed_eligibility":
+        for path in sorted((ROOT / "audit" / "v06").rglob("*.py")):
+            if path.stem == "sealed_labels":  # the one module that reads the truth, inside `_truth_values` (tested below)
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -124,8 +126,14 @@ class ImportBoundaryTests(unittest.TestCase):
                 elif isinstance(node, ast.Name):
                     self.assertNotIn(node.id, FORBIDDEN_NAMES, f"{path.name}:{node.lineno}")
 
-    def test_e_the_sealed_module_reads_truth_only_inside_claim_labels(self):
-        path = ROOT / "audit" / "v06" / "sealed_eligibility.py"
+    def test_e_the_label_interface_reads_truth_only_inside_truth_values_and_the_sealed_module_not_at_all(self):
+        tree = ast.parse((ROOT / "audit" / "v06" / "sealed_eligibility.py").read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute):
+                self.assertNotIn(node.attr, FORBIDDEN_ATTRIBUTES, f"sealed_eligibility.py:{node.lineno} .{node.attr}")
+            elif isinstance(node, ast.Name):
+                self.assertNotIn(node.id, FORBIDDEN_NAMES)
+        path = ROOT / "audit" / "v06" / "sealed_labels.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         parents = {}
         for node in ast.walk(tree):
@@ -142,11 +150,11 @@ class ImportBoundaryTests(unittest.TestCase):
         truth_reads = []
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_ATTRIBUTES:
-                self.assertEqual(node.attr, "truth", f"sealed_eligibility.py:{node.lineno} .{node.attr}")
+                self.assertEqual(node.attr, "truth", f"sealed_labels.py:{node.lineno} .{node.attr}")
                 truth_reads.append(enclosing(node))
             elif isinstance(node, ast.Name):
                 self.assertNotIn(node.id, FORBIDDEN_NAMES)
-        self.assertEqual(truth_reads, ["claim_labels"])
+        self.assertEqual(truth_reads, ["_truth_values"])
 
     def test_e_import_boundaries_of_the_sealed_module(self):
         sealed = "audit.v06.sealed_eligibility"
@@ -221,7 +229,7 @@ class RuntimeGuardTests(unittest.TestCase):
                 while f is not None:
                     path = f.f_code.co_filename.replace("\\", "/")
                     if ((f.f_code.co_name in ("build_v05", "check_valid_v05") and path.endswith("audit/v05/worlds.py"))
-                            or (f.f_code.co_name == "claim_labels" and path.endswith("audit/v06/sealed_eligibility.py"))):
+                            or (f.f_code.co_name == "_truth_values" and path.endswith("audit/v06/sealed_labels.py"))):
                         who.append(f.f_code.co_name)
                         ok = True
                         break
@@ -244,7 +252,7 @@ class RuntimeGuardTests(unittest.TestCase):
             self.assertTrue(world.report_rows)
         self.assertIn("source_reliabilities", record)
 
-    def test_d_dev_studies_never_reach_the_labelling_function_and_the_sealed_run_does(self):
+    def test_d_dev_studies_never_reach_the_label_interface_and_the_sealed_run_does(self):
         from audit.v06 import sealed_eligibility as S
 
         silent = lambda msg: None  # noqa: E731
@@ -252,11 +260,11 @@ class RuntimeGuardTests(unittest.TestCase):
         with self.guard([], who_dev):
             R.run_folds_study(1, silent, quick=True)
             R.run_diagnosis_study(1, silent, quick=True)
-        self.assertNotIn("claim_labels", who_dev)
+        self.assertNotIn("_truth_values", who_dev)
         with self.guard([], who_sealed):
             doc = S.run_sealed(1, silent, quick=True)
         S.validate_output(doc)  # the allowlist is all that is checked; no eligibility number is read
-        self.assertIn("claim_labels", who_sealed)
+        self.assertIn("_truth_values", who_sealed)
 
     def test_d_structural_and_density_run_with_the_guard_on(self):
         record = []
