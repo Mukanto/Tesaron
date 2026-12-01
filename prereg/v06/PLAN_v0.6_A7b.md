@@ -1516,6 +1516,56 @@ deferred to v0.7.**
                   12. (Designer, on the coder's second question.) The gate stays over every u of the outer grid, although it
                       is stricter than looking only at u*: the end-point classification needs the monotonicity of D along κ
                       confirmed first (author), and D is undefined where the H1 condition cannot be met.
+                - **Run 1 of the sealed plasmode (2026-12-01, code `ca29ea5`, `--workers 12`, 983 s; output
+                  `prereg/v06/PLASMODE_sealed.json`, sha256 7c901a20…7697d9; open outputs only).** Both calibrations reached
+                  their targets with valid monotonicity checks: J: h3 reached, valid, precise; J: h1 reached, valid, NOT
+                  precise; H: h1 reached, valid, NOT precise (`h3_unreachable_side` = not_applicable; `reachable_H1_target`
+                  and `reachable_H3_target` true). The calibration-internal precision rule failed for the H1 condition in
+                  both scenarios at the largest calibration bank (160 draws per world), so no frozen parameters, no power
+                  bank, no curves and no N (N_H1, N_joint, N₀ "not_produced"; `k0_status` not_run). This is the
+                  predefined failure path; the author decides how to proceed.
+                  - What the rule implies (designer's deduction from the code, no sealed value read): for the joint H1
+                    condition the solve guarantees Ê ≥ 0.556, so "not precise" means 2·SE_w(macro_L) > 0.0005 at 160 draws
+                    per world: the within-world synthetic variability of macro_L is too large for a tolerance of 0.0005 at
+                    that bank size. For the H1-only target the output does not say whether the same cause or the
+                    bisection's step-like function failed it.
+                  - Status of run 1 (author): not a failed or broken run; it showed that the calibration targets are
+                    reachable and met the H3 precision condition; it did not meet the H1 precision condition at the set
+                    tolerance and therefore produced no power bank and no N. Its output is kept unchanged and never
+                    overwritten.
+                - **Decided (author, 2026-12-01, after run 1): equal relative calibration precision, option (a); run 2.**
+                  Not a methodological step back: it corrects a design mismatch, the same absolute tolerance applied to
+                  two targets of different size. (The author had asked for a separate H1 tolerance; the designer had set it
+                  equal to H3's without a reason, which demanded about 2.8 times stricter relative precision for H1.)
+                  - **Tolerances = 2.5% of each target's smallest effect of interest:** ε_H3 = 0.025 × 0.020 = 0.0005
+                    (unchanged); ε_H1 = 0.025 × (0.556 − 0.500) = 0.0014. The new tolerance applies to the H1-only scenario
+                    and to the H1 calibration of the joint scenario; the H1 target, the calibration order and the
+                    definition of reaching the target do not change.
+                  - **Effect on N (author's wording):** the calibration uncertainty is bounded by 2.5% of the target effect;
+                    since N ∝ 1/δ², its effect on N is held at about 5% (+5.2% / −4.8%). This is a reasonable precision
+                    target, not a guarantee that the chosen N cannot change (near N = 300, 5% is about 15, more than one
+                    grid step).
+                  - **Bank growth, frozen:** 20 → 40 → 80 → 160 → 320 → 640 draws per world, the same seed streams
+                    extended (common random numbers kept); the precision condition is re-evaluated after each growth; no
+                    parameters go to a power bank before the precision check is complete; the H1 precision of H and of J is
+                    checked separately (one passing never stands in for the other). If precision fails at 640 too, the
+                    calibration fails and no power bank, power curve or N is produced; no growth to 1280 without a new
+                    decision.
+                  - **Unchanged:** H3's tolerance and calibration algorithm, the scenario order, the power bank (500 draws
+                    per world), 2,000 experiments, the N grid (30–300), the Wilson rule, the 2× SD conservative scenario.
+                  - **Record:** run 2 is a separate experiment record with the revised calibration-precision contract,
+                    written to a separate output file; the change was made after run 1, and this is stated in the log; no
+                    parameter or tolerance was set by looking at hidden AUCs, power or real-system performance (run 1
+                    released none).
+                  - **Kept distinct (author):** relaxing H1's calibration precision does not relax H1's significance level
+                    or its smallest effect of interest; it changes only how precisely the calibration must hit that target.
+                  - **Designer's reading for the code (the author sees it):** "the tolerance" of every H1 calibration step
+                    becomes 0.0014: the two-sided H1-only rule |Ê − 0.556| + 2·SE_w ≤ 0.0014 (the author's "2·SE_w ≤
+                    0.0014" is its necessary part; the form of the rule is kept, point 3 and 6 of the decision); the joint
+                    one-sided rule Ê − 2·SE_w ≥ 0.556 − 0.0014 with Ê ≥ 0.556; the inner one-sided solve's stopping band;
+                    the monotonicity pre-scan and the midpoint checks on macro_L functions; the K0 reference's precision;
+                    the power-bank verifications of H (|Ê − 0.556| ≤ 0.0014), of J's H1 condition and of K0 (Ê ≥ 0.556 −
+                    0.0014). Every H3 step keeps 0.0005.
                 - **Decided (author, 2026-12-01): the side of an unreachable H3 target is reported, and K0 runs when the
                   target is unreachable from above (option (a)).** Two different methodological failures are not merged
                   under one boolean: below, Δ_H3(κ = +∞) < 0.020, the blame mechanism at its strongest cannot produce the
