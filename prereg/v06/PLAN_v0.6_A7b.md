@@ -1638,6 +1638,70 @@ deferred to v0.7.**
                   - Author's ground: "What Tesaron tries to show is not that sources produce different amounts of reports
                     or have different opportunities, but that binding the learned reliability degrees to the right sources
                     carries information beyond these structural differences."
+                  - **Decided (author, 2026-12-01): the strata contract, option (a), optimal pairs, with four conditions;
+                    frozen before coding.**
+                    - **Key:** opportunity block (training fold) M_s, n_s; coverage block (evaluation fold) k_s^OC, k_s^OR,
+                      k_s^D. Ground (author): at κ = 0, p = C/M, c̃_s ~ Binomial(M_s, p), E[d̃_s] = (n_s − M_s·p + 1)/(n_s + 2),
+                      Var(d̃_s) = M_s·p(1 − p)/(n_s + 2)²: the whole distribution of a source's degree under κ = 0 is set
+                      by M_s, n_s and the common p, so both enter the key separately (more correct than matching only the
+                      expected degree); the coverage block measures where a degree acts on the evaluation side. The equal
+                      block weights fit the equal weights of the three components in the macro-AUC.
+                    - **Distance (frozen):** z_sj = (rank_avg(x_sj) − 1)/7 within the eight sources (average ranks for ties;
+                      a variable equal for all sources gives 0.5 to all); d(s, t) = ¼|z_M,s − z_M,t| + ¼|z_n,s − z_n,t| +
+                      ⅙|z_OC,s − z_OC,t| + ⅙|z_OR,s − z_OR,t| + ⅙|z_D,s − z_D,t| (weighted Manhattan; block weights 0.5 and
+                      0.5); the pairing M* = argmin over the 105 perfect matchings of Σ_(s,t)∈M d(s, t), ties by the canonical
+                      source order. An open, auditable design choice, not the only possible one; kept with its reasons in
+                      the preregistration.
+                    - **Coverage measurement contract:** k_s^g = #{f ∈ g : s_all1(f) > s_s↓0.5(f)}, the marginal score
+                      sensitivity when s's degree is lowered to 0.5 while the other sources stay at 1; it does not measure a
+                      source's whole possible contribution (where alternative sources fully substitute one another its
+                      contribution may not show), and it counts changed claims, not the size of the change; recorded as
+                      limits of the measurement. Conditions: the initial facts and the common claim universe are the same
+                      for every source; each source gets its own 0.5 intervention; the frozen rules and the same fixpoint
+                      scorer; OC/OR/D membership unchanged; no truth label, no typicality, no performance output reachable
+                      (all initial facts, class facts included, at 1). (Designer: the numerical tolerance of the score-drop
+                      comparison is 0, exact comparison: every initial degree is 1 or 0.5 and max–min only selects, so every
+                      score is exactly 1 or 0.5.)
+                    - **Sixteen permutations:** |Ω| = 2⁴ = 16, enumerated (no Monte Carlo permutation noise); mean S AUC =
+                      (1/16) Σ_π AUC(S_π): for each permutation the degrees are assigned, the scores recomputed, the AUC
+                      computed, then the sixteen AUCs averaged; never average the degrees and compute one AUC (the AUC is
+                      not linear). Permutations are counted over source identities, never de-duplicated if two give the
+                      same degree vector; a permutation applies to the whole fold (OC, OR, D together), never separately per
+                      component. The identity is one of the sixteen: mean AUC_S,cond = (AUC_L + 15·mean AUC_S,non-id)/16, so
+                      the L–S difference is 15/16 of the difference to the fifteen non-identity permutations; the new H3
+                      estimand and the +0.020 calibration use this definition, and no direct comparison is made with the
+                      old 100-permutation S results.
+                    - **What the new H3 tests (author):** permutations never cross pairs, so between-pair source differences
+                      are kept; the test asks whether, among sources matched on opportunity and coverage, it matters which
+                      source holds which learned degree. Reading: "Does the right assignment of the learned source degrees
+                      within source pairs matched on prespecified structural opportunity and coverage properties improve
+                      the ordering compared with a random within-pair assignment?" Named the **matched within-pair H3**
+                      (conditional H3). Effects that could come from opportunity differences between pairs are thus never
+                      presented as confirmatory learning.
+                    - **Support audit (label-free, AUC-free), per world and fold:** the within-pair weighted distances;
+                      within-pair differences of M_s/n_s, n_s and M_s, each divided by the spread across the eight sources;
+                      the distribution of the three k_s^g differences; the gap between the best and the second-best pairing
+                      (uniqueness of the matching decision). A zero spread is not left undefined: the variable is reported
+                      as constant across sources; n_s = 0 puts M_s/n_s in an undefined category.
+                    - **K0 stop rule (numeric, fixed before run 3):** U_Wilson,95%(P_K0(R1 ∩ R3)) ≤ 0.10, one-sided; a
+                      structural residual-signal screen of the new H3 design, consistent with the screening tolerance of
+                      the R1-2 null family; not evidence of nominal 5% type-I control. The whole K0 curve is reported; the
+                      candidate N₀ comes first from the joint 2× SD power; the K0 screen is evaluated at that candidate
+                      N₀; above 0.10 → no confirmatory production; no larger N chosen to get round a K0 problem; the pairing
+                      never re-optimized on the K0 result ("K0 is the design's check, not a tool for improving the design
+                      on its results"). (Designer: at 2,000 experiments the bound is ≤ 0.10 for at most 177 rejections, U =
+                      0.09951; 178 gives 0.10004.)
+                    - **Run 3 contract:** four optimal pairs; five features weighted 1/4, 1/4, 1/6, 1/6, 1/6; weighted
+                      Manhattan; full scan of the 105 matchings; canonical tie order; sixteen S permutations, enumerated,
+                      identity included; an AUC per permutation, then the mean; K0 rerun with the conditional S arm and
+                      screened as above; H3 calibration redone; 2× SD rebuilt and passed through the AUC_S′ gate. N₀ =
+                      max(30, N_joint^cond); then the R1-2 null family with the conditional S arm and the new N₀ (repeated if
+                      N changes, as decided).
+                    - Author's verdict: the real success of the design is not that the permutations drop from 100 to 16,
+                      but that H3 becomes a narrower but more honest claim that no longer confuses source-opportunity
+                      differences with the contribution of learned reliability. If eight sources do not make the test
+                      strong enough, that is accepted: not a failure of the research but the limit of which distinction the
+                      present structure can support.
                 - **Decided (author, 2026-12-01, after run 1): equal relative calibration precision, option (a); run 2.**
                   Not a methodological step back: it corrects a design mismatch, the same absolute tolerance applied to
                   two targets of different size. (The author had asked for a separate H1 tolerance; the designer had set it
