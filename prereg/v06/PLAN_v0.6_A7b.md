@@ -1224,9 +1224,10 @@ deferred to v0.7.**
                   macro_L is kept, so the H1 gate behaves the same while H3's variance sensitivity is examined. Nuance:
                   a t-test's power is not only mean and SD; shape and tails matter too; (c) changes only the scale,
                   not the shape.
-                - **Transformation:** Δ^(2SD)_{w,b} = 0.020 + 2·(Δ_{w,b} − Δ̄_ref), with Δ_{w,b} the world-level values
-                  of the calibrated joint H1–H3 scenario and Δ̄_ref the mean of the calibrated reference (power) bank
-                  before the transformation (if that mean is exactly 0.020, this is the designer's formula).
+                - **Transformation:** ~~Δ^(2SD)_{w,b} = 0.020 + 2·(Δ_{w,b} − Δ̄_ref)~~ Δ^(2SD)_{w,b} = Δ̄_ref + 2·(Δ_{w,b} −
+                  Δ̄_ref) (centre decided by the author with the implementation contract, 2026-12-01), with Δ_{w,b} the
+                  world-level values of the calibrated joint H1–H3 scenario and Δ̄_ref the mean of the calibrated
+                  reference (power) bank before the transformation.
                 - **Rules:** (1) the transformation is made once, before the N grid and the 2,000-experiment
                   resampling start; no re-centering per N or per experiment. (2) The macro_L values used for H1 are
                   not changed; the H1-only scenario and the π dilution are not affected. (3) The joint H1–H3 power
@@ -1374,6 +1375,117 @@ deferred to v0.7.**
                 plasmode is expected within a few hours.
               - **Outputs:** only the open outputs of the sealed decision (as extended), in one JSON; the process log
                 holds progress counters only.
+              - **Implementation contract (author's conditions, 2026-12-01, closing five items before the hand-over to
+                the coder; written by the designer; approved by the author the same day).** The author approved the architecture (common
+                random numbers, separate calibration and power banks, one truth-access point) on these conditions. Not
+                to be relaxed for performance: truth-label access, the sealing of synthetic performance results, the
+                independent world unit.
+                1. **Calibration algorithm.**
+                   - Tolerances are on the target function, not on the parameter: κ: |Ê[Δ_H3] − 0.020| ≤ 0.0005; H1
+                     (its own tolerance): |Ê[macro_L] − 0.556| ≤ 0.0005 in the H1-only scenario; in the joint scenario
+                     the H1 condition is one-sided, Ê[macro_L] ≥ 0.556 (the smallest λ_T reaching it, "at least
+                     0.556").
+                   - Before any bisection, a monotonicity pre-scan on a fixed grid: u = 1 − e^(−κ) ∈ {0, 0.1, …, 1}; A =
+                     Φ(λ_T/√2) ∈ {0.50, 0.55, …, 1.00}; π ∈ {0, 0.1, …, 1}. The target must be non-decreasing in u and
+                     A and non-increasing in π along the grid, a reversal no larger than the tolerance 0.0005 not
+                     counted. The end points must bracket the target; otherwise target_reached = false and no parameter
+                     is forced. Bisection runs in the first grid cell that brackets the target; every midpoint value
+                     must lie within its bracket's values ± 0.0005, otherwise calibration_valid = false and the
+                     bisection result is not accepted.
+                   - **Joint scenario, nested (author's algorithm):** for a κ candidate, λ*(κ) = 0 if Ê[macro_L](κ, 0)
+                     ≥ 0.556; otherwise the smallest λ_T with Ê[macro_L] ≥ 0.556 (inner pre-scan and bisection on A); if
+                     even λ_T = +∞ does not reach it, λ*(κ) = +∞ and the joint H1 flag is false. The path function
+                     D(κ) = Ê[Δ_H3](κ, λ*(κ)) gets the pre-scan on the u grid and the bisection for 0.020. Final step:
+                     both conditions are evaluated again at (κ*, λ*(κ*)).
+                   - **H1-only:** κ = 0; start at λ_T = 0, π = 0; below 0.556 → pre-scan and bisection on A; above →
+                     λ_T = 0 and pre-scan and bisection on π; unreachable → target_reached = false, the range is never
+                     widened.
+                   - Flags (open): target_reached and calibration_valid per scenario and target. A false flag: the
+                     scenario's N is not produced; the predefined failure procedure (reported; the author decides
+                     before freeze, as under D5.3's budget rule).
+                2. **Calibration bank, power bank, independence.**
+                   - Separate seed streams (calibration 760000 + i, power 770000 + i). The parameters are frozen in the
+                     sealed process before the first power-bank draw is generated; in code, the power-bank generator
+                     takes only a frozen parameter object returned by a finished calibration.
+                   - **Calibration-internal precision rule (designer's reconciliation of "check the 0.0005 precision"
+                     with "never retune from the power bank"):** both banks use the same 100 worlds, so the between-world
+                     part of the target's variance is common to them; what separates them is the within-world synthetic
+                     noise, SE_w = √(Σ_i s_i² / B) / 100, with s_i² the variance over world i's B calibration draws. At the
+                     solution, |Ê_cal − target| + 2·SE_w ≤ 0.0005 is required; otherwise the calibration bank grows by the
+                     fixed rule 20 → 40 → 80 → 160 draws per world (new draws extend the same seed streams, so earlier
+                     draws and the common random numbers are kept) and the calibration is rerun; not met at 160 →
+                     calibration_precise = false (a false flag as above). All of this happens before the power bank
+                     exists.
+                   - **Power-bank verification, pass/fail only:** |Ê_power − target| ≤ 0.0005 for each calibrated
+                     two-sided target, and Ê_power[macro_L] ≥ 0.556 − 0.0005 for the joint H1 condition. A failure:
+                     verified = false (open), that scenario's N is not produced, the predefined failure procedure. The
+                     parameters are never re-tuned from power-bank results.
+                3. **World level and draw level.**
+                   - The bank has two levels: the world level (the 100 development worlds, the independent units, with
+                     their fixed real structure) and the draw level (500 independent plasmode randomizations per world
+                     and scenario). 500 draws of one world measure that world's conditional synthetic variability; they
+                     do not stand in for world-level heterogeneity.
+                   - One experiment: (1) N world units sampled with replacement from the 100 (resampling from the
+                     empirical world distribution, stated as such, not independent world generation; for N > 100,
+                     worlds necessarily repeat); (2) one bank draw per sampled unit, drawn without replacement within a
+                     world that repeats (distinct plasmode randomizations); (3) the L, S and E arms of a draw share its
+                     inputs and randomness; (4) the sequential H1 → H3 test; (5) the experiment's single outcome is the
+                     relevant rejection event (P(R1 ∩ R3): H1 rejected and then H3 rejected; for N_H1: H1 rejected).
+                   - Limitation: the world-level heterogeneity is represented by 100 worlds; power at N > 100 treats
+                     their empirical distribution as the population.
+                   - 2,000 experiments per N and scenario, independent with-replacement resamples of the bank (the
+                     Wilson assumption holds conditional on the bank); the 1× and 2× SD curves use the same experiment
+                     indices (paired), each with its own Wilson bound; independent resampling streams per N (seed
+                     780000, spawn key (N)).
+                   - Decision rule: LCB_Wilson,95%(P) ≥ 0.80, one-sided, z = 1.6449; at 2,000 experiments this needs at
+                     least 1,630 successes (LCB 0.80030; 1,629 gives 0.79978). The bound covers the Monte Carlo
+                     uncertainty of the 2,000 resamples given the bank, not the finiteness of the bank; stated in the
+                     report.
+                   - N grid {30, 35, 40, …, 300} (step 5, 55 values). N_req = the smallest grid N at which the LCB is ≥
+                     0.80 and stays ≥ 0.80 at every larger grid N (no decision on a single chance crossing). Open
+                     boolean "power curve monotone within Monte Carlo error": false if some N1 < N2 has P̂(N1) − P̂(N2) >
+                     2·√(SE1² + SE2²); if false, the adequacy of the bank is examined (reported; the author decides
+                     before freeze). N_joint is read from the 2× SD curve; an N read from 1× SD is never used as the
+                     conservative sample size.
+                4. **The AUC_S′ gate (mandatory).**
+                   - AUC′_S,w,b = macro_L,w,b − Δ′_w,b, on unrounded numbers; Valid_S′ = (0 ≤ AUC′_S,w,b ≤ 1 for every w,
+                     b). The reference centre is fixed once, never recomputed per world or per N.
+                   - true: the 2× SD stress transformation is valid in the AUC range; the power calculation continues.
+                     It shows only that the transformed macro-AUC values lie in the allowed range; it does not prove a
+                     plasmode mechanism realizable at the score level; the scenario stays a post-AUC, statistic-level
+                     variance stress transformation.
+                   - false: the 2× SD scenario is invalid at the AUC level; N_joint is not produced; the predefined
+                     failure/budget procedure follows; values are never clipped. (Designer: the statistic-level
+                     transformation is not computed as a separate analysis in this run; that would need the author's
+                     decision.)
+                   - The centre Δ̄_ref: decided below.
+                5. **D5.3:** the revised D5.3 text states the H1-only requirement N_H1, the joint requirement N_joint and
+                   N₀ = max(N_H1, N_joint); added there: the decision rule LCB ≥ 0.80, the "stays above" rule, H1-only at
+                   exactly 0.556 (within tolerance) and the joint scenario at "at least 0.556".
+                6. **The truth-access interface (author's contract).** T_u, W_s and the evaluation-claim correctness come
+                   only through the sealed label interface; M_s and M from label-free structure (the frozen estimator's
+                   supply counts); c_s from the real S-12. Rules: (1) the only API that can reach the raw labels; (2)
+                   development code, world objects passed outward and data structures never carry label columns; (3) its
+                   return values live only in the sealed runner's memory; (4) labels are never logged, serialized,
+                   written to disk or put into error messages; (5) label reads may be vectorized. The interface is
+                   owned by the sealed evaluators, not a general helper callable from outside: an object constructed
+                   only inside a sealed runner's entry point from the World it alone holds (the eligibility runner and
+                   the plasmode runner both construct it; the present module-level `claim_labels` becomes its method).
+                   AUCs computed from labels stay inside the sealed boundary too; one access point alone does not make
+                   later computations sealed, so the output writer has a key allowlist. Enforced by tests: the import
+                   graph (only sealed runner modules reach the interface), an AST scan of the sealed modules (no print,
+                   logging, json, pickle or open except the single output writer; raise statements with constant
+                   messages only) and the output-key allowlist.
+                - **Decided (author, 2026-12-01): the designer's proposal below, Δ′ = Δ̄_ref + 2·(Δ − Δ̄_ref) with Δ̄_ref
+                  the joint power bank's own pre-transformation mean, unrounded, computed once.** The author approved
+                  the contract's other proposals with it.
+                - **Open point for the author (the centre Δ̄_ref), as presented:** the recorded decision writes Δ^(2SD) = 0.020 +
+                  2·(Δ − Δ̄_ref); the author's contract message writes Δ′ = Δ̄_ref + 2·(Δ − Δ̄_ref). Designer's proposal:
+                  Δ̄_ref = the joint power bank's own pre-transformation mean, unrounded, computed once, and the second
+                  form; the mean is then unchanged (a pure scale stress: 1× and 2× differ only in SD), and its distance
+                  from 0.020 is bounded by the power-bank verification (≤ 0.0005). The first form would also move the
+                  mean by 0.020 − Δ̄_ref (at most 0.0005), so 1× and 2× would differ in mean as well. A centre taken from
+                  the calibration bank would shift the transformed mean by twice the calibration discrepancy.
             - **The redaction question (for the author first).** Because the real reporting structure and the real
               labels are kept, the plasmode's synthetic AUCs come close to the real architecture's ordering (the
               agreement effect of R1-1), even though no real learned degree is used. The design therefore runs the
@@ -1589,6 +1701,11 @@ Designer's note on D5.1:
     the H3 alternative scenario. A protocol requiring both smallest effects in the same world would also have to show
     that this joint scenario is reachable; the two-scenario design does not guarantee that.
   - The Monte Carlo rule, the budget rule, "fixed after results" and "no hiding" above apply to both requirements.
+  - Made operational (implementation contract, 2026-12-01): each requirement is met when the one-sided 95% Wilson
+    lower bound of its rejection probability over 2,000 experiments is ≥ 0.80 (at least 1,630 successes), at the
+    smallest grid N from which this holds at every larger grid N; the H1-only scenario is calibrated to exactly 0.556
+    (within 0.0005), the joint scenario to "at least 0.556"; N_joint is read under the two-fold SD variance stress
+    transformation.
 
 **D5.4, the maximum number of world-generation attempts (author, 2026-11-30): a formula on a conservative eligibility
 rate.**
