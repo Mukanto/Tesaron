@@ -123,14 +123,20 @@ Designer's notes on the arms:
 
 ## 5. Measurement
 
-**Primary hypothesis (author, decision D1, 2026-11-30).** The learned degrees carry information about the
-correctness of statements beyond a random ordering.
+**Primary hypothesis (author, decision D1, 2026-11-30).** ~~The learned degrees carry information about the
+correctness of statements beyond a random ordering.~~
+- **Revised wording (author, 2026-12-01, after plasmode run 3, option (a)):** "Do the learned system's final scores
+  distinguish ordinally, within the OC/OR/D components, reference-correct from reference-incorrect claims?" The
+  wording "Do the learned degrees carry accuracy information?" is not used for H1 (see "Scope and interpretation limit of H1", in "What H1 and H3 test").
 - **Scope of D1 as bounded after blind review 1 (author, R1-6, 2026-11-30):** "A-7(b) investigates, under the
   prespecified synthetic world distribution and evaluation protocol, the within-component ordinal discrimination of
   the learned system's scores, and the additional contribution of the correct assignment of source degrees over random
   assignment."
 - The claim that the learned degrees carry information rests mainly on H3, not on H1. H1 alone does not establish a
   source-specific learning contribution (see "What H1 and H3 test", after D6).
+  - **Status after plasmode run 3 (author, 2026-12-01):** H3 is descriptive and H1 the only confirmatory hypothesis
+    (see "Decided (author, 2026-12-01, after run 3's K0 diagnosis)"); H1's scope wording decided the same day
+    (see "Scope and interpretation limit of H1", in "What H1 and H3 test").
 - H0: AUC ≤ 0.50. H1: AUC > 0.50. The AUC is tie-aware: a tie counts 0.5.
 - The primary analysis uses held-out data. Degrees are learned on one part of the data and evaluated on another (D3).
 - The uncertainty estimate accounts for the dependence between statements, between sources and between worlds.
@@ -162,6 +168,9 @@ no learning, depends on c, and gated H3. The author revised D6:
 | H1 | ordinal validity | E[AUC_L] ≤ 0.50 | E[AUC_L] > 0.50 | against a random ordering |
 | H3 | source-specific learning | E[AUC_L − AUC_S] ≤ 0 | E[AUC_L − AUC_S] > 0 | paired, on the same synthetic worlds, accounting for the randomness of the shuffling |
 
+- **Revised (author, 2026-12-01, after plasmode run 3's K0 diagnosis):** H1 is the only confirmatory hypothesis; H3,
+  the matched within-pair L–S comparison, is descriptive, with no p-value or rejection decision (see "Decided (author, 2026-12-01, after run 3's K0 diagnosis)"). The
+  procedure below is kept as the record of the earlier framework.
 - **Procedure:**
   - H1 is tested first. H3 is tested only if H1 is rejected.
   - Both tests use the pre-specified one-sided level α = 0.05.
@@ -187,6 +196,35 @@ no learning, depends on c, and gated H3. The author revised D6:
     component AUCs to exceed 0.50. The protocol states this distinction explicitly.
   - The equal component weights and the world as the statistical unit are kept.
   - In short: do the learned system's end-to-end scores carry an ordinal discrimination signal?
+  - **Scope and interpretation limit of H1 (author, 2026-12-01, after plasmode run 3, option (a); the author's text,
+    translated; to be carried into the preregistration):**
+    - "Under the prespecified synthetic world-generating distribution and evaluation protocol, v0.6 tests
+      confirmatorily the ordinal discrimination of the L arm's final system scores within the OC/OR/D components,
+      through whether the equal-weight macro-AUC exceeds the chance reference of 0.50.
+    - This result does not by itself show that the ordinal discrimination comes from the learned source degrees, that
+      the source degrees add a contribution over the architecture, or that the correct source assignment is superior
+      to a random assignment.
+    - H1 is not independent confirmatory evidence that the learned source degrees carry source-specific accuracy
+      information. Nor does it test the cross-layer OC–OR–D ordering or global ordinal monotonicity over all claims.
+    - Because of H3's descriptive status in v0.6, the H1 result will not be interpreted as a source-specific learning
+      contribution."
+    - **Precision (author):** H1 tests the chance reference AUC = 0.50, not a separate control arm. It measures the L
+      arm's final scores, the tie-aware AUC within OC, OR and D separately, their equal-weight macro mean, and the
+      expectation over independent synthetic worlds: the system's ordinal discrimination, without isolating the
+      contribution of the source degrees.
+    - **Three claims kept apart (author):** are the final system scores related to correctness? yes, that is the claim
+      H1 tests; does the relation come from the learned source degrees? H1 does not show it; do the source degrees add
+      a contribution over the architecture? H1 does not show it. The last two were H3's research field, which v0.6
+      cannot answer confirmatorily because of run 3's K0 result.
+    - **Results wording (author):** if H1 is rejected, "the system scores showed ordinal discrimination" may be said;
+      "source-reliability learning succeeded" may not.
+    - **v0.5 (author):** the band-error sequence 0.507 → 0.367 → 0.179 is a previously known sign that the architecture
+      and inference structure can already produce ordinal discrimination; it is recorded as expectation and design
+      history and does not prove the new H1 macro-AUC result, which must come from the new independent world-level
+      experiment (consistent with R1-7 below). HB's pooled 0.0546 is kept separate from this scope statement; with no
+      prespecified threshold, no new decision rule is derived from it.
+    - Author's verdict: "TESARON v0.6 can confirm the ordinal discrimination of the final system scores. It cannot
+      confirm how much of that discrimination comes from the learned source degrees."
 - **H3.** Does assigning the learned source degrees to the right sources improve the ranking, compared with a random
   assignment of the same degrees?
 - **Cross-component ordering is not tested by H1.** The macro-AUC never compares a claim of one component with a claim
@@ -194,11 +232,31 @@ no learning, depends on c, and gated H3. The author revised D6:
   monotonicity.
 - **Boundary.** These definitions make H1's claim honest. They do not strengthen generalization beyond the synthetic
   world distribution, on which the estimand is conditional.
-- **What H1's result carries (author, after blind review 1, R1-7, 2026-11-30).** Fixed sentence: "On the basis of
+- **What H1's result carries (author, after blind review 1, R1-7, 2026-11-30).** Fixed sentence: ~~"On the basis of
   v0.5's results and the present architectural reasons, the alternative hypothesis of H1 is expected to be supported
   (H0 rejected). Such a result will not provide as much new information as H3 for the main forward-looking scientific
   claim of A-7(b). H1 nevertheless remains the prespecified confirmatory test and the gate of H3. If H1 is not
-  supported, that will be a meaningful finding that questions the present assumption of ordinal validity."
+  supported, that will be a meaningful finding that questions the present assumption of ordinal validity."~~
+  - **Replaced (author, 2026-12-01, after plasmode run 3, option (a) with the author's corrected text):** the old
+    sentence called H1 the gate of H3 and explained H1's contribution by comparison with H3; both are void now that H3
+    is descriptive. The author also corrected the last sentence so that a non-rejection is not presented as evidence
+    that ordinal validity is false. New fixed text (the author also gave a Turkish version, recorded in the wiki
+    decision register):
+    - "On the basis of the previously known v0.5 results and the present architectural considerations, rejection of H1
+      may be expected. Such an outcome would support the ordinal discriminative ability of the learned system's final
+      scores, but would not answer the main forward-looking scientific claim of A-7(b): whether learned source-specific
+      reliability degrees carry accuracy information beyond the architecture and structural reporting opportunities.
+      v0.6 cannot test that claim confirmatorily; H3 is descriptive following the K0 diagnosis in plasmode run 3 and
+      will be reported descriptively regardless of H1's result.
+    - H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not rejected, this would be a
+      meaningful finding against the expected ordinal discrimination of the present system and would warrant
+      reassessment of the current ordinal-validity expectation. Non-rejection alone, however, does not establish that
+      ordinal validity is absent.
+    - The expectation concerning H1 reflects information already known from v0.5 and the present architecture. It
+      does not constitute knowledge of the v0.6 result or justify subsequent design adaptation."
+    - Three distinctions it makes permanent (author): the expectation (stated openly in the design history); the
+      confirmatory scope (H1 tests only the final scores' ordinal discrimination, not source-specific learning); H3
+      reported independently of H1 (no gate relation).
   - Expecting H1's result is not knowing it. v0.5 and v0.6 differ in their estimands and data flows, so v0.5's
     evidence is not identified with a v0.6 result.
 
@@ -780,6 +838,8 @@ pipeline, add a prespecified safety-wall sensitivity.**
   A-report lowers d_s and with it the B-claim's score. The link exists only in the learned arm (the shuffle breaks it),
   so any effect enters H3 directly.
 - **The equal-reliability null family.**
+  - **Retired as a confirmatory gate (author, 2026-12-01, after plasmode run 3):** a consequence of H3 becoming
+    descriptive, not a claim that the null family failed (see "Decided (author, 2026-12-01, after run 3's K0 diagnosis)").
   - Before the confirmatory design is frozen, the full evaluation pipeline is run on synthetic worlds in which all
     sources have equal true reliability under comparable reporting conditions.
   - The null family preserves the relevant pipeline structure:
@@ -1759,6 +1819,100 @@ deferred to v0.7.**
                       differences with the contribution of learned reliability. If eight sources do not make the test
                       strong enough, that is accepted: not a failure of the research but the limit of which distinction the
                       present structure can support.
+                - **Run 3 of the sealed plasmode (2026-12-01, code `f21b03f`, `--workers 12`, 1,657 s; output
+                  `prereg/v06/PLASMODE_sealed_run3.json`, sha256 2aa543f6…6b239d; open outputs only; S arm: within-pair, 16
+                  enumerated permutations incl. identity).**
+                  - Flags: J (h3, h1) and H (h1) reached, valid, precise and verified on the power banks; side
+                    not_applicable; AUC_S′ gate valid; `k0_status` run_with_joint; all four scenarios run.
+                  - Reproduction check: the H and HB curves are identical to run 2's (exact equality of every rate), as
+                    they must be, since the S arm does not enter them; N_H1 = 30 again.
+                  - **N_joint^cond = 30, N₀ = 30.** Joint under the 2× SD stress: P(R1 ∩ R3) = 0.996 at N = 30 (bound
+                    0.9929), 0.9995 at 35, 1.000 from 40; at 1× SD 1.000 from N = 30.
+                  - HB: rejection rate 0.043–0.066 over the grid (mean 0.055); as in run 2 its monotonicity flag is false
+                    and not meaningful for a flat null-boundary curve.
+                  - **K0 (κ = 0 at the joint scenario's λ_T, conditional S arm): P(R1 ∩ R3) = 0.3815 at N = 30, 0.4785 at
+                    40, 0.5655 at 50, 0.6395 at 60, 0.751 at 80, 0.8395 at 100, 0.895 at 120, 0.9525 at 150, 0.9815 at
+                    200, 0.9985 at 300** (run 2, uniform S arm: 0.8245 at 30, 1.000 from 100). P(R1) in K0: 0.8185 at 30,
+                    1.000 from 120; K0's H1 curve differs from run 2's because K0 inherits the joint calibration, which
+                    was redone with the conditional S arm. Named as decided: the rejection behaviour in the
+                    opportunity-conditional κ = 0 reference scenario; not a type-I error rate, not the size of H3, not
+                    evidence about the R1-2 null family.
+                  - **K0 screen at the candidate N₀ = 30: 763 of 2,000 rejections, one-sided 95% Wilson upper bound
+                    0.3995 > 0.10 (the threshold allows at most 177). The screen fails.** By the stop rule fixed before
+                    run 3: no confirmatory H3 production; no larger N chosen; the pairing, the weights and the stratum
+                    rule are not changed on this result. M₀ and the R1-2 null family are not computed until the author
+                    decides how to proceed.
+                  - Designer's reading (structural, no sealed value read): matching on (M_s, n_s, r_s^OC, k_s^OR, k_s^D)
+                    removes much of the opportunity-borne L–S difference (K0's joint rejection at N = 30 falls from 0.82
+                    to 0.38) but not all of it; the residual grows with N like a real effect (above 0.80 from N = 95).
+                    This agrees with the support audit, which found the matching moderate, not tight (a median pair
+                    differs in M_s/n_s by about a quarter of its range across the sources). In the plasmode, under purely
+                    opportunity-conditional blame, the within-pair assignment still carries information about the
+                    ordering, so a confirmatory matched within-pair H3 rejection could not be read as evidence of
+                    conflict-based learning.
+                - **Decided (author, 2026-12-01, after run 3's K0 diagnosis): option (a), H1 is the only confirmatory
+                  hypothesis; H3 becomes a descriptive analysis (R1-3 / D5).** The decision was made after the K0 screen of
+                  run 3 and is recorded as such; the outputs of runs 1, 2 and 3 are kept unchanged as design records.
+                  - **Reason (author):** "In run 3 the 16 allowed permutations of the matched within-pair S arm exist in
+                    every world-fold. But the κ = 0 conditional K0 diagnostic scenario produced a sequential H1 → H3
+                    rejection in 763 of 2,000 experiments at N = 30; the one-sided 95% Wilson upper bound of 0.3995
+                    exceeds the prespecified bound of 0.10." The matched comparison does not separate enough of the
+                    information that comes from the opportunity/coverage structure. Not a failure of the run, but an
+                    important limit of the design that it exposed. (b), dropping H3 entirely, was methodologically clean
+                    but lost too much information: the real-data L–S difference has descriptive value.
+                  - **Status of H3, defined precisely (author):** H3 is not evidence of source-specific learning
+                    independent of the opportunity structure; it only describes the observed L–S difference within the
+                    matched pairs.
+                  - **New reporting status:**
+                    1. H1 stays the only confirmatory hypothesis, at α = 0.05 with the prespecified one-sided test
+                       procedure.
+                    2. The matched within-pair L–S comparison of H3 is reported descriptively only.
+                    3. No confirmatory p-value and no rejection decision are produced for H3.
+                    4. H3's results are presented together with the K0 diagnostic curve.
+                    5. The observed L–S difference is not interpreted as a source-specific learning contribution
+                       independent of the opportunity structure.
+                    6. No corrected effect is computed that subtracts K0 from the observed H3 difference or calibrates it
+                       against K0 (for example Δ_observed − Δ_K0): K0 is a mechanism diagnostic scenario, not a correction
+                       distribution. Likewise, K0's 0.3815 is never read as "38% of the real-data H3 effect comes from
+                       opportunity".
+                    7. Run 3's matching, weights, stratum rules and permutation structure are not changed.
+                  - **Status table (author):** H1, L macro-AUC > 0.50: confirmatory. H3, matched within-pair L–S difference:
+                    descriptive. K0, the opportunity-conditional κ = 0 scenario: diagnostic. H2, L–E difference:
+                    descriptive. OC/OR/D masks: structural/descriptive.
+                  - **H3 report:** the mean, SD, median and quartiles of the world-level differences may be given; no
+                    confirmatory p-value, significance decision or statement of learning success. The results section must
+                    contain (author's text, to be carried into the preregistration in English): "The matched within-pair
+                    H3 comparison is reported descriptively. Because the sequential H1 → H3 rejection behaviour is high in
+                    the κ = 0 diagnostic scenario as well, the observed L–S difference cannot be separated from
+                    information arising from the opportunity/coverage structure. This result cannot be interpreted as
+                    confirmatory evidence of source-specific accuracy-reliability learning."
+                  - **Sample size:** N_H1 = 30 kept; N_joint no longer enters the confirmatory sample-size calculation (the
+                    two-scenario requirement of D5.3 reduces to the H1-only requirement); N₀ = 30; M₀ = ⌈2·30 / 0.94337⌉
+                    = 64.
+                  - **R1-2 retired as a gate (author):** the equal-reliability null family's original task was to screen
+                    the false-positive behaviour of the full confirmatory H1 → H3 pipeline; with H3 no longer confirmatory
+                    it loses its function as a gate and is retired, with this reason. This is a consequence of removing
+                    H3's confirmatory status, not a claim that the null family failed. A redesign of R1-2 could only be a
+                    separate methodological study of a new version; no new null family is designed on K0's result to
+                    rescue v0.6.
+                  - **Kept:** H1's boundary behaviour together with the HB results; H3 only within the prespecified
+                    descriptive report. The source-specific learning claim is left to a later version with a stronger
+                    data structure. Author's verdict: "a smaller scientific claim, but a sounder research result".
+                  - **R1-14 diagnostics at M₀ = 64, N₀ = 30 (designer, recomputed; identical to run 2's provisional
+                    values, since N₀ and p_L are unchanged):** p_L = 0.94337 (one-sided Wilson at level 1 − 0.05/7,
+                    100/100; z = 2.4500); 2N₀/p_L = 63.60; P(Binomial(64, p) ≥ 30) = 1.000 at p̂ = 1 and at p_L, 0.567 at
+                    p_L/2; critical rate p* = 0.563 (P = 0.95, exact binomial, bisection), p*/p_L = 0.597.
+                  - **HB at N₀ (designer, open output, reported as is; no criterion was prespecified for HB and none is
+                    proposed now):** 111 of 2,000, 0.0555, one-sided 95% Wilson bounds 0.0477 (lower) and 0.0645 (upper).
+                    Over the grid: 6,005 of 110,000 (0.0546); 12 of the 55 grid points have a lower bound above 0.05
+                    (about 3 would be expected at exactly 0.05 with independent points; the points use separate
+                    resampling streams but the same power bank, so they are not independent). Reading: H1's plasmode
+                    boundary behaviour is near nominal, possibly slightly liberal (about 0.055).
+                  - **H1's scope wording: decided by the author the same day, option (a), with the author's refined text
+                    (see "Scope and interpretation limit of H1", in "What H1 and H3 test"); D1's primary-hypothesis sentence reworded.** The consequences for the R1-9 controls and
+                    verdict table, the R1-10 table and the secondary assignment-sensitive mask follow with the remaining
+                    designer items. R1-7's fixed sentence replaced the same day (author, option (a), corrected text; see
+                    "What H1's result carries").
                 - **Decided (author, 2026-12-01, after run 1): equal relative calibration precision, option (a); run 2.**
                   Not a methodological step back: it corrects a design mismatch, the same absolute tolerance applied to
                   two targets of different size. (The author had asked for a separate H1 tolerance; the designer had set it
@@ -1934,7 +2088,7 @@ with synthetic scores.**
   - **Null simulations:** the H1 boundary (AUC = 0.50); the H3 boundary (mean paired difference = 0). (The H2 boundary
     of the first version is no longer confirmatory after the revised D6.)
   - **Added after blind review 1 (R1-2):** the equal-reliability null family on the real pipeline, with its own pass
-    criterion (D3, "Cross-fold dependence").
+    criterion (D3, "Cross-fold dependence"). (Retired as a gate after plasmode run 3, author, 2026-12-01.)
   - **Alternative simulations:**
     - prespecified effect sizes for H1 and H3;
     - prespecified scenarios of world-level variance and cross-arm dependence;
@@ -2132,12 +2286,12 @@ before the freeze. Eligibility then narrows the estimand noticeably, and that sh
 
 | Id | Decision | Status |
 |---|---|---|
-| D1 | the primary claim: B1, as superiority or as non-inferiority | **decided (2026-11-30):** (c) superiority primary (H0: AUC ≤ 0.50, H1: AUC > 0.50, ties 0.5) on held-out data, with dependence-aware uncertainty; the v0.5-compatible T-2 secondary; effect size, confidence intervals and strata reported. **Bounded after blind review 1 (R1-6, 2026-11-30):** H1 = within-component discrimination summarized by the equal-weight macro-AUC (not each component above 0.50); the information claim rests on H3; secondary descriptive cross-component pooled AUC and H3 on the source-path-sensitive subset (s_all1 ≠ s_class) |
+| D1 | the primary claim: B1, as superiority or as non-inferiority | **decided (2026-11-30):** (c) superiority primary (H0: AUC ≤ 0.50, H1: AUC > 0.50, ties 0.5) on held-out data, with dependence-aware uncertainty; the v0.5-compatible T-2 secondary; effect size, confidence intervals and strata reported. **Bounded after blind review 1 (R1-6, 2026-11-30):** H1 = within-component discrimination summarized by the equal-weight macro-AUC (not each component above 0.50); the information claim rests on H3; secondary descriptive cross-component pooled AUC and H3 on the source-path-sensitive subset (s_all1 ≠ s_class). **Scope after plasmode run 3 (author, 2026-12-01):** H1 confirms the ordinal discrimination of the L arm's final scores against the chance reference 0.50 (equal-weight macro-AUC within OC/OR/D); not evidence that it comes from the learned source degrees or adds to the architecture |
 | D2 | the primary measure and verdict rule: AUC or another ordinal measure; unit of inference; observed and derived statements; threshold | **D2.1 decided (2026-11-30):** (a) the world is the unit, one AUC per arm per world, equal weights, paired differences for H2 and H3, eligibility rule prespecified, pooled AUC only descriptive. **D2.2 decided (2026-11-30):** (c) three strata OC, OR, D assigned by direct evidence independently of degrees; equal-weight macro-AUC = (AUC_OC + AUC_OR + AUC_D)/3 for every arm and hypothesis; component AUCs always reported; weights never renormalized. **D2.3 decided (2026-11-30):** (c) common claim universe per world and evaluation partition, built from all evaluation evidence without the 0.50 threshold; score = unthresholded polarity-specific support (0 only without any support); contested atoms keep both claims; correctness from the reference world; groups by direct evidence; v0.5-compatible T-2 secondary with its own definitions. **D2.4 decided (2026-11-30):** (a) eligible if each of OC, OR and D has at least one correct and one wrong claim (truth labels and universe only); the first N eligible worlds from a prespecified seed sequence, with a maximum number of attempts; otherwise "not enough eligible worlds" and no confirmatory result; rejections, acceptance rate and selection effects reported; no imputation, no renormalization. **After blind review 1 (R1-17):** the minimum stays at one correct and one wrong claim per component and pass, never raised from development results; a descriptive ≥ 5/≥ 5 sensitivity analysis after the confirmatory run. **D2.5 decided (2026-11-30):** (a) one-sided one-sample t-tests at α = 0.05 on world-level values (H1 against 0.50; H2, H3 on paired differences; H2 descriptive since the revised D6); world-level paired bootstrap intervals with a one-sided 95% lower bound; shuffled arm = mean over a fixed P, seeds and results stored, Monte Carlo error assessed in development (since R1-4: P from theoretical bounds and plasmode simulations, never from real permutation AUCs); t-test validity checked by null simulations before confirmatory data; no change after results. D2 complete; the smallest AUC of interest moves to D5. **D2.2–D2.3 made operational after blind review 1 (R1-5, 2026-11-30):** initial facts μ > 0; score s(f) = max λ ∈ (0, 1] over first-stage closures, two independent computations; common universe with a zero-score invariant; OC = shared-PCM observed class (μ⁺ > 0), OR = same-polarity report in the evaluation fold, D = Derived / Other; D_derive rows only, D_validate unused; two mandatory verification tests |
-| D3 | how source degrees are cross-fitted | **decided (2026-11-30):** (a) two-fold cross-fitting by ground-atom clusters; each fold trains once and is evaluated once; M_w = mean of the two fold macro-AUCs; each evaluation fold eligible on its own; universe from the evaluation fold's relation evidence only; sources shared (structural coverage constraint if needed); one shared PCM fit as class context; R4 probability 0.25 per pass, 0.50 in at least one pass; unseen sources not tested. **Revised after blind review 1 (R1-2, 2026-11-30):** (a) the split isolates direct reports, not derived facts; claims can be scored in both passes; equal-reliability null family on the real pipeline before the freeze (Wilson upper bound of the H3 rejection rate ≤ 0.10, unit = a complete null experiment; failure blocks the freeze); safety-wall sensitivity (secondary); structural overlap diagnostics |
+| D3 | how source degrees are cross-fitted | **decided (2026-11-30):** (a) two-fold cross-fitting by ground-atom clusters; each fold trains once and is evaluated once; M_w = mean of the two fold macro-AUCs; each evaluation fold eligible on its own; universe from the evaluation fold's relation evidence only; sources shared (structural coverage constraint if needed); one shared PCM fit as class context; R4 probability 0.25 per pass, 0.50 in at least one pass; unseen sources not tested. **Revised after blind review 1 (R1-2, 2026-11-30):** (a) the split isolates direct reports, not derived facts; claims can be scored in both passes; equal-reliability null family on the real pipeline before the freeze (Wilson upper bound of the H3 rejection rate ≤ 0.10, unit = a complete null experiment; failure blocks the freeze); safety-wall sensitivity (secondary); structural overlap diagnostics. **After plasmode run 3 (author, 2026-12-01):** the equal-reliability null family is retired as a gate, since H3 is descriptive |
 | D4 | the independent world generator | **decided (2026-11-30):** (a) the present generator with new, prespecified, non-overlapping, previously unused seeds; an independent generator is deferred to v0.7 (§5, D4). **Density after blind review 1 (R1-7, 2026-11-30):** one m per world, m* = smallest m in {4, 5, 6, 8, 10, 12, 16} with median_w C_{w,A}(m) ≥ 5 and median_w C_{w,B}(m) ≥ 5; no grid extension; D5 redone after m is fixed |
-| D5 | the number of new worlds and the power calculation, including where its effect sizes come from (§7) | **D5.1 decided (2026-11-30):** (a) structural plasmode simulation with synthetic, arm-independent scores on development worlds; null and alternative regimes; fixed-sequence size and family-wise error checked; sensitivity ranges; N from a conservative prespecified scenario. **Revised after blind review 1 (R1-4):** strict performance redaction; real AUCs only transiently inside the sealed equal-reliability null-family runner, which releases only the aggregate H3 rejection rate, its Wilson upper bound and pass/fail. **D5.2 decided (2026-11-30):** δ1 = 0.056 (AUC 0.556, d ≈ 0.20), δ2 = δ3 = +0.020 macro-AUC; balanced and asymmetric component scenarios; design and interpretation targets only. **D5.3 decided (2026-11-30):** (a) N = smallest number of eligible worlds with P(R1 ∩ R2 ∩ R3) ≥ 0.80 (P(R1 ∩ R3) since the revised D6) at the smallest effects, under the conservative plasmode scenario, Monte Carlo uncertainty included; stepwise rejection and reach probabilities reported; over budget → more resources or an explicit lower target before the freeze. **D5.3 revised (author, 2026-12-01, plasmode question 2):** a two-scenario requirement, N₀ = max(N_H1, N_joint): H1-only power ≥ 0.80 at 0.556 (κ = 0, within-component score permutation) and P(R1 ∩ R3) ≥ 0.80 in the undiluted joint scenario at +0.020; it replaces the joint smallest-effect condition, and this is stated. **D5.4 decided (2026-11-30):** M = ⌈2N / p_L⌉ with p_L the one-sided 95% Wilson lower bound of the joint (both-fold) eligibility rate on development worlds; P(Binomial(M, p_L) ≥ N) reported; fewer than N eligible worlds → no verdict; formula, sample, p_L and M frozen before confirmatory generation. **Diagnostic extended after blind review 1 (R1-14):** P(Binomial(M, p) ≥ N) at p̂, p_L and p_L/2, the critical rate p* (exact binomial, root finding) and p*/p_L; M unchanged; no new threshold. **D5 complete** |
-| D6 | which arm results count as support for the hypothesis | **decided (2026-11-30):** (c) fixed-sequence test H1 → H2 → H3. **Revised after blind review 1 (R1-1, 2026-11-30):** (a) confirmatory H1 (E[AUC_L] > 0.50) → H3 (E[AUC_L − AUC_S] > 0, paired, shuffling randomness accounted for), one-sided α = 0.05 each, family-wise error controlled; H2 descriptive, no gate, reported per world and component as ΔH2 = ΔH3 + ΔHeterogeneity; the equal arm is a homogeneous-degree control with c = median of the training fold's learned degrees per pass (minimum and maximum as descriptive sensitivity); true arm a reference outside the sequence |
+| D5 | the number of new worlds and the power calculation, including where its effect sizes come from (§7) | **D5.1 decided (2026-11-30):** (a) structural plasmode simulation with synthetic, arm-independent scores on development worlds; null and alternative regimes; fixed-sequence size and family-wise error checked; sensitivity ranges; N from a conservative prespecified scenario. **Revised after blind review 1 (R1-4):** strict performance redaction; real AUCs only transiently inside the sealed equal-reliability null-family runner, which releases only the aggregate H3 rejection rate, its Wilson upper bound and pass/fail. **D5.2 decided (2026-11-30):** δ1 = 0.056 (AUC 0.556, d ≈ 0.20), δ2 = δ3 = +0.020 macro-AUC; balanced and asymmetric component scenarios; design and interpretation targets only. **D5.3 decided (2026-11-30):** (a) N = smallest number of eligible worlds with P(R1 ∩ R2 ∩ R3) ≥ 0.80 (P(R1 ∩ R3) since the revised D6) at the smallest effects, under the conservative plasmode scenario, Monte Carlo uncertainty included; stepwise rejection and reach probabilities reported; over budget → more resources or an explicit lower target before the freeze. **D5.3 revised (author, 2026-12-01, plasmode question 2):** a two-scenario requirement, N₀ = max(N_H1, N_joint): H1-only power ≥ 0.80 at 0.556 (κ = 0, within-component score permutation) and P(R1 ∩ R3) ≥ 0.80 in the undiluted joint scenario at +0.020; it replaces the joint smallest-effect condition, and this is stated. **D5.4 decided (2026-11-30):** M = ⌈2N / p_L⌉ with p_L the one-sided 95% Wilson lower bound of the joint (both-fold) eligibility rate on development worlds; P(Binomial(M, p_L) ≥ N) reported; fewer than N eligible worlds → no verdict; formula, sample, p_L and M frozen before confirmatory generation. **Diagnostic extended after blind review 1 (R1-14):** P(Binomial(M, p) ≥ N) at p̂, p_L and p_L/2, the critical rate p* (exact binomial, root finding) and p*/p_L; M unchanged; no new threshold. **D5 complete.** **After plasmode run 3 (author, 2026-12-01):** H1 the only confirmatory hypothesis; N_joint leaves the sample-size calculation; N₀ = N_H1 = 30, M₀ = 64 |
+| D6 | which arm results count as support for the hypothesis | **decided (2026-11-30):** (c) fixed-sequence test H1 → H2 → H3. **Revised after blind review 1 (R1-1, 2026-11-30):** (a) confirmatory H1 (E[AUC_L] > 0.50) → H3 (E[AUC_L − AUC_S] > 0, paired, shuffling randomness accounted for), one-sided α = 0.05 each, family-wise error controlled; H2 descriptive, no gate, reported per world and component as ΔH2 = ΔH3 + ΔHeterogeneity; the equal arm is a homogeneous-degree control with c = median of the training fold's learned degrees per pass (minimum and maximum as descriptive sensitivity); true arm a reference outside the sequence. **Revised after plasmode run 3 (author, 2026-12-01):** H1 the only confirmatory hypothesis; H3, the matched within-pair L–S comparison, descriptive with the K0 diagnostic curve, no p-value or rejection decision, no K0-corrected effect |
 
 The designer also fixes the following with a stated rationale, never from observed predictive performance. Each comes to
 the author before the freeze.
@@ -2170,7 +2324,8 @@ the author before the freeze.
 - **Controls and certification (R1-9; protocol rules 1.3, 1.5, 1.6, 1.15 and the checklist):**
   - **H1:** a reversal twin (1 − score within each component) must fail;
   - **H3:** the learned d_s assigned to the sources in reverse rank order must fail; the equal-reliability null family
-    (R1-2) shows H3's size on the real structure;
+    (R1-2) shows H3's size on the real structure; (after plasmode run 3, H3 is descriptive and R1-2 retired as a gate:
+    this control comes back to the author with the remaining R1-9 items);
   - **gate:** plus and minus worlds with synthetic correctness on real universe structures, judged by the same
     world-level t-test functions, certified with Truth_Gate as in v0.5;
   - **fidelity:** independent implementations, importing nothing from `tesaron.decoder`, `tesaron.encoder` or
