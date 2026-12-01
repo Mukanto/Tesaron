@@ -1091,21 +1091,289 @@ deferred to v0.7.**
                 d̃_s = (n_s − c̃_s + 1)/(n_s + 2), the S-12 formula. The blame rates are b_s = b̄_w · g_κ(e_s), with b̄_w =
                 Σ_s c_s / Σ_s n_s the world's real blame rate (truth-free anchor of the estimator noise and of the low-c_s
                 tail), e_s the source's error share on its training reports (from the labels), and g_κ normalized to mean
-                1. κ = 0: blame unrelated to accuracy (the H3 null); κ > 0: more blame for more errors.
+                1. κ = 0: blame unrelated to accuracy ~~(the H3 null)~~ (corrected, plasmode question 3: the
+                opportunity-conditional blame null, not identical with the H3 null); κ > 0: more blame for more errors.
+                - **Decided (author, 2026-12-01; plasmode question 3 of 3): option (i), the blame opportunity is the
+                  singly supplied training reports only.** (The author's first answer put both S-12 conditions into the
+                  opportunity; the designer showed that this gives M = C, so c̃_s = c_s and d̃_s = d_s for every κ: κ
+                  loses its effect and the plasmode's L arm becomes the real learned arm, which D5.1 and R1-4 forbid
+                  outside the null-family runner. The author corrected it.) The two conditions have different roles:
+                  (1) opportunity: the fact is supplied by that report alone; this sets the candidate pool of the
+                  synthetic blame mechanism; (2) actual implication: removing the report changes the conflict set; this
+                  sets which reports the real S-12 actually implicates.
+                  - **Definitions** (per training fold): n_s, all training reports of source s; M_s, the reports of s
+                    whose fact is supplied by that report alone; W_s, the reference-wrong reports in that pool; c_s, the
+                    reports the real S-12 implicates. M = Σ M_s, W = Σ W_s, C = Σ c_s. Invariants: 0 ≤ C ≤ M and, per
+                    source, c_s ≤ M_s; a violation fails the run. (Designer: M_s is computed with the frozen estimator's
+                    own supply count, so that the implicated reports lie in the pool by construction.)
+                  - **Order:** (1) M_s from the reporting structure only; (2) C from the real S-12 run; (3) the sealed
+                    runner reads the reference labels and computes W_s and W; (4) the synthetic blame draws. The pool is
+                    built independently of the truth labels.
+                  - **Model:** r = e^κ. Unsaturated: π₀ = C / (M + (r − 1)·W), π₁ = r·π₀; c̃_s = Binomial(M_s − W_s, π₀)
+                    + Binomial(W_s, π₁); Σ_s E[c̃_s] = C. C is the expected total to be kept, not a total fixed in every
+                    draw. d̃_s = (n_s − c̃_s + 1)/(n_s + 2) with the real n_s in the denominator (M_s and n_s are never
+                    confused: the first counts blame opportunities, the second the real report coverage of the S-12
+                    degree).
+                  - **Saturation (author's correction of the designer's wording):** saturation does not start merely
+                    because C > W; it starts when the requested π₁ would exceed 1. Unsaturated iff r·C/(M + (r − 1)·W) ≤ 1;
+                    saturated iff C > W and r > (M − W)/(C − W); then π₁ = 1 and π₀ = (C − W)/(M − W), and the expected
+                    total is again C. κ > 0 alone does not mean a saturated mechanism. κ sets the requested risk ratio;
+                    after saturation the realized risk ratio is bounded.
+                  - **Boundary cases:** M = 0: C must be 0, all synthetic blame counts 0. C = 0: π₀ = π₁ = 0. C = M: every
+                    opportunity is blamed, κ has no effect. W = 0: no wrong opportunity, κ cannot change the
+                    distribution; π₀ = C/M for every κ (π₁ is not used in that fold). C > W: saturation only from the
+                    threshold above. c_s > M_s: invariant violation, the run fails. M_s = 0: e_s is undefined, the source
+                    is outside the opportunity distribution and c̃_s = 0.
+                  - **g_κ in both regimes (author):** e_s = W_s/M_s, ē = W/M (weighted by M_s, not equal-weighted over
+                    sources); r_eff = π₁/π₀; g_κ^eff(e_s) = (1 + (r_eff − 1)·e_s) / (1 + (r_eff − 1)·ē). Unsaturated
+                    r_eff = e^κ; saturated, the bounded realized risk ratio. So b_s = (C/M)·g_κ^eff(e_s), and the
+                    two-binomial model and the g_κ notation agree in both regimes. (Designer's completion of the limits:
+                    π₀ = 0, i.e. κ = +∞ with C ≤ W, gives g^eff(e) = e/ē; C = 0 gives b_s = 0 whatever g.)
+                  - **Range:** κ ∈ [0, +∞]. κ = 0: correct and wrong opportunities blamed with the same probability C/M;
+                    κ > 0: the blame risk of wrong reports rises; κ = +∞: the highest possible concentration on wrong
+                    reports.
+                  - **κ = 0 is not identical with the H3 null (author).** At κ = 0, E[c̃_s]/n_s = (C/M)·(M_s/n_s): if the
+                    sources' opportunity rates M_s/n_s are related to their real reliability, the learned degrees can
+                    carry that structure. κ = 0 means no blame discrimination conditional on opportunity; the H3 null
+                    means that source identity carries no source-specific accuracy information once reporting
+                    opportunity and coverage are controlled. They are different hypotheses. Hence: κ = 0 is called the
+                    **opportunity-conditional blame null** in the plasmode; the statistical size of H3 is measured
+                    separately in the sealed R1-2 null family, where the differences in M_s/n_s and coverage are handled
+                    as prespecified strata. Otherwise the information carried by the opportunity structure could be read
+                    by mistake as the learning signal of the blame mechanism. (Designer's consequence: the plasmode's
+                    rejection rate of the H3 test at κ = 0 is reported under that name, not as the size of H3; the same
+                    holds for the family-wise error of H1 → H3 computed at κ = 0.)
+                  - **Accepted model limitation (author):** the independent-blame model does not reproduce all the
+                    internal dependences of the real S-12; a report's being wrong can affect the implication of a report
+                    that conflicts with it, while the two-binomial model treats reports as independent Bernoulli trials.
+                    The opportunity structure, the expected total blame and the per-source evidence distribution on the
+                    real opportunities are kept; the dependence between reports inside conflict sets is not. The
+                    world-level conservative variance scenario does not solve this automatically; the limitation stays
+                    among the methodological constraints of D5.
+                  - Author's verdict: "The first condition defines the opportunity pool, the second the actual choice of
+                    the real S-12. Combining them collapses the model; separating them gives κ a real control function."
+                    Together: λ_T controls the relation of class typicalities to truth, κ the blame risk of eligible
+                    reports by their truth status; the two mechanisms have separate null points, separate positive
+                    signals, and both are sealed.
               - *Class typicalities.* The real multiset of a world's typicality values is reassigned to its class units
                 through a latent variable whose association with the class atom's truth is a parameter λ (the D5.1
                 note: the pairing of real claims with real degree values is never kept, because that pairing is the real
                 AUC).
+                - **Decided (author, 2026-12-01; plasmode question 1 of 3): the reassignment function and its scope,
+                  option (a), the whole world.** Notation: the parameter is written λ_T, because λ already denotes the
+                  scoring cut level (R1-5).
+                  - Decision text: "Class typicalities are reassigned, for each simulated world, among all 60 class
+                    units according to the global ordering of Z scores built from their reference truth values. One
+                    independent noise vector is drawn per world, and the same reassignment is used in every evaluation
+                    fold. No within-entity stratification is applied. This choice removes, at λ_T = 0, the systematic
+                    pairing between the real typicality values and the claims. In exchange, the real entity-level
+                    class-typicality profiles are not kept; this limitation is stated explicitly in the interpretation
+                    of the D5 plasmode."
+                  - Mechanism: for each class unit u, Z_u = λ_T·T_u + ε_u, with T_u ∈ {0, 1} the reference truth of the
+                    class atom (read only inside the sealed runner) and ε_u ~ N(0, 1) independent. The units are sorted
+                    by Z, and the world's real typicality values, sorted, are assigned in the same order (the smallest
+                    Z takes the smallest value). The values stay positive, so the claim universe and the groups do not
+                    change. (At the v0.5 world size: 20 entities × 3 classes = 60 class units, all OC claims.)
+                  - Meaning: λ_T is the standardized separation of the latent Z between true and false class units (d′
+                    of the equal-variance binormal ROC model); AUC_Z = Φ(λ_T/√2), independent of the world's share of
+                    true class atoms, so λ_T has the same statistical meaning in every world. λ_T = 0: expected AUC
+                    0.50; λ_T > 0: true class claims take higher typicalities; λ_T → +∞: true class claims take the
+                    highest values. λ_T < 0: Z(−λ_T; T) = λ_T·(1 − T) + ε − λ_T, and a constant shift does not change the
+                    ordering, so −λ_T is the same mechanism with the truth labels flipped (false class claims take the
+                    higher values; λ_T → −∞: they take the highest). Whether negative values enter the allowed range
+                    is plasmode question 2.
+                  - Technical condition (author): if the real typicality values have no ties, their ordering keeps
+                    the ordering of Z exactly; with tied values the tie-aware AUC must account for the ties. The
+                    theoretical relation Φ(λ_T/√2) and the AUC computed in a finite sample are kept apart.
+                  - Two implementation safeguards (author): (1) the reassignment is made once per simulated world
+                    draw: one ε vector for the 60 units, the resulting assignment used unchanged in all four
+                    evaluation folds; no redraw per fold, which would change the design of shared PCM typicalities;
+                    (2) all 60 values are in one ordering pool: no grouping by entity, no stratification by base class,
+                    no other hidden constraint that narrows the scope of the reassignment.
+                  - Stated limitation (author): an entity can receive two high typicalities or none, so the real
+                    structure of within-entity class profiles is not kept. This can affect the structure of class
+                    claims formed by R1 derivations and of the derived claims of the D component. The conservative
+                    world-level variance scenario of D5 can take this variability into account, but it is not on its
+                    own evidence that structural realism is kept; it is recorded as an explicit limitation of the
+                    plasmode.
+                  - Author's reason: "First we must build a null point cleansed of the real pairing. Keeping the
+                    entity-level structure may look more realistic, but what we want to control here is exactly the
+                    learning signal independent of the pre-existing information that structure carries."
               - The equal arm uses c = median of d̃; the shuffled arm P permutations of d̃.
             - **Scenarios.** H3 boundary: κ = 0 at realistic levels. H1 boundary: scores permuted within each component
               with the tie multiplicities kept. Alternatives: κ and λ set so that the mean world-level Δ_H3 = 0.020 and the
               mean macro-AUC_L = 0.556 (if the agreement structure alone already exceeds 0.556, the lowest reachable value
-              is used and this is reported as a boolean). Conservative variance: a world-level random effect on κ that
-              doubles SD(Δ_H3,w) (R1-3, item 4); N₀ is read from this scenario (R1-3, item 6).
+              is used and this is reported as a boolean). Conservative variance: ~~a world-level random effect on κ that
+              doubles SD(Δ_H3,w)~~ the two-fold SD variance stress scenario for H3 (decided below, 2026-12-01) (R1-3,
+              item 4); ~~N₀~~ N_joint is read from this scenario (R1-3, item 6).
+              - **Decided (author, 2026-12-01; the conservative variance scenario): option (c), deviation doubling,
+                named the two-fold SD variance stress scenario for H3, not a world-level random effect on κ.** The need
+                is not to discover a new blame mechanism but to measure the joint H1 → H3 power and N_joint when the
+                prespecified SD(Δ_H3,w) doubles. The two-fold SD target of R1-3 is numeric, and there is no reliable
+                anchor for the real-world mechanism it would come from; (c) measures it without hiding the assumption
+                and applies the target exactly.
+                - Rejected (author): (a) the log-normal κ effect is more mechanistic and elegant, but (κ̄, τ) may fail
+                  to meet both the mean and the SD, and then the conservative scenario is undefined; (b) the two-point
+                  mixture sets a sharper heterogeneity assumption (no learning in some worlds, strong in others), and
+                  how much of the mixture goes to which worlds is a further model assumption; its "largest possible
+                  spread" claim should not be taken as certain without optimizing the reachable bounds of Δ(κ) and the
+                  mixture parameters explicitly. (a) and (b) stay out of the main power calculation, possible later
+                  mechanism studies.
+                - Why (c) (author): it applies the required variance stress directly; it keeps the standardized shape
+                  of the distribution, its skewness and kurtosis; macro_L stays fixed and the correlation of Δ and
+                  macro_L is kept, so the H1 gate behaves the same while H3's variance sensitivity is examined. Nuance:
+                  a t-test's power is not only mean and SD; shape and tails matter too; (c) changes only the scale,
+                  not the shape.
+                - **Transformation:** Δ^(2SD)_{w,b} = 0.020 + 2·(Δ_{w,b} − Δ̄_ref), with Δ_{w,b} the world-level values
+                  of the calibrated joint H1–H3 scenario and Δ̄_ref the mean of the calibrated reference (power) bank
+                  before the transformation (if that mean is exactly 0.020, this is the designer's formula).
+                - **Rules:** (1) the transformation is made once, before the N grid and the 2,000-experiment
+                  resampling start; no re-centering per N or per experiment. (2) The macro_L values used for H1 are
+                  not changed; the H1-only scenario and the π dilution are not affected. (3) The joint H1–H3 power
+                  curve is reported at 1× SD and at 2× SD; N_joint is read from the 2× SD curve. (4) Validity check:
+                  the implied shuffled-arm value AUC_S′ = macro_L − Δ^(2SD) must satisfy 0 ≤ AUC_S′ ≤ 1 in every world
+                  draw; violations are never clipped (clipping would change the mean, the SD and the shape); if there
+                  is a violation, (c) is described as a stress transformation at the level of the test statistic, not
+                  as a plasmode that produces realistic AUC pairs. (5) The hidden AUCs, the transformed Δ values and
+                  the intermediate values never leave the sealed boundary. (Designer's reading, author sees it: the
+                  outcome of check (4) is an open boolean, because it decides how the scenario is described.)
+                - **Honesty record (author):** this choice does not change the source-level g_κ blame mechanism (plasmode
+                  question 3); it builds an extra variance stress test around the world-level H3 differences that
+                  mechanism produces. The report must not say "world-level κ heterogeneity is modelled". Nor does the
+                  transformation model the real dependences inside reports or conflict sets; that the independent blame
+                  of single reports does not capture them is already an explicit limitation. The choice does not by
+                  itself settle D5.3's two-scenario rule: keeping the H1-only and joint H1–H3 requirements apart and
+                  N₀ = max(N_H1, N_joint) are revised explicitly in the preregistration (D5.3 as revised).
+                - Author's preference: "Instead of inventing a world mechanism the present evidence does not support,
+                  it applies the already accepted assumption 'the SD can double' directly, auditably and exactly."
+              - **Decided (author, 2026-12-01; plasmode question 2 of 3): option (c).** The H1-only power target and the
+                joint H1–H3 power target are two separate simulation conditions and are never presented as one joint
+                alternative.
+                - **Range:** λ_T ∈ [0, +∞] (λ_T = +∞: the true class units above the false ones, each group in ε order).
+                  Negative values are not in the main plasmode's parameter space. Reason (author): a negative λ_T is
+                  mathematically valid, but it builds a world in which class typicality systematically lifts wrong class
+                  claims; using it only to pull the positive ordering signal of the OR and D components down to a total
+                  macro-AUC of 0.556 tunes two opposite signals to cancel. The aim is to represent the smallest effect of
+                  interest, not to produce artificially reversed class evidence. The negative side may later be examined
+                  as a separate stress test.
+                - **Assumption of λ_T ≥ 0 (stated as a limitation):** the class evidence is at worst uninformative over
+                  the whole world. The mechanism has a partial reversal: a class atom true only through an R1 derivation
+                  takes its typicality from the features of the entity's base class, so it can be low. Whether this
+                  dominates over the whole world cannot be known without looking at the real pairing.
+                - **Joint H1–H3 scenario (no dilution):** λ_T ≥ 0; κ set for E[Δ_H3] = +0.020; π = 0; the undiluted L–S
+                  comparison that keeps the real H3 signal. If at λ_T = 0 the macro-AUC already exceeds 0.556, λ_T stays
+                  0, and the H1 target is then met as "at least 0.556", not exactly 0.556; this is recorded. If the H3
+                  target cannot be reached within κ's range, this is reported as a failure; the scores are never degraded
+                  to hit the target.
+                - **H1-only scenario (within-component score permutation, dilution π ∈ [0, 1]):** for each world,
+                  evaluation pass and component, the claim set stays fixed, the marginal distribution of the scores is
+                  kept, scores are reassigned only to other claims of the same component, the same claim indices and the
+                  same permutation are used in the L, S and E arms (and in every permutation of the S arm), and the
+                  permutation is not chosen by reference truth, source identity or score size. π = 0 keeps the original
+                  synthetic score–claim assignment; π = 1 reassigns each component's scores fully at random (expected
+                  component AUC 0.50, the H1 boundary already in the plan); intermediate values dilute the ordering
+                  signal gradually. The reassignment is bijective, so every arm's score multiset and tie distribution
+                  are kept. The size of the chosen subset and the rounding rule are fixed in advance.
+                  - *Designer's rule for the subset (author sees it before freeze):* a component with n claims in a fold
+                    gets k = ⌊π·n + 1/2⌋ claims, a uniformly random subset of size k drawn without replacement, and a
+                    uniformly random permutation of that subset (fixed points allowed, so at π = 1 the expected AUC is
+                    exactly 0.50); drawn once per simulated world draw, fold and component.
+                  - *Calibration (author):* κ = 0 (the source-specific learning contribution held at its null
+                    boundary); then λ_T and, if needed, π are set to reach E[macro-AUC_L] = 0.556, in a fixed order:
+                    (1) measure the starting value at λ_T = 0, π = 0; (2) if it is below 0.556, try to reach the target
+                    through non-negative λ_T; (3) if it is above 0.556, λ_T is fixed at 0 and π dilutes the score
+                    relation; (4) if the target is reachable, the calibration ends; (5) if not, the target is reported as
+                    failed, and the parameter range is never widened afterwards. The whole calibration stays in the
+                    sealed runner; π, λ_T and the intermediate AUCs never leave it.
+                - **N₀ = max(N_H1, N_joint)**, each from direct simulation (marginal powers are never multiplied):
+                  N_H1, the sample needed in the H1-only scenario at the 0.556 target; N_joint, the sample that meets
+                  P(R1 ∩ R3) ≥ 0.80 directly in the joint scenario.
+                  - What this does and does not show (author): "If the H1 macro-AUC in the joint scenario is above
+                    0.556, N_joint does not measure the power of the joint alternative in which exactly 0.556 and +0.020
+                    hold at the same time." It meets two separate requirements: (1) the H1 test has enough power at its
+                    smallest effect of interest; (2) the H1–H3 decision chain has enough power in the H3 alternative
+                    scenario. This is not a one-to-one repetition of the joint smallest-effect estimand of D5.3; a
+                    protocol that insists on both H1 = 0.556 and H3 = +0.020 in the same world would also have to show
+                    that this joint scenario is reachable, which option (c) alone does not guarantee. D5.3 is therefore
+                    restated as a two-scenario power requirement, and that it replaces the original joint condition is
+                    not hidden (D5.3 below).
+                  - *Designer's reading (author sees it):* the conservative variance scenario ~~(the random effect on κ
+                    that doubles SD(Δ_H3,w), R1-3 item 4)~~ (since 2026-12-01 the two-fold SD variance stress scenario for
+                    H3, R1-3 item 4) applies to the joint scenario, from which N_joint is read; the H1-only scenario is
+                    not affected by it.
+                - Author's reason: "We must not balance the architectural agreement effect artificially with reversed
+                  class evidence. Instead, we should build H1's smallest effect of interest in a separate controlled
+                  scenario and keep H3's source-specific signal in the undiluted joint scenario." This prevents both the
+                  negative-λ_T problem and the H1 and H3 calibrations spoiling each other; the limitation on the joint
+                  smallest-effect power stays visible in the preregistration text.
             - **Power and size.** N on a fixed grid {30, 40, …, 200}; 2,000 simulated experiments per N (Monte Carlo SE
               about 0.009 at a power of 0.80); P fixed for the plasmode at 100 permutations; N₀ = the smallest N whose
               lower 95% Monte Carlo bound of P(R1 ∩ R3) is ≥ 0.80; the sizes of the H1 and H3 t-tests at their
               boundaries and the family-wise error of H1 → H3 are reported.
+            - **Designer's plasmode procedure, DRAFT (2026-12-01; the author sees it before freeze; the conservative
+              variance scenario was decided by the author the same day: the two-fold SD variance stress scenario for
+              H3).** It implements plasmode questions 1–3 and the items above; nothing is coded before the author has
+              seen it.
+              - **Measured cost (timing only, development worlds 0–2, fold 0 of F = 4; no AUC, no label):** the frozen
+                max–min fixpoint takes 4–28 ms per arm and fold, the frozen cut sweep 78–243 ms, the S-12 estimator
+                0.3–2.9 s per training fold. One simulated world draw needs 4 folds × (L + E + P = 100 S arms) = 408
+                evaluations, about 2–11 s with the frozen fixpoint alone; 2,000 experiments over the N grid are out of
+                reach that way. Hence the compiled evaluation and the banks below.
+              - **Fixed real structure (computed once per world and fold by the sealed runner):** the training reports;
+                the real S-12 run (n_s, c_s, C); the supply counts of the frozen estimator (M_s); the evaluation reports
+                and the provenance of their relation units; the 60 class units with their typicality values; the claim
+                universe and the groups (from an evaluation at a constant support, legitimate because the universe does
+                not depend on the support, PLAN D2.3 C; the real learned support is never used for scores); the
+                reference labels (claim correctness, T_u, W_s), read only here.
+              - **Compiled max–min evaluation:** every support in (0, 1] gives the same initial fact set and therefore
+                the same closure and the same ground rule instances (the common-universe invariant), so the instances
+                are compiled once per world and fold and the fixpoint is evaluated vectorized over a batch of degree
+                vectors (L, E and the P = 100 S arms). **Exactness guard:** in every draw the L arm of every fold is
+                recomputed with the frozen `survival_fixpoint` and asserted equal (max and min only select values, so
+                equality is exact); the cut sweep is not run in the plasmode (its equality with the fixpoint is
+                asserted in every confirmatory evaluation).
+              - **One synthetic world draw:** ε (60 values) → typicalities (λ_T, question 1); per fold, one uniform per
+                opportunity report, a report blamed iff its uniform < π of its truth status (question 3; common random
+                numbers, monotone in π₀ and π₁) → c̃_s, d̃_s; E = the median of d̃ (the c rule); S = P permutations of
+                d̃; scores by the compiled evaluation; tie-aware AUC per arm and component; fold macro-AUCs; world
+                statistics = means over the four folds: macro_L and Δ_H3 = macro_L − (mean over the P permutations of
+                macro_S). H1-only: dilution after the scores (question 2), the subset order and permutation drawn per
+                fold and component; subsets nested in π (the first k claims of one random order).
+              - **Calibration:** per scenario a calibration bank of 20 draws per world (2,000 world draws) with common
+                random numbers fixed for the whole calibration; the target is the mean over all world draws. Bisection
+                on one parameter at a time, on a bounded scale: u = 1 − e^(−κ) ∈ [0, 1] (u = 1 is κ = +∞), A =
+                Φ(λ_T/√2) ∈ [0.5, 1] (A = 1 is λ_T = +∞), π ∈ [0, 1]. Reachability is decided at the end points first;
+                bisection stops when |mean − target| ≤ 0.0005 or after 40 halvings.
+                - Joint: (J1) λ_T = 0, solve κ for mean Δ_H3 = 0.020; if the mean at κ = +∞ is below 0.020, the H3
+                  target is unreachable (failure reported). (J2) if mean macro_L ≥ 0.556 at (κ, λ_T = 0), done ("at
+                  least 0.556"); otherwise an outer bisection on λ_T with κ re-solved at every step; if at λ_T = +∞
+                  the mean macro_L is still below 0.556, the H1 target of the joint scenario is unreachable (failure
+                  reported) and the scenario runs at λ_T = +∞.
+                - H1-only: the author's order (κ = 0; λ_T = 0, π = 0 start; λ_T if below; π if above).
+                - Opportunity-conditional blame null: κ = 0 at the joint scenario's λ_T, no calibration.
+                - H1 boundary: π = 1 applied to the H1-only draws.
+              - **Power banks:** fresh draws on separate seed streams, 500 per world and scenario (50,000 world draws),
+                held only in the sealed process's memory, never written.
+              - **Experiments:** for each N of G_N = {30, 40, …, 300} (extended from 200: resampling is cheap, and N at
+                +0.020 with a doubled SD may exceed 200), 2,000 experiments of N world draws (a world uniformly with
+                replacement from the 100, then a bank draw uniformly); H1: one-sided one-sample t-test of macro_L
+                against 0.50 at α = 0.05; H3, only after H1 is rejected: one-sided t-test of Δ_H3 against 0. Power =
+                share of experiments rejecting; its lower bound = the one-sided 95% Wilson bound. N_H1 = the smallest N
+                with the lower bound of P(R1) ≥ 0.80 in the H1-only scenario; N_joint = the same for P(R1 ∩ R3) in the
+                joint scenario under the two-fold SD variance stress transformation (applied once to the joint power
+                bank before the resampling; the 1× SD curve from the untransformed bank is reported too); N₀ =
+                max(N_H1, N_joint). If no N ≤ 300 meets a requirement, "> 300" is
+                reported and D5.3's budget rule applies (the author decides before freeze). The experiments reuse bank
+                draws, so the Wilson bound slightly understates the Monte Carlo error; this is stated.
+              - **Seeds (new range, unused in the repository):** numpy SeedSequence with entropy 760000 + i
+                (calibration) and 770000 + i (power banks) for world i, spawn keys (scenario index, draw index);
+                experiment resampling 780000.
+              - **Estimated cost (to be measured by the implementation before the real run; timing only):** the
+                compiled batch is expected at a few to a few tens of ms per fold, so one bank of 50,000 draws takes
+                about 0.5–2 hours on one core, the exactness guard about as much again; with 12 cores the whole
+                plasmode is expected within a few hours.
+              - **Outputs:** only the open outputs of the sealed decision (as extended), in one JSON; the process log
+                holds progress counters only.
             - **The redaction question (for the author first).** Because the real reporting structure and the real
               labels are kept, the plasmode's synthetic AUCs come close to the real architecture's ordering (the
               agreement effect of R1-1), even though no real learned degree is used. The design therefore runs the
@@ -1117,6 +1385,13 @@ deferred to v0.7.**
               - **Open outputs:** the provisional N₀; the joint power curve over the N grid; the H1 and H3 step powers;
                 the t-test sizes at the null boundaries; the Monte Carlo uncertainty; two booleans: is the H1 target 0.556
                 reachable, is the H3 target +0.020 reachable.
+                - **Extended (author, 2026-12-01, plasmode question 2):** open: N_H1, N_joint, N₀, the H1-only power
+                  curve, the joint H1–H3 power curve, the reachability booleans of the targets. Sealed: λ_T, π, κ, the
+                  intermediate and component AUCs, the calibration history. (Designer's reading: the step powers, the
+                  t-test sizes at the null boundaries and the Monte Carlo uncertainty listed above stay open.)
+                - **Extended (author, 2026-12-01, the variance stress scenario):** the joint power curve at 1× SD and at
+                  2× SD is open; the transformed Δ values stay sealed. (Designer's reading: the boolean of the AUC_S′
+                  validity check is open, because it decides how the scenario is described.)
               - **Sealed:** the synthetic AUCs (per world too); κ and λ; the per-source synthetic degrees; the calibration
                 history; the intermediate optimization results; the pairings of real claims with synthetic scores. No
                 intermediate AUC is written to a file or a log, or kept in an object the development runner can reach.
@@ -1125,7 +1400,9 @@ deferred to v0.7.**
                 defined in advance; the meaning of negative values is justified mathematically; the calibration never
                 changes parameters by hand to reach a target; if the target is unreachable within the allowed range, this
                 is reported as a failure and only the reachability is disclosed. At the H3 null κ = 0 exactly; the null
-                hypothesis is never changed by the calibration.
+                hypothesis is never changed by the calibration. (Refined, plasmode question 3: κ = 0 is the
+                opportunity-conditional blame null, not identical with the H3 null; H3's size is measured in the R1-2
+                null family.)
               - **Two purposes:** H1: the power of the ordinal test under nulls and alternatives built by within-component
                 permutation. H3: the power of the L–S difference through the source-level κ mechanism, with estimator
                 noise based on the real source structure; the c_s distribution and its low tail are kept. At the H3 null,
@@ -1298,6 +1575,20 @@ Designer's note on D5.1:
 - **Fixed after results.** The smallest effects of interest, the level, the test procedure and N do not change after
   the confirmatory results are seen.
 - **No hiding.** If the target power is not reached, this is not hidden by reporting only the marginal power for H1.
+- **Revised (author, 2026-12-01; plasmode question 2): a two-scenario power requirement.** This revision replaces the
+  original joint condition above ("both confirmatory hypotheses rejected at the smallest effects of interest", H1 at
+  0.556 and H3 at +0.020 together); the replacement is stated, not hidden.
+  - N₀ = max(N_H1, N_joint), each estimated by direct simulation; marginal powers are never multiplied.
+    - N_H1: the smallest N at which H1 has power ≥ 0.80 in the H1-only scenario at macro-AUC_L = 0.556 (κ = 0;
+      within-component score permutation π).
+    - N_joint: the smallest N with P(R1 ∩ R3) ≥ 0.80 in the undiluted joint scenario at E[Δ_H3] = +0.020 (λ_T ≥ 0,
+      π = 0).
+  - Limitation (author): if the H1 macro-AUC of the joint scenario is above 0.556, N_joint does not measure the power of
+    the joint alternative in which exactly 0.556 and +0.020 hold at the same time. The two requirements show that the
+    H1 test has enough power at its smallest effect of interest and that the H1–H3 decision chain has enough power in
+    the H3 alternative scenario. A protocol requiring both smallest effects in the same world would also have to show
+    that this joint scenario is reachable; the two-scenario design does not guarantee that.
+  - The Monte Carlo rule, the budget rule, "fixed after results" and "no hiding" above apply to both requirements.
 
 **D5.4, the maximum number of world-generation attempts (author, 2026-11-30): a formula on a conservative eligibility
 rate.**
@@ -1370,7 +1661,7 @@ before the freeze. Eligibility then narrows the estimand noticeably, and that sh
 | D2 | the primary measure and verdict rule: AUC or another ordinal measure; unit of inference; observed and derived statements; threshold | **D2.1 decided (2026-11-30):** (a) the world is the unit, one AUC per arm per world, equal weights, paired differences for H2 and H3, eligibility rule prespecified, pooled AUC only descriptive. **D2.2 decided (2026-11-30):** (c) three strata OC, OR, D assigned by direct evidence independently of degrees; equal-weight macro-AUC = (AUC_OC + AUC_OR + AUC_D)/3 for every arm and hypothesis; component AUCs always reported; weights never renormalized. **D2.3 decided (2026-11-30):** (c) common claim universe per world and evaluation partition, built from all evaluation evidence without the 0.50 threshold; score = unthresholded polarity-specific support (0 only without any support); contested atoms keep both claims; correctness from the reference world; groups by direct evidence; v0.5-compatible T-2 secondary with its own definitions. **D2.4 decided (2026-11-30):** (a) eligible if each of OC, OR and D has at least one correct and one wrong claim (truth labels and universe only); the first N eligible worlds from a prespecified seed sequence, with a maximum number of attempts; otherwise "not enough eligible worlds" and no confirmatory result; rejections, acceptance rate and selection effects reported; no imputation, no renormalization. **After blind review 1 (R1-17):** the minimum stays at one correct and one wrong claim per component and pass, never raised from development results; a descriptive ≥ 5/≥ 5 sensitivity analysis after the confirmatory run. **D2.5 decided (2026-11-30):** (a) one-sided one-sample t-tests at α = 0.05 on world-level values (H1 against 0.50; H2, H3 on paired differences; H2 descriptive since the revised D6); world-level paired bootstrap intervals with a one-sided 95% lower bound; shuffled arm = mean over a fixed P, seeds and results stored, Monte Carlo error assessed in development (since R1-4: P from theoretical bounds and plasmode simulations, never from real permutation AUCs); t-test validity checked by null simulations before confirmatory data; no change after results. D2 complete; the smallest AUC of interest moves to D5. **D2.2–D2.3 made operational after blind review 1 (R1-5, 2026-11-30):** initial facts μ > 0; score s(f) = max λ ∈ (0, 1] over first-stage closures, two independent computations; common universe with a zero-score invariant; OC = shared-PCM observed class (μ⁺ > 0), OR = same-polarity report in the evaluation fold, D = Derived / Other; D_derive rows only, D_validate unused; two mandatory verification tests |
 | D3 | how source degrees are cross-fitted | **decided (2026-11-30):** (a) two-fold cross-fitting by ground-atom clusters; each fold trains once and is evaluated once; M_w = mean of the two fold macro-AUCs; each evaluation fold eligible on its own; universe from the evaluation fold's relation evidence only; sources shared (structural coverage constraint if needed); one shared PCM fit as class context; R4 probability 0.25 per pass, 0.50 in at least one pass; unseen sources not tested. **Revised after blind review 1 (R1-2, 2026-11-30):** (a) the split isolates direct reports, not derived facts; claims can be scored in both passes; equal-reliability null family on the real pipeline before the freeze (Wilson upper bound of the H3 rejection rate ≤ 0.10, unit = a complete null experiment; failure blocks the freeze); safety-wall sensitivity (secondary); structural overlap diagnostics |
 | D4 | the independent world generator | **decided (2026-11-30):** (a) the present generator with new, prespecified, non-overlapping, previously unused seeds; an independent generator is deferred to v0.7 (§5, D4). **Density after blind review 1 (R1-7, 2026-11-30):** one m per world, m* = smallest m in {4, 5, 6, 8, 10, 12, 16} with median_w C_{w,A}(m) ≥ 5 and median_w C_{w,B}(m) ≥ 5; no grid extension; D5 redone after m is fixed |
-| D5 | the number of new worlds and the power calculation, including where its effect sizes come from (§7) | **D5.1 decided (2026-11-30):** (a) structural plasmode simulation with synthetic, arm-independent scores on development worlds; null and alternative regimes; fixed-sequence size and family-wise error checked; sensitivity ranges; N from a conservative prespecified scenario. **Revised after blind review 1 (R1-4):** strict performance redaction; real AUCs only transiently inside the sealed equal-reliability null-family runner, which releases only the aggregate H3 rejection rate, its Wilson upper bound and pass/fail. **D5.2 decided (2026-11-30):** δ1 = 0.056 (AUC 0.556, d ≈ 0.20), δ2 = δ3 = +0.020 macro-AUC; balanced and asymmetric component scenarios; design and interpretation targets only. **D5.3 decided (2026-11-30):** (a) N = smallest number of eligible worlds with P(R1 ∩ R2 ∩ R3) ≥ 0.80 (P(R1 ∩ R3) since the revised D6) at the smallest effects, under the conservative plasmode scenario, Monte Carlo uncertainty included; stepwise rejection and reach probabilities reported; over budget → more resources or an explicit lower target before the freeze. **D5.4 decided (2026-11-30):** M = ⌈2N / p_L⌉ with p_L the one-sided 95% Wilson lower bound of the joint (both-fold) eligibility rate on development worlds; P(Binomial(M, p_L) ≥ N) reported; fewer than N eligible worlds → no verdict; formula, sample, p_L and M frozen before confirmatory generation. **Diagnostic extended after blind review 1 (R1-14):** P(Binomial(M, p) ≥ N) at p̂, p_L and p_L/2, the critical rate p* (exact binomial, root finding) and p*/p_L; M unchanged; no new threshold. **D5 complete** |
+| D5 | the number of new worlds and the power calculation, including where its effect sizes come from (§7) | **D5.1 decided (2026-11-30):** (a) structural plasmode simulation with synthetic, arm-independent scores on development worlds; null and alternative regimes; fixed-sequence size and family-wise error checked; sensitivity ranges; N from a conservative prespecified scenario. **Revised after blind review 1 (R1-4):** strict performance redaction; real AUCs only transiently inside the sealed equal-reliability null-family runner, which releases only the aggregate H3 rejection rate, its Wilson upper bound and pass/fail. **D5.2 decided (2026-11-30):** δ1 = 0.056 (AUC 0.556, d ≈ 0.20), δ2 = δ3 = +0.020 macro-AUC; balanced and asymmetric component scenarios; design and interpretation targets only. **D5.3 decided (2026-11-30):** (a) N = smallest number of eligible worlds with P(R1 ∩ R2 ∩ R3) ≥ 0.80 (P(R1 ∩ R3) since the revised D6) at the smallest effects, under the conservative plasmode scenario, Monte Carlo uncertainty included; stepwise rejection and reach probabilities reported; over budget → more resources or an explicit lower target before the freeze. **D5.3 revised (author, 2026-12-01, plasmode question 2):** a two-scenario requirement, N₀ = max(N_H1, N_joint): H1-only power ≥ 0.80 at 0.556 (κ = 0, within-component score permutation) and P(R1 ∩ R3) ≥ 0.80 in the undiluted joint scenario at +0.020; it replaces the joint smallest-effect condition, and this is stated. **D5.4 decided (2026-11-30):** M = ⌈2N / p_L⌉ with p_L the one-sided 95% Wilson lower bound of the joint (both-fold) eligibility rate on development worlds; P(Binomial(M, p_L) ≥ N) reported; fewer than N eligible worlds → no verdict; formula, sample, p_L and M frozen before confirmatory generation. **Diagnostic extended after blind review 1 (R1-14):** P(Binomial(M, p) ≥ N) at p̂, p_L and p_L/2, the critical rate p* (exact binomial, root finding) and p*/p_L; M unchanged; no new threshold. **D5 complete** |
 | D6 | which arm results count as support for the hypothesis | **decided (2026-11-30):** (c) fixed-sequence test H1 → H2 → H3. **Revised after blind review 1 (R1-1, 2026-11-30):** (a) confirmatory H1 (E[AUC_L] > 0.50) → H3 (E[AUC_L − AUC_S] > 0, paired, shuffling randomness accounted for), one-sided α = 0.05 each, family-wise error controlled; H2 descriptive, no gate, reported per world and component as ΔH2 = ΔH3 + ΔHeterogeneity; the equal arm is a homogeneous-degree control with c = median of the training fold's learned degrees per pass (minimum and maximum as descriptive sensitivity); true arm a reference outside the sequence |
 
 The designer also fixes the following with a stated rationale, never from observed predictive performance. Each comes to
@@ -1389,7 +1680,8 @@ the author before the freeze.
   so exact equality (ε = 0) is well defined; the proposal comes to the author with the other items;
 - whether the shuffled arm's permutation space is restricted by reporting-opportunity or coverage strata (the author's
   condition for the symmetry argument of the assignment-sensitive mask; the confirmatory H3 currently permutes
-  uniformly among all sources);
+  uniformly among all sources); (author, 2026-12-01, plasmode question 3: in the R1-2 null family, the differences in
+  M_s/n_s, the blame-opportunity rate, and in coverage are handled as prespecified strata);
 - the implementation of the three runners that enforce the redaction boundary (§7; their interfaces are the author's,
   R1-5), with tests that the development runner cannot reach the AUC functions and that no log of the sealed runner
   holds an AUC value.
