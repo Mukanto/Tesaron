@@ -1,23 +1,27 @@
 """Calibration of the sealed plasmode (PLAN, implementation contract items 1 and 2). Label-free: the bank evaluator is injected.
 
-Targets (tolerance 0.0005 on the TARGET FUNCTION, not on the parameter): kappa through Delta_H3 = 0.020 (two-sided); the H1-only
-scenario through macro_L = 0.556 (two-sided, its own tolerance); the joint scenario's H1 condition is one-sided, macro_L >= 0.556,
-met by the smallest lambda_T that reaches it. One parameter is solved at a time on a bounded scale: u = 1 - e^(-kappa) in [0, 1],
+Targets (tolerances on the TARGET FUNCTION, not on the parameter; equal relative precision, author 2026-12-01 after run 1: 2.5% of
+each target's smallest effect of interest, TOL_H3 = 0.0005 and TOL_H1 = 0.0014): kappa through Delta_H3 = 0.020 (two-sided, TOL_H3);
+the H1-only scenario through macro_L = 0.556 (two-sided, TOL_H1); the joint scenario's H1 condition is one-sided, macro_L >= 0.556,
+met by the smallest lambda_T that reaches it (TOL_H1). Every step on a macro_L function (the A and pi pre-scans and midpoint checks,
+the inner one-sided solve, the precision rules, the K0 reference) uses TOL_H1; every step on the Delta_H3 path (the outer pre-scan,
+the bisection, the precision rule, the side thresholds 0.020 +- TOL_H3) uses TOL_H3. One parameter is solved at a time on a bounded scale: u = 1 - e^(-kappa) in [0, 1],
 A = Phi(lambda_T / sqrt 2) in [0.5, 1], pi in [0, 1].
 
 Before any bisection a monotonicity pre-scan runs on a fixed grid (u and pi in steps of 0.1, A in steps of 0.05): the target
-must be non-decreasing in u and A and non-increasing in pi; a reversal larger than the tolerance (against the running extreme
+must be non-decreasing in u and A and non-increasing in pi; a reversal larger than the step's tolerance (against the running extreme
 of the grid) makes calibration_valid false and nothing is solved. The end points must bracket the target, else target_reached is
 false and no parameter is forced (the range is never widened). Bisection runs in the first grid cell that brackets the target
 (at most 40 halvings, it stops when the value is within the tolerance AND the precision rule below holds at that midpoint, or can
-never hold at this bank size because 2 SE_w >= 0.0005; the stopping value is never loosened); every midpoint value must lie within
-its bracket's values +- 0.0005, else calibration_valid is false.
+never hold at this bank size because 2 SE_w >= the step's tolerance; the stopping value is never loosened); every midpoint value
+must lie within its bracket's values +- the step's tolerance, else calibration_valid is false.
 
-The calibration bank has B draws per world (20 -> 40 -> 80 -> 160, new draws extend the same seed streams, so earlier draws and
-the common random numbers are kept). At the solution |E_cal - target| + 2 SE_w <= 0.0005 is required, with
+The calibration bank has B draws per world (20 -> 40 -> 80 -> 160 -> 320 -> 640, new draws extend the same seed streams, so
+earlier draws and the common random numbers are kept). At the solution |E_cal - target| + 2 SE_w <= the target's tolerance is
+required, with
 SE_w = sqrt(sum_i s_i^2 / B) / n_worlds (s_i^2 the variance over world i's B draws); otherwise the bank grows and the calibration
-is rerun; not met at 160: calibration_precise is false. For the one-sided joint H1 condition the precision rule is
-E_cal - 2 SE_w >= 0.556 - 0.0005 (the power-bank verification threshold with a 2 SE margin). Exactness guard: the final point
+is rerun; not met at 640: calibration_precise is false (no growth beyond 640). For the one-sided joint H1 condition the precision
+rule is E_cal - 2 SE_w >= 0.556 - TOL_H1 (the power-bank verification threshold with a 2 SE margin) and E_cal >= 0.556. Exactness guard: the final point
 of a finished calibration is recomputed draw by draw with the frozen max-min fixpoint (`Bank.verify`).
 """
 
@@ -31,15 +35,18 @@ import numpy as np
 from audit.v06.plasmode.errors import PlasmodeError
 from audit.v06.plasmode.simulate import CAL_BASE, FrozenParams, Params, freeze
 
-__all__ = ["A_GRID", "Bank", "CalResult", "H1_TARGET", "H3_TARGET", "K0Reference", "PI_GRID", "SIDES", "SIZES", "Solve", "TOL",
-           "U_GRID", "calibrate_h", "calibrate_joint", "k0_reference", "run_with_growth", "solve"]
+__all__ = ["A_GRID", "Bank", "CalResult", "H1_TARGET", "H3_TARGET", "K0Reference", "PI_GRID", "SIDES", "SIZES", "Solve",
+           "TOL_H1", "TOL_H3", "U_GRID", "calibrate_h", "calibrate_joint", "k0_reference", "run_with_growth", "solve"]
 
-TOL = 0.0005
+# Equal relative calibration precision (PLAN, "Decided (author, 2026-12-01, after run 1): equal relative calibration precision"):
+# the tolerance of a target is 2.5% of its smallest effect of interest.
+TOL_H3 = 0.0005  # = 0.025 * 0.020, the H3 smallest effect of interest
+TOL_H1 = 0.0014  # = 0.025 * (0.556 - 0.500) = 0.025 * 0.056, the H1 smallest effect of interest above AUC 0.50
 H1_TARGET, H3_TARGET = 0.556, 0.020
 U_GRID = tuple(k / 10 for k in range(11))
 PI_GRID = U_GRID
 A_GRID = tuple(0.5 + 0.05 * k for k in range(11))
-SIZES = (20, 40, 80, 160)
+SIZES = (20, 40, 80, 160, 320, 640)
 MAX_HALVINGS = 40
 SIDES = ("below", "above", "not_applicable", "indeterminate", "not_evaluated_h1_gate")  # the codes of h3_unreachable_side
 
@@ -54,10 +61,14 @@ class Solve:
     value: float | None
 
 
-def solve(f_grid, f, grid, target: float, increasing: bool = True, one_sided: bool = False, tol: float = TOL,
-          max_halvings: int = MAX_HALVINGS, accept=None) -> Solve:
+def solve(f_grid, f, grid, target: float, *, tol: float, increasing: bool = True, one_sided: bool = False,
+          max_halvings: int = MAX_HALVINGS, accept=None, band: float | None = None) -> Solve:
     """Solve f(x) = target on `grid` by the pre-scan plus bisection described in the module docstring.
 
+    `tol` is the tolerance of this step's target (TOL_H1 for a macro_L function, TOL_H3 for the Delta_H3 path; no default).
+    `band` (one-sided only; default `tol`) is the search resolution: the one-sided solve stops at the first x with
+    target <= f(x) <= target + band. It is a resolution, not a precision requirement: the joint scenario's inner H1 solve uses
+    band = TOL_H3 so that lambda*(u) does not wander inside the wider H1 band from one u to the next (designer, before run 2).
     `f_grid(grid)` returns the values on the whole grid (the pre-scan), `f(x)` one value. one_sided (increasing only): the
     smallest x with f(x) >= target (x = grid[0] if it already is). `accept(x, value)`, if given, is a further condition on a
     two-sided bisection midpoint that is already within the tolerance (the calibration's precision rule: bisection keeps halving
@@ -66,6 +77,7 @@ def solve(f_grid, f, grid, target: float, increasing: bool = True, one_sided: bo
         raise ValueError("one-sided solving is for non-decreasing functions")
     sign = 1.0 if increasing else -1.0
     t = sign * target
+    stop_band = tol if band is None else band
     vals = [sign * float(v) for v in f_grid(list(grid))]
     run = -math.inf
     for v in vals:
@@ -79,7 +91,7 @@ def solve(f_grid, f, grid, target: float, increasing: bool = True, one_sided: bo
             return Solve(False, True, False, None, None)
         for k, v in enumerate(vals):
             if v >= t:
-                if k == 0 or v - t <= tol:
+                if k == 0 or v - t <= stop_band:
                     return Solve(True, True, True, grid[k], sign * v)
                 cell = k
                 break
@@ -108,7 +120,7 @@ def solve(f_grid, f, grid, target: float, increasing: bool = True, one_sided: bo
             if fm >= t:
                 hi, fhi = mid, fm
                 last = (hi, fhi)
-                if fm - t <= tol:
+                if fm - t <= stop_band:
                     return Solve(True, True, True, hi, sign * fm)
             else:
                 lo, flo = mid, fm
@@ -124,6 +136,11 @@ def solve(f_grid, f, grid, target: float, increasing: bool = True, one_sided: bo
 
 
 # ============================================================================================================== the bank
+def _on_grids(params) -> bool:
+    """Is the point on the fixed pre-scan grids (u, A and pi each a grid value)?"""
+    return all(any(abs(x - g) < 1e-12 for g in grid) for x, grid in zip(params, (U_GRID, A_GRID, PI_GRID)))
+
+
 class Bank:
     """Per-draw statistics of one scenario's calibration bank, cached by parameters. `evaluator.evaluate(base, scenario,
     params, d0, d1, need_delta, guard)` returns an array (n_worlds, d1 - d0, 2) (macro_L, Delta_H3)."""
@@ -135,8 +152,13 @@ class Bank:
         self._cache: dict = {}
 
     def grow(self, size: int) -> None:
+        """Grow to `size` draws per world (the same seed streams are extended; earlier draws are kept). The cache keeps the points
+        on the fixed pre-scan grids, which every rerun revisits; the bisection points of the previous size are dropped (they are
+        not revisited and a bank of 640 draws per world is about 1 MB per point)."""
         if size < self.size:
             raise PlasmodeError("a calibration bank never shrinks")
+        if size > self.size:
+            self._cache = {k: v for k, v in self._cache.items() if _on_grids(k[0])}
         self.size = size
 
     def values(self, params: Params, need_delta: bool) -> np.ndarray:
@@ -201,7 +223,7 @@ class CalResult:
     k0: K0Reference | None = None
 
 
-def _precise_two_sided(bank: Bank, params: Params, k: int, target: float, tol: float = TOL) -> bool:
+def _precise_two_sided(bank: Bank, params: Params, k: int, target: float, tol: float) -> bool:
     return abs(bank.mean(params, k) - target) + 2.0 * bank.se_w(params, k) <= tol
 
 
@@ -212,8 +234,9 @@ def _refinable(bank: Bank, params: Params, k: int, target: float, tol: float):
     return se2 >= tol or abs(bank.mean(params, k) - target) + se2 <= tol
 
 
-def calibrate_h(bank: Bank, h1_target: float = H1_TARGET, tol: float = TOL) -> CalResult:
-    """H1-only scenario (kappa = 0): macro_L = 0.556 within the tolerance by lambda_T (start below) or by pi (start above)."""
+def calibrate_h(bank: Bank, h1_target: float = H1_TARGET, tol_h1: float = TOL_H1) -> CalResult:
+    """H1-only scenario (kappa = 0): macro_L = 0.556 within tol_h1 by lambda_T (start below) or by pi (start above)."""
+    tol = tol_h1
     start = Params(0.0, 0.5, 0.0)
     f0 = bank.macro(start)
     if abs(f0 - h1_target) <= tol and _refinable(bank, start, 0, h1_target, tol):
@@ -238,11 +261,12 @@ def calibrate_h(bank: Bank, h1_target: float = H1_TARGET, tol: float = TOL) -> C
     return CalResult(flags, params, precise, freeze(params) if precise["h1"] else None)
 
 
-def k0_reference(bank: Bank, inner, h1_target: float = H1_TARGET, tol: float = TOL) -> K0Reference:
+def k0_reference(bank: Bank, inner, h1_target: float = H1_TARGET, tol_h1: float = TOL_H1) -> K0Reference:
     """The K0 reference of the `above` case. `inner` = (A*, Solve) of the inner one-sided solve at u = 0. The solve must be
     reached and valid and precise at (u = 0, A*): E - 2 SE_w >= h1_target - tol and E >= h1_target; then the guarded
     recomputation (`Bank.verify`) and the frozen parameter object (kappa = 0, lambda*(0), pi = 0). An unreached solve is
     `not_run_h1_gate`; an invalid or imprecise one is `not_run`."""
+    tol = tol_h1
     a_star, res = inner
     if not res.valid:
         return K0Reference("not_run", {"target_reached": None, "calibration_valid": False, "calibration_precise": None})
@@ -267,16 +291,18 @@ def _monotone(vals, tol: float) -> bool:
     return True
 
 
-def calibrate_joint(bank: Bank, h1_target: float = H1_TARGET, h3_target: float = H3_TARGET, tol: float = TOL) -> CalResult:
+def calibrate_joint(bank: Bank, h1_target: float = H1_TARGET, h3_target: float = H3_TARGET, tol_h1: float = TOL_H1,
+                    tol_h3: float = TOL_H3) -> CalResult:
     """Joint scenario, nested: for a kappa candidate lambda*(kappa) = 0 if macro_L(kappa, 0) >= 0.556, else the smallest lambda_T
     reaching it (inner solve on A), +infinity if even that does not reach it; the path D(kappa) = Delta_H3(kappa, lambda*(kappa))
     is solved for 0.020 on the u grid; both conditions are evaluated again at the end.
 
     The side of an unreachable H3 target is classified first, in this order (PLAN, "Designer's operationalization"): (1) the H1
     gate: an unreached inner solve at any u of the grid is `not_evaluated_h1_gate`, an invalid one `indeterminate`; (2) the
-    monotonicity of D along the grid, else `indeterminate`; (3) the end points with a precision margin: D(0) - 2 SE_w > target +
-    tol is `above`, D(1) + 2 SE_w < target - tol is `below`, D(0) <= target + tol and D(1) >= target - tol is reachable
-    (`not_applicable`; the bisection and the precision rule follow), anything else is ambiguous (the caller grows the bank)."""
+    monotonicity of D along the grid (tol_h3), else `indeterminate`; (3) the end points with a precision margin: D(0) - 2 SE_w >
+    target + tol_h3 is `above`, D(1) + 2 SE_w < target - tol_h3 is `below`, D(0) <= target + tol_h3 and D(1) >= target - tol_h3 is
+    reachable (`not_applicable`; the bisection and the precision rule follow), anything else is ambiguous (the caller grows the
+    bank). Every step on a macro_L function (the inner solve, the H1 precision, the K0 reference) uses tol_h1."""
     inner: dict = {}
 
     def lam_star(u: float):
@@ -285,7 +311,7 @@ def calibrate_joint(bank: Bank, h1_target: float = H1_TARGET, h3_target: float =
                 inner[u] = (0.5, Solve(True, True, True, 0.5, None))
             else:
                 res = solve(lambda g: [bank.macro(Params(u, a, 0.0)) for a in g], lambda a: bank.macro(Params(u, a, 0.0)),
-                            A_GRID, h1_target, increasing=True, one_sided=True, tol=tol)
+                            A_GRID, h1_target, increasing=True, one_sided=True, tol=tol_h1, band=tol_h3)
                 inner[u] = (res.x if (res.reached and res.valid) else 1.0, res)
         return inner[u]
 
@@ -307,25 +333,25 @@ def calibrate_joint(bank: Bank, h1_target: float = H1_TARGET, h3_target: float =
                          side="indeterminate")
     # (2) monotonicity of the path along u
     vals = [path(u) for u in U_GRID]
-    if not _monotone(vals, tol):
+    if not _monotone(vals, tol_h3):
         return CalResult({"h3": {"target_reached": None, "calibration_valid": False}, "h1": dict(undetermined)}, None, None,
                          side="indeterminate")
     # (3) the end points with a precision margin
     se0 = bank.se_w(Params(U_GRID[0], lam_star(U_GRID[0])[0], 0.0), 1)
     se1 = bank.se_w(Params(U_GRID[-1], lam_star(U_GRID[-1])[0], 0.0), 1)
-    upper, lower = h3_target + tol, h3_target - tol
+    upper, lower = h3_target + tol_h3, h3_target - tol_h3
     not_reached = {"target_reached": False, "calibration_valid": True}
     if vals[0] - 2.0 * se0 > upper:
         return CalResult({"h3": dict(not_reached), "h1": dict(undetermined)}, None, None, side="above",
-                         k0=k0_reference(bank, lam_star(U_GRID[0]), h1_target, tol))
+                         k0=k0_reference(bank, lam_star(U_GRID[0]), h1_target, tol_h1))
     if vals[-1] + 2.0 * se1 < lower:
         return CalResult({"h3": dict(not_reached), "h1": dict(undetermined)}, None, None, side="below")
     if not (vals[0] <= upper and vals[-1] >= lower):
         return CalResult({"h3": {"target_reached": None, "calibration_valid": True}, "h1": dict(undetermined)}, None, None,
                          ambiguous=True)
     # reachable: the bisection and the precision rule as before
-    outer = solve(lambda g: [path(u) for u in g], path, U_GRID, h3_target, increasing=True, tol=tol,
-                  accept=lambda u, v: _refinable(bank, Params(u, lam_star(u)[0], 0.0), 1, h3_target, tol))
+    outer = solve(lambda g: [path(u) for u in g], path, U_GRID, h3_target, increasing=True, tol=tol_h3,
+                  accept=lambda u, v: _refinable(bank, Params(u, lam_star(u)[0], 0.0), 1, h3_target, tol_h3))
     flags = {"h3": {"target_reached": outer.reached, "calibration_valid": outer.valid}}
     if not (outer.reached and outer.valid):
         flags["h1"] = {"target_reached": False, "calibration_valid": False}
@@ -335,14 +361,21 @@ def calibrate_joint(bank: Bank, h1_target: float = H1_TARGET, h3_target: float =
     params = Params(u_star, a_star, 0.0)
     flags["h1"] = {"target_reached": bool(inner_res.reached), "calibration_valid": bool(inner_res.valid)}
     # final step: both conditions again at (kappa*, lambda*(kappa*))
-    h3_ok = _precise_two_sided(bank, params, 1, h3_target, tol)
-    h1_ok = (bank.macro(params) - 2.0 * bank.se_w(params, 0) >= h1_target - tol) and bank.macro(params) >= h1_target
+    h3_ok = _precise_two_sided(bank, params, 1, h3_target, tol_h3)
+    h1_ok = (bank.macro(params) - 2.0 * bank.se_w(params, 0) >= h1_target - tol_h1) and bank.macro(params) >= h1_target
     all_flags = all(v for t in flags.values() for v in t.values())
     precise = {"h3": bool(h3_ok), "h1": bool(h1_ok)}
     if all_flags and all(precise.values()):
         bank.verify(params, True)
         return CalResult(flags, params, precise, freeze(params), side="not_applicable")
     return CalResult(flags, params if all_flags else None, precise if all_flags else None, side="not_applicable")
+
+
+def _k0_imprecise(result: CalResult) -> bool:
+    """An `above` classification whose K0 reference was reached and valid but not precise: the bank grows (same rule)."""
+    k0 = result.k0
+    return (result.side == "above" and k0 is not None and k0.status == "not_run"
+            and k0.flags.get("calibration_valid") is True and k0.flags.get("calibration_precise") is False)
 
 
 def run_with_growth(bank: Bank, driver, sizes=SIZES) -> tuple:
@@ -355,6 +388,8 @@ def run_with_growth(bank: Bank, driver, sizes=SIZES) -> tuple:
         bank.grow(size)
         result = driver(bank)
         if result.ambiguous:
+            continue
+        if _k0_imprecise(result):  # the K0 reference of the `above` case follows the same growth rule (designer, before run 2)
             continue
         if result.precise is None or all(result.precise.values()):
             return result, size

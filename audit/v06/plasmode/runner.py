@@ -52,7 +52,8 @@ class Config:
     quick: bool
     h1_target: float = CAL.H1_TARGET  # the design targets; only the tests of the machinery on toy structures change them
     h3_target: float = CAL.H3_TARGET
-    tol: float = CAL.TOL
+    tol_h1: float = CAL.TOL_H1
+    tol_h3: float = CAL.TOL_H3
 
 
 FULL = Config(n_worlds=100, cal_sizes=CAL.SIZES, power_draws=BK.BANK_DRAWS, n_experiments=EXP.N_EXPERIMENTS,
@@ -107,9 +108,9 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
     # ------------------------------------------------------------------------------------------------- calibrations
     cal_ev = _Counting(pool, "calibration evaluations")
     res_j, _ = CAL.run_with_growth(CAL.Bank(cal_ev, SCENARIO["J"], cfg.cal_sizes[0]),
-                                   lambda b: CAL.calibrate_joint(b, cfg.h1_target, cfg.h3_target, cfg.tol), cfg.cal_sizes)
+                                   lambda b: CAL.calibrate_joint(b, cfg.h1_target, cfg.h3_target, cfg.tol_h1, cfg.tol_h3), cfg.cal_sizes)
     res_h, _ = CAL.run_with_growth(CAL.Bank(cal_ev, SCENARIO["H"], cfg.cal_sizes[0]),
-                                   lambda b: CAL.calibrate_h(b, cfg.h1_target, cfg.tol), cfg.cal_sizes)
+                                   lambda b: CAL.calibrate_h(b, cfg.h1_target, cfg.tol_h1), cfg.cal_sizes)
     flags = {"J": _flags(res_j, ("h3", "h1")), "H": _flags(res_h, ("h1",)),
              "K0": {"h1": {"target_reached": None, "calibration_valid": None, "calibration_precise": None, "verified": None}}}
     side = res_j.side if res_j.side in CAL.SIDES else "indeterminate"
@@ -124,7 +125,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
     scenarios_run = {name: False for name in SCENARIO}
     if res_j.frozen is not None:
         banks["J"] = BK.generate_power_bank(pb_ev, "J", res_j.frozen, cfg.power_draws, True)
-        for t, ok in BK.verify_j(banks["J"], cfg.h1_target, cfg.h3_target, cfg.tol).items():
+        for t, ok in BK.verify_j(banks["J"], cfg.h1_target, cfg.h3_target, cfg.tol_h1, cfg.tol_h3).items():
             flags["J"][t]["verified"] = ok
         banks["K0"] = BK.generate_power_bank(pb_ev, "K0", BK.derive_k0(res_j.frozen), cfg.power_draws, True)
         scenarios_run.update(J=True, K0=True)
@@ -135,7 +136,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         flags["K0"]["h1"].update({k: k0.flags[k] for k in ("target_reached", "calibration_valid", "calibration_precise")})
         if k0.frozen is not None:
             banks["K0"] = BK.generate_power_bank(pb_ev, "K0", k0.frozen, cfg.power_draws, True)
-            flags["K0"]["h1"]["verified"] = BK.verify_k0(banks["K0"], cfg.h1_target, cfg.tol)
+            flags["K0"]["h1"]["verified"] = BK.verify_k0(banks["K0"], cfg.h1_target, cfg.tol_h1)
             k0_released = bool(flags["K0"]["h1"]["verified"])  # the curves are released only if verified; never an N
             scenarios_run["K0"] = True
     elif side == "not_evaluated_h1_gate" and res_j.k0 is not None:  # the H1 condition fails at kappa = 0: K0 cannot run
@@ -143,7 +144,7 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         flags["K0"]["h1"].update({k: res_j.k0.flags[k] for k in ("target_reached", "calibration_valid", "calibration_precise")})
     if res_h.frozen is not None:
         banks["H"] = BK.generate_power_bank(pb_ev, "H", res_h.frozen, cfg.power_draws, False)
-        flags["H"]["h1"]["verified"] = BK.verify_h(banks["H"], cfg.h1_target, cfg.tol)["h1"]
+        flags["H"]["h1"]["verified"] = BK.verify_h(banks["H"], cfg.h1_target, cfg.tol_h1)["h1"]
         banks["HB"] = BK.generate_power_bank(pb_ev, "HB", BK.derive_hb(res_h.frozen), cfg.power_draws, False)
         scenarios_run.update(H=True, HB=True)
     timing["power_banks"] = round(time.perf_counter() - mark, 1)
@@ -206,8 +207,9 @@ def run_plasmode(pool, cfg: Config, t0: float | None = None) -> dict:
         "omega": OMEGA,
         "n_folds": N_FOLDS,
         "n_worlds": pool.n_worlds,
-        "sizes": {"calibration_bank_start": cfg.cal_sizes[0], "power_bank_draws": cfg.power_draws, "n_perm": N_PERM,
-                  "experiments_per_N": n_exp, "grid_N": list(grid)},
+        "sizes": {"calibration_bank_start": cfg.cal_sizes[0], "calibration_bank_max": cfg.cal_sizes[-1],
+                  "power_bank_draws": cfg.power_draws, "n_perm": N_PERM, "experiments_per_N": n_exp, "grid_N": list(grid),
+                  "tolerance_h1": cfg.tol_h1, "tolerance_h3": cfg.tol_h3},
         "seeds": {"calibration_base": CAL_BASE, "power_base": POWER_BASE, "experiment_base": EXP.EXP_BASE,
                   "world_base": SEEDS.WORLD_BASE, "enc_base": SEEDS.ENC_BASE, "split_base": SEEDS.SPLIT_BASE},
         "flags": flags,

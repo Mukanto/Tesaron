@@ -15,7 +15,7 @@ from audit.v06.plasmode.pool import LocalPool
 from tests.test_v06_plasmode_common import toy_builder
 
 TOY = RUN.Config(n_worlds=6, cal_sizes=(10, 20), power_draws=40, n_experiments=100, n_grid=(30, 35, 40), quick=False,
-                 h1_target=0.58, h3_target=0.034, tol=0.03)
+                 h1_target=0.58, h3_target=0.034, tol_h1=0.03, tol_h3=0.03)
 
 
 def quiet(fn, *args, **kw):
@@ -32,9 +32,9 @@ def toy_pool(n=6):
 class ConfigTests(unittest.TestCase):
     def test_the_full_and_quick_configurations_are_the_contract_ones(self):
         f, q = RUN.FULL, RUN.QUICK
-        self.assertEqual((f.n_worlds, f.cal_sizes, f.power_draws, f.n_experiments), (100, (20, 40, 80, 160), 500, 2000))
+        self.assertEqual((f.n_worlds, f.cal_sizes, f.power_draws, f.n_experiments), (100, (20, 40, 80, 160, 320, 640), 500, 2000))
         self.assertEqual(f.n_grid, tuple(range(30, 305, 5)))
-        self.assertEqual((f.h1_target, f.h3_target, f.tol), (0.556, 0.020, 0.0005))
+        self.assertEqual((f.h1_target, f.h3_target, f.tol_h1, f.tol_h3), (0.556, 0.020, 0.0014, 0.0005))
         self.assertEqual((q.n_worlds, q.cal_sizes, q.power_draws, q.n_experiments, q.n_grid, q.quick),
                          (2, (2,), 4, 20, (30, 35), True))
 
@@ -115,7 +115,7 @@ class EndToEndTests(unittest.TestCase):
 class QuickDocumentTests(unittest.TestCase):
     def test_the_quick_document_omits_curve_values_and_ns(self):
         quick = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=True,
-                           h1_target=0.58, h3_target=0.034, tol=0.01)
+                           h1_target=0.58, h3_target=0.034, tol_h1=0.01, tol_h3=0.01)
         doc, _ = quiet(RUN.run_plasmode, toy_pool(), quick)
         validate_output(doc)
         for key in ("curves", "N", "monotone_within_mc", "lcb_threshold", "decision_rule"):
@@ -128,7 +128,7 @@ class QuickDocumentTests(unittest.TestCase):
 class FailureTests(unittest.TestCase):
     def test_unreachable_targets_give_false_flags_no_power_bank_and_no_n(self):
         cfg = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=False,
-                         h1_target=0.95, h3_target=0.5, tol=0.01)
+                         h1_target=0.95, h3_target=0.5, tol_h1=0.01, tol_h3=0.01)
         doc, _ = quiet(RUN.run_plasmode, toy_pool(), cfg)
         validate_output(doc)
         self.assertFalse(doc["reachable_H1_target"])

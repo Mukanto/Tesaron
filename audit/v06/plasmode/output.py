@@ -22,7 +22,8 @@ from audit.v06.allowlist import OutputRefused, validate
 __all__ = ["ALLOWED_KEYS", "CONSTANT_STRINGS", "K0_LABEL", "OutputRefused", "progress", "stop", "validate_output", "write_output"]
 
 ALLOWED_KEYS = frozenset({
-    "study", "quick", "sealed", "world_m", "omega", "n_folds", "n_worlds", "sizes", "calibration_bank_start", "power_bank_draws",
+    "study", "quick", "sealed", "world_m", "omega", "n_folds", "n_worlds", "sizes", "calibration_bank_start", "calibration_bank_max", "tolerance_h1", "tolerance_h3",
+    "power_bank_draws",
     "n_perm", "experiments_per_N", "grid_N", "seeds", "calibration_base", "power_base", "experiment_base", "world_base",
     "enc_base", "split_base", "flags", "J", "H", "h1", "h3", "target_reached", "calibration_valid", "calibration_precise",
     "verified", "reachable_H1_target", "reachable_H3_target", "auc_s_prime_valid", "N", "N_H1", "N_joint", "N0", "status",

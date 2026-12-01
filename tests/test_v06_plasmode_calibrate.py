@@ -10,7 +10,8 @@ import numpy as np
 
 from audit.v06.plasmode import calibrate as CAL
 from audit.v06.plasmode.banks import (derive_hb, derive_k0, generate_power_bank, variance_stress, verify_h, verify_j)
-from audit.v06.plasmode.calibrate import A_GRID, PI_GRID, TOL, U_GRID, Bank, calibrate_h, calibrate_joint, run_with_growth, solve
+from audit.v06.plasmode.calibrate import (A_GRID, PI_GRID, TOL_H1, TOL_H3, U_GRID, Bank, calibrate_h, calibrate_joint,
+                                           run_with_growth, solve)
 from audit.v06.plasmode.errors import PlasmodeError
 from audit.v06.plasmode.simulate import FrozenParams, Params, freeze
 
@@ -40,8 +41,12 @@ def f_delta(p):  # grows with u; a little with A
     return 0.045 * p.u + 0.004 * (p.A - 0.5)
 
 
+TOL = TOL_H3  # the solver tests use the 0.0005 band
+
+
 class SolveTests(unittest.TestCase):
     def run_solve(self, f, grid, target, **kw):
+        kw.setdefault("tol", TOL)
         return solve(lambda g: [f(x) for x in g], f, grid, target, **kw)
 
     def test_increasing_two_sided_bisection(self):
@@ -130,8 +135,11 @@ class SolveTests(unittest.TestCase):
         self.assertEqual(PI_GRID, U_GRID)
         self.assertEqual([round(a, 10) for a in A_GRID], [round(0.5 + 0.05 * k, 10) for k in range(11)])
         self.assertEqual(A_GRID[-1], 1.0)
-        self.assertEqual(CAL.SIZES, (20, 40, 80, 160))
-        self.assertEqual((CAL.TOL, CAL.H1_TARGET, CAL.H3_TARGET), (0.0005, 0.556, 0.020))
+        self.assertEqual(CAL.SIZES, (20, 40, 80, 160, 320, 640))
+        self.assertEqual((CAL.TOL_H1, CAL.TOL_H3, CAL.H1_TARGET, CAL.H3_TARGET), (0.0014, 0.0005, 0.556, 0.020))
+        self.assertEqual(CAL.TOL_H1, 0.0014)  # 2.5% of 0.556 - 0.500
+        self.assertAlmostEqual(CAL.TOL_H1, 0.025 * (0.556 - 0.500), places=12)
+        self.assertAlmostEqual(CAL.TOL_H3, 0.025 * 0.020, places=12)  # 2.5% of 0.020
 
 
 class BankTests(unittest.TestCase):
@@ -194,7 +202,7 @@ class HOnlyCalibrationTests(unittest.TestCase):
         self.assertTrue(res.flags["h1"]["target_reached"] and res.flags["h1"]["calibration_valid"])
         self.assertEqual((res.params.u, res.params.pi), (0.0, 0.0))
         self.assertGreater(res.params.A, 0.5)
-        self.assertLessEqual(abs(f_macro(res.params) - 0.58), TOL)
+        self.assertLessEqual(abs(f_macro(res.params) - 0.58), TOL_H1)
         self.assertIsInstance(res.frozen, FrozenParams)
         self.assertEqual(res.precise, {"h1": True})
 
@@ -203,7 +211,7 @@ class HOnlyCalibrationTests(unittest.TestCase):
         res = calibrate_h(Bank(ev, 1, 20), h1_target=0.556)
         self.assertEqual((res.params.u, res.params.A), (0.0, 0.5))
         self.assertGreater(res.params.pi, 0.0)
-        self.assertLessEqual(abs(f_macro(res.params) + 0.06 * (1.0 - res.params.pi) - 0.556), TOL + 1e-9)
+        self.assertLessEqual(abs(f_macro(res.params) + 0.06 * (1.0 - res.params.pi) - 0.556), TOL_H1 + 1e-9)
 
     def test_a_start_within_the_tolerance_is_accepted(self):
         ev = ToyEvaluator(lambda p: 0.5562 - 0.1 * p.pi, f_delta)
@@ -234,9 +242,9 @@ class JointCalibrationTests(unittest.TestCase):
         self.assertTrue(all(v for t in flags.values() for v in t.values()))
         p = res.params
         self.assertEqual(p.pi, 0.0)
-        self.assertLessEqual(abs(f_delta(p) - 0.020), TOL)
+        self.assertLessEqual(abs(f_delta(p) - 0.020), TOL_H3)
         self.assertGreaterEqual(f_macro(p), 0.57)
-        self.assertLessEqual(f_macro(p) - 0.57, 3 * TOL)  # the smallest lambda_T that reaches it, up to the tolerance
+        self.assertLessEqual(f_macro(p) - 0.57, TOL_H1)  # the smallest lambda_T that reaches it, up to the tolerance
         self.assertEqual(res.precise, {"h3": True, "h1": True})
         self.assertIsInstance(res.frozen, FrozenParams)
 
@@ -244,7 +252,7 @@ class JointCalibrationTests(unittest.TestCase):
         ev = ToyEvaluator(lambda p: f_macro(p) + 0.1, f_delta)
         res = calibrate_joint(Bank(ev, 0, 20), h1_target=0.556)
         self.assertEqual(res.params.A, 0.5)  # "at least 0.556": lambda_T = 0
-        self.assertGreater(f_macro(res.params) + 0.1, 0.556 + TOL)
+        self.assertGreater(f_macro(res.params) + 0.1, 0.556 + TOL_H1)
         self.assertTrue(res.frozen is not None)
 
     def test_h3_target_out_of_range_is_a_failure_and_nothing_is_forced(self):
@@ -279,20 +287,20 @@ class JointCalibrationTests(unittest.TestCase):
 
 class PrecisionRuleTests(unittest.TestCase):
     def test_the_bank_grows_until_the_precision_rule_holds(self):
-        ev = ToyEvaluator(f_macro, f_delta, n_worlds=20, noise=0.01)  # SE_w = 0.01 / sqrt(20 B)
+        ev = ToyEvaluator(f_macro, f_delta, n_worlds=20, noise=0.02)  # SE_w = 0.02 / sqrt(20 B)
         bank = Bank(ev, 1, 20)
         res, size = run_with_growth(bank, lambda b: calibrate_h(b, 0.58))
         self.assertEqual(res.precise, {"h1": True})
         self.assertGreater(size, 20)
         a = bank.values(res.params, False)[:, :, 0]
         se = math.sqrt(np.sum(a.var(axis=1, ddof=1) / a.shape[1])) / 20
-        self.assertLessEqual(abs(a.mean() - 0.58) + 2 * se, TOL)
+        self.assertLessEqual(abs(a.mean() - 0.58) + 2 * se, TOL_H1)
         self.assertIsNotNone(res.frozen)
 
-    def test_not_met_at_160_is_calibration_precise_false_and_no_frozen_parameters(self):
+    def test_not_met_at_640_is_calibration_precise_false_and_no_frozen_parameters(self):
         ev = ToyEvaluator(f_macro, f_delta, n_worlds=4, noise=0.05)
         res, size = run_with_growth(Bank(ev, 1, 20), lambda b: calibrate_h(b, 0.58))
-        self.assertEqual(size, 160)
+        self.assertEqual(size, 640)
         self.assertEqual(res.precise, {"h1": False})
         self.assertIsNone(res.frozen)
         self.assertTrue(res.flags["h1"]["target_reached"])
@@ -353,16 +361,22 @@ class VerificationTests(unittest.TestCase):
 
     def test_joint_verification_is_pass_fail_with_the_one_sided_h1_condition(self):
         self.assertEqual(verify_j(self.bank(0.5562, 0.0204)), {"h3": True, "h1": True})
-        self.assertEqual(verify_j(self.bank(0.5556, 0.0204))["h1"], True)  # >= 0.5555
-        self.assertEqual(verify_j(self.bank(0.5554, 0.0204))["h1"], False)
+        self.assertEqual(verify_j(self.bank(0.5548, 0.0204))["h1"], True)  # >= 0.556 - 0.0014 = 0.5546
+        self.assertEqual(verify_j(self.bank(0.5544, 0.0204))["h1"], False)
         self.assertEqual(verify_j(self.bank(0.70, 0.0204))["h1"], True)  # "at least"
-        self.assertEqual(verify_j(self.bank(0.56, 0.0206))["h3"], False)
-        self.assertEqual(verify_j(self.bank(0.56, 0.0194))["h3"], False)
 
-    def test_h1_only_verification_is_two_sided(self):
+    def test_the_h3_part_of_the_joint_verification_keeps_0_0005(self):
+        self.assertEqual(verify_j(self.bank(0.56, 0.0204))["h3"], True)
+        self.assertEqual(verify_j(self.bank(0.56, 0.0206))["h3"], False)  # 0.0006 off: a 0.0014 band would accept it
+        self.assertEqual(verify_j(self.bank(0.56, 0.0194))["h3"], False)
+        self.assertEqual(verify_j(self.bank(0.56, 0.0196))["h3"], True)
+
+    def test_h1_only_verification_is_two_sided_with_the_h1_tolerance(self):
         self.assertTrue(verify_h(self.bank(0.5562, 0.0))["h1"])
-        self.assertFalse(verify_h(self.bank(0.5566, 0.0))["h1"])
-        self.assertFalse(verify_h(self.bank(0.5554, 0.0))["h1"])
+        self.assertTrue(verify_h(self.bank(0.5572, 0.0))["h1"])  # 0.0012 off: inside 0.0014
+        self.assertTrue(verify_h(self.bank(0.5548, 0.0))["h1"])
+        self.assertFalse(verify_h(self.bank(0.5576, 0.0))["h1"])  # 0.0016 off
+        self.assertFalse(verify_h(self.bank(0.5544, 0.0))["h1"])
 
 
 class VarianceStressTests(unittest.TestCase):

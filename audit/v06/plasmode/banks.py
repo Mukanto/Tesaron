@@ -5,8 +5,8 @@
 per world and scenario on the separate seed streams 770000 + i, spawn key (scenario index, draw index); it lives in the sealed
 process's memory only, with every draw guarded by the frozen max-min fixpoint (the exactness guard of every power-bank draw).
 
-Verification is pass/fail only and never re-tunes: J: |E[Delta] - 0.020| <= 0.0005 and E[macro_L] >= 0.5555; H: |E[macro_L] -
-0.556| <= 0.0005. K0 (kappa = 0 at the joint's lambda*) and HB (the H1-only parameters with pi = 1) are not calibrated.
+Verification is pass/fail only and never re-tunes: J: |E[Delta] - 0.020| <= TOL_H3 (0.0005) and E[macro_L] >= 0.556 - TOL_H1
+(0.5546); H: |E[macro_L] - 0.556| <= TOL_H1 (0.0014). K0 (kappa = 0 at the joint's lambda*) and HB (the H1-only parameters with pi = 1) are not calibrated.
 
 Variance stress on J's bank: Delta' = D_ref + 2 (Delta - D_ref) with D_ref the bank's own pre-transformation mean (unrounded, taken
 once); macro_L is unchanged; the gate AUC_S' = macro_L - Delta' must lie in [0, 1] for every draw (unrounded; no clipping).
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from audit.v06.plasmode.calibrate import H1_TARGET, H3_TARGET, TOL
+from audit.v06.plasmode.calibrate import H1_TARGET, H3_TARGET, TOL_H1, TOL_H3
 from audit.v06.plasmode.simulate import POWER_BASE, SCENARIO, FrozenParams, Params, freeze
 
 __all__ = ["BANK_DRAWS", "derive_hb", "derive_k0", "generate_power_bank", "variance_stress", "verify_h", "verify_j",
@@ -47,19 +47,21 @@ def generate_power_bank(evaluator, scenario_name: str, frozen: FrozenParams, n_d
     return evaluator.evaluate(base, SCENARIO[scenario_name], frozen.params, 0, n_draws, need_delta, guard)
 
 
-def verify_j(bank: np.ndarray, h1_target: float = H1_TARGET, h3_target: float = H3_TARGET, tol: float = TOL) -> dict:
-    """{"h3": bool, "h1": bool}: |E[Delta] - 0.020| <= 0.0005 and E[macro_L] >= 0.556 - 0.0005 (pass/fail only)."""
-    return {"h3": bool(abs(float(bank[:, :, 1].mean()) - h3_target) <= tol),
-            "h1": bool(float(bank[:, :, 0].mean()) >= h1_target - tol)}
+def verify_j(bank: np.ndarray, h1_target: float = H1_TARGET, h3_target: float = H3_TARGET, tol_h1: float = TOL_H1,
+             tol_h3: float = TOL_H3) -> dict:
+    """{"h3": bool, "h1": bool}: |E[Delta] - 0.020| <= tol_h3 and E[macro_L] >= 0.556 - tol_h1 (pass/fail only)."""
+    return {"h3": bool(abs(float(bank[:, :, 1].mean()) - h3_target) <= tol_h3),
+            "h1": bool(float(bank[:, :, 0].mean()) >= h1_target - tol_h1)}
 
 
-def verify_h(bank: np.ndarray, h1_target: float = H1_TARGET, tol: float = TOL) -> dict:
-    return {"h1": bool(abs(float(bank[:, :, 0].mean()) - h1_target) <= tol)}
+def verify_h(bank: np.ndarray, h1_target: float = H1_TARGET, tol_h1: float = TOL_H1) -> dict:
+    """{"h1": bool}: |E[macro_L] - 0.556| <= tol_h1 (pass/fail only)."""
+    return {"h1": bool(abs(float(bank[:, :, 0].mean()) - h1_target) <= tol_h1)}
 
 
-def verify_k0(bank: np.ndarray, h1_target: float = H1_TARGET, tol: float = TOL) -> bool:
-    """The K0 reference's power bank (pass/fail only): E[macro_L] >= h1_target - tol. Never a statement about H3."""
-    return bool(float(bank[:, :, 0].mean()) >= h1_target - tol)
+def verify_k0(bank: np.ndarray, h1_target: float = H1_TARGET, tol_h1: float = TOL_H1) -> bool:
+    """The K0 reference's power bank (pass/fail only): E[macro_L] >= h1_target - tol_h1. Never a statement about H3."""
+    return bool(float(bank[:, :, 0].mean()) >= h1_target - tol_h1)
 
 
 def variance_stress(bank: np.ndarray) -> tuple:

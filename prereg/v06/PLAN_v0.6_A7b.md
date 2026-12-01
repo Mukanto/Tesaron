@@ -1516,6 +1516,24 @@ deferred to v0.7.**
                   12. (Designer, on the coder's second question.) The gate stays over every u of the outer grid, although it
                       is stricter than looking only at u*: the end-point classification needs the monotonicity of D along κ
                       confirmed first (author), and D is undefined where the H1 condition cannot be met.
+                  13. (Run 2 contract, coder.) TOL_H1 = 0.0014 and TOL_H3 = 0.0005 as named constants; `solve` takes its
+                      tolerance as a required keyword (no silent default); SIZES = (20, 40, 80, 160, 320, 640); the open
+                      design constants `tolerance_h1`, `tolerance_h3`, `calibration_bank_max` under `sizes`; the final bank
+                      size stays sealed; at 640 draws the cache keeps the fixed pre-scan grid points and drops old bisection
+                      points (memory; recomputed from the same seed streams if asked again, so results do not change).
+                  14. (Designer, before run 2, on the coder's questions; no new information.) (a) The joint scenario's inner
+                      one-sided H1 solve searches with the resolution band TOL_H3 (stop at the first λ_T with 0.556 ≤ Ê ≤
+                      0.5565), while every H1 precision rule, pre-scan and midpoint check keeps TOL_H1. Reason: with the
+                      0.0014 band, λ*(u) could sit anywhere in a wider band from one u to the next and make the outer path
+                      D(u) wobble by more than its 0.0005 monotonicity tolerance, a spurious "indeterminate". A finer search
+                      resolution is never a looser condition; this supersedes the designer's reading that listed the inner
+                      stopping band under TOL_H1. (b) The K0 reference of the `above` case follows the same growth rule: an
+                      `above` result whose K0 reference is reached and valid but not precise grows the calibration bank
+                      (up to 640); still not precise at 640 → `not_run`. Reason: the frozen rule "no parameters go to a
+                      power bank before the precision check passes; precision re-evaluated after each growth" applies to
+                      K0's parameters as to H's and J's; without it K0 would be judged at whatever bank size first settled
+                      the side. Tests: `tests/test_v06_plasmode_band_growth.py`; v06 tests 343 OK; the freeze manifests
+                      verify.
                 - **Run 1 of the sealed plasmode (2026-12-01, code `ca29ea5`, `--workers 12`, 983 s; output
                   `prereg/v06/PLASMODE_sealed.json`, sha256 7c901a20…7697d9; open outputs only).** Both calibrations reached
                   their targets with valid monotonicity checks: J: h3 reached, valid, precise; J: h1 reached, valid, NOT

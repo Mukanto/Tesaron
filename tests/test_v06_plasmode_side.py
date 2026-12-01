@@ -13,7 +13,7 @@ from audit.v06.plasmode import calibrate as CAL
 from audit.v06.plasmode import output as OUT
 from audit.v06.plasmode import runner as RUN
 from audit.v06.plasmode.calibrate import Bank, calibrate_joint, k0_reference, run_with_growth
-from audit.v06.plasmode.simulate import FrozenParams, Params, freeze
+from audit.v06.plasmode.simulate import FrozenParams, Params
 from tests.test_v06_plasmode_calibrate import ToyEvaluator, f_delta, f_macro
 from tests.test_v06_plasmode_runner import quiet, toy_pool
 
@@ -72,7 +72,7 @@ class SideTests(unittest.TestCase):
         self.assertEqual(joint(ev, h3=0.0209).side, "above")  # D(0) = 0.0215 > 0.0209 + 0.0005
         self.assertEqual(joint(ToyEvaluator(f_macro, lambda p: 0.01 * p.u), h3=0.0104).side, "not_applicable")  # D(1) = 0.01 >= 0.0104 - 0.0005
         self.assertEqual(joint(ToyEvaluator(f_macro, lambda p: 0.01 * p.u), h3=0.0107).side, "below")
-        self.assertEqual(joint(ev, tol=0.01, h3=0.012).side, "not_applicable")  # a wider tolerance moves both boundaries
+        self.assertEqual(joint(ev, tol_h3=0.01, h3=0.012).side, "not_applicable")  # a wider tolerance moves both boundaries
 
     def test_a_non_monotone_path_is_indeterminate_and_the_reachability_is_not_decided(self):
         res = joint(ToyEvaluator(f_macro, lambda p: 0.02 + 0.5 * np.sin(6 * p.u) * 0.05))
@@ -125,7 +125,7 @@ class SideTests(unittest.TestCase):
 
 
 class GrowthTests(unittest.TestCase):
-    SIGMA = 0.01  # SE_w = sigma / sqrt(4 B): 2 SE_w = 0.0022, 0.0016, 0.0011, 0.0008 at B = 20, 40, 80, 160
+    SIGMA = 0.01  # SE_w = sigma / sqrt(4 B): 2 SE_w = 0.0022, 0.0016, 0.0011, 0.0008, 0.0006, 0.0004 at B = 20 ... 640
 
     def run_growth(self, gap):
         ev = ZeroMeanEvaluator(f_macro, fd_with_gap(gap), n_worlds=4, noise=self.SIGMA)
@@ -141,22 +141,25 @@ class GrowthTests(unittest.TestCase):
 
     def test_the_first_size_decides_when_the_margin_is_clear(self):
         res, size, _ = self.run_growth(0.01)
-        self.assertEqual((res.side, size), ("above", 20))
+        # the side is clear at B = 20, but the K0 reference follows the growth rule (designer, before run 2): 2 SE_w(macro_L)
+        # = 0.0022 and 0.0016 at B = 20 and 40 exceed the H1 tolerance, 0.0011 at B = 80 does not
+        self.assertEqual((res.side, size), ("above", 80))
+        self.assertEqual(res.k0.status, "run_reference_above")
 
     def test_still_ambiguous_at_the_largest_size_is_indeterminate(self):
-        res, size, ev = self.run_growth(0.0003)  # the gap stays below 2 SE_w (0.0008) even at 160
-        self.assertEqual(size, 160)
+        res, size, ev = self.run_growth(0.0003)  # the gap stays below 2 SE_w (0.0004) even at 640
+        self.assertEqual(size, 640)
         self.assertEqual(res.side, "indeterminate")
         self.assertFalse(res.ambiguous)
         self.assertIsNone(res.flags["h3"]["target_reached"])
         self.assertIsNone(res.frozen)
-        self.assertEqual(max(c[4] for c in ev.calls), 160)
+        self.assertEqual(max(c[4] for c in ev.calls), 640)
 
     def test_an_ambiguous_below_end_point_also_grows(self):
-        ev = ZeroMeanEvaluator(f_macro, lambda p: 0.0185 + 0.0 * p.u + 0.0005 * p.u, n_worlds=4, noise=self.SIGMA)
+        ev = ZeroMeanEvaluator(f_macro, lambda p: 0.0188 + 0.0005 * p.u, n_worlds=4, noise=self.SIGMA)
         res, size = run_with_growth(Bank(ev, 0, 20), lambda b: calibrate_joint(b, H1, 0.020))
-        self.assertEqual(size, 160)
-        self.assertEqual(res.side, "indeterminate")  # D(1) = 0.019 sits 0.0005 below the band's edge, inside 2 SE_w
+        self.assertEqual(size, 640)
+        self.assertEqual(res.side, "indeterminate")  # D(1) = 0.0193 sits 0.0002 below the band's edge, inside 2 SE_w at 640
         ev = ZeroMeanEvaluator(f_macro, lambda p: 0.0185 - 0.0003 * p.u, n_worlds=4, noise=self.SIGMA)  # D(1) = 0.0182
         res, size = run_with_growth(Bank(ev, 0, 20), lambda b: calibrate_joint(b, H1, 0.020))
         self.assertEqual((res.side, size), ("below", 80))  # 0.0182 + 2 SE_w < 0.0195 first holds at B = 80
@@ -180,7 +183,7 @@ class K0ReferenceTests(unittest.TestCase):
         self.assertEqual((p.u, p.pi), (0.0, 0.0))
         self.assertGreater(p.A, 0.5)  # f_macro(0, 0.5) = 0.50 < 0.57: lambda* > 0
         self.assertGreaterEqual(f_macro(p), H1)
-        self.assertLessEqual(f_macro(p) - H1, CAL.TOL)  # the smallest lambda_T that meets the H1 condition
+        self.assertLessEqual(f_macro(p) - H1, CAL.TOL_H1)  # the smallest lambda_T that meets the H1 condition
         self.assertTrue(ev.calls[-1][-1])  # the last evaluation is the guarded recomputation
         self.assertEqual(ev.calls[-1][2], tuple(p))
         self.assertFalse(ev.calls[-1][5])  # macro only
@@ -228,7 +231,7 @@ class K0ReferenceTests(unittest.TestCase):
 
 
 TOY_ABOVE = RUN.Config(n_worlds=6, cal_sizes=(10, 20), power_draws=40, n_experiments=100, n_grid=(30, 35), quick=False,
-                       h1_target=0.58, h3_target=-0.005, tol=0.03)  # the toy's Delta at kappa = 0 is about 0.04
+                       h1_target=0.58, h3_target=-0.005, tol_h1=0.03, tol_h3=0.03)  # the toy's Delta at kappa = 0 is about 0.04
 
 
 class RunnerSideTests(unittest.TestCase):
@@ -267,7 +270,7 @@ class RunnerSideTests(unittest.TestCase):
 
     def test_below_runs_no_k0(self):
         cfg = RUN.Config(n_worlds=6, cal_sizes=(10, 20), power_draws=40, n_experiments=20, n_grid=(30, 35), quick=False,
-                         h1_target=0.58, h3_target=0.5, tol=0.03)
+                         h1_target=0.58, h3_target=0.5, tol_h1=0.03, tol_h3=0.03)
         d, _ = quiet(RUN.run_plasmode, self.pool, cfg)
         OUT.validate_output(d)
         self.assertEqual((d["h3_unreachable_side"], d["reachable_H3_target"], d["k0_status"]), ("below", False, "not_run"))
@@ -277,7 +280,7 @@ class RunnerSideTests(unittest.TestCase):
 
     def test_the_h1_gate_gives_null_reachability_and_no_k0(self):
         cfg = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=False,
-                         h1_target=0.95, h3_target=0.02, tol=0.03)
+                         h1_target=0.95, h3_target=0.02, tol_h1=0.03, tol_h3=0.03)
         d, _ = quiet(RUN.run_plasmode, self.pool, cfg)
         OUT.validate_output(d)
         # the H1 condition fails at kappa = 0 as well: K0 cannot run, reported as such
@@ -300,7 +303,7 @@ class RunnerSideTests(unittest.TestCase):
 
     def test_quick_documents_carry_the_codes_but_no_curves_or_ns(self):
         cfg = RUN.Config(n_worlds=6, cal_sizes=(10,), power_draws=8, n_experiments=20, n_grid=(30, 35), quick=True,
-                         h1_target=0.58, h3_target=-0.005, tol=0.03)
+                         h1_target=0.58, h3_target=-0.005, tol_h1=0.03, tol_h3=0.03)
         d, _ = quiet(RUN.run_plasmode, self.pool, cfg)
         OUT.validate_output(d)
         for key in ("h3_unreachable_side", "k0_status", "k0_label", "reachable_H3_target"):
@@ -311,7 +314,7 @@ class RunnerSideTests(unittest.TestCase):
 
 def mock_cfg_normal():
     return RUN.Config(n_worlds=6, cal_sizes=(10, 20), power_draws=40, n_experiments=100, n_grid=(30, 35, 40), quick=False,
-                      h1_target=0.58, h3_target=0.034, tol=0.03)
+                      h1_target=0.58, h3_target=0.034, tol_h1=0.03, tol_h3=0.03)
 
 
 class OutputLayerTests(unittest.TestCase):
