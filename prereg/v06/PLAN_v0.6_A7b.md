@@ -1551,6 +1551,93 @@ deferred to v0.7.**
                     reachable and met the H3 precision condition; it did not meet the H1 precision condition at the set
                     tolerance and therefore produced no power bank and no N. Its output is kept unchanged and never
                     overwritten.
+                - **Run 2 of the sealed plasmode (2026-12-01, code `e73da6c`, `--workers 12`, 2,091 s; output
+                  `prereg/v06/PLASMODE_sealed_run2.json`, sha256 7d1ac090…fc33a6; open outputs only).**
+                  - Flags: J (h3, h1) and H (h1) reached, valid, precise and verified on the power banks; side
+                    not_applicable; AUC_S′ gate valid; `k0_status` run_with_joint; all four scenarios run.
+                  - **N_H1 = 30, N_joint = 30, N₀ = 30**, the smallest point of the grid: both requirements are met at
+                    every grid N. H1-only: P(R1) = 1.000 at N = 30 (Wilson bound 0.9986). Joint under the 2× SD stress:
+                    P(R1 ∩ R3) = 0.8575 at N = 30 (bound 0.8442), 0.9380 at 40, 0.9825 at 50, 1.000 from 100; at 1× SD it
+                    is 1.000 from N = 30.
+                  - H1 boundary (HB, π = 1): rejection rate 0.043–0.066 over the grid (mean 0.055). Its "monotone within
+                    MC error" flag is false; for a flat null-boundary curve that flag is not meaningful (many pairwise
+                    comparisons of rates near 0.05), and the N rule does not apply to HB.
+                  - **K0 (κ = 0 at the joint scenario's λ_T): P(R1 ∩ R3) = 0.8245 at N = 30, 0.9320 at 40, 0.9590 at 50,
+                    0.9955 at 80, 1.000 from 100.** Named, as decided, "the rejection behaviour in the
+                    opportunity-conditional κ = 0 reference scenario"; not a type-I error rate of the exact H3 null, not
+                    evidence about the R1-2 null family.
+                  - Provisional attempt cap (D5.4 with the F study's corrected bound): p_L = p^sim_L = 0.94337 (one-sided
+                    Wilson at level 1 − 0.05/7, 100/100), M₀ = ⌈2·30 / 0.94337⌉ = 64; P(Binomial(64, p) ≥ 30) = 1.000 at p̂
+                    = 1 and at p_L, 0.567 at p_L/2; p* = 0.563 (P = 0.95), p*/p_L = 0.597.
+                  - **Designer's reading of K0 (for the author; a structural diagnosis, no sealed value read):** with no
+                    accuracy-conditional blame at all, the opportunity structure (M_s/n_s and n_s) alone moves the L–S
+                    difference far enough for the H3 test with a uniformly permuted shuffled arm to reject in most
+                    experiments. Consequences: (i) a confirmatory H3 rejection under the present uniform shuffled arm
+                    would not by itself separate conflict-based (κ) learning from opportunity-borne information, which is
+                    the misreading the author warned of (plasmode question 3); (ii) the equal-reliability null family
+                    cannot reveal this, because with equal reliabilities the opportunity structure carries no accuracy
+                    information; (iii) the joint scenario's +0.020 is the total L–S difference, of which part is
+                    opportunity-borne. The open item "whether the shuffled arm's permutation space is restricted by
+                    reporting-opportunity or coverage strata" therefore becomes decisive; N₀ and M₀ above are provisional
+                    until it is settled (the H1-only requirement does not depend on it).
+                - **Decided (author, 2026-12-01, after run 2): conditional H3, option (a), as an explicit estimand change
+                  with a new permutation contract.** The author's reason is not only theoretical: run 2's K0 result is a
+                  strong design diagnosis that the present comparison arm cannot make the distinction under study.
+                  - **Estimand change (kept with the old one, the date and the reason; run 2's results are not deleted).**
+                    Old H3 comparison: do the learned degrees, assigned to the right sources, improve the ordering
+                    compared with the same degrees assigned at random among all sources? That covers all information
+                    carried by source identity, the opportunity and coverage structure included. The research question
+                    is narrower: does source-specific learned reliability information carry information beyond the
+                    sources' reporting opportunities and coverage differences? New estimand: Δ_H3^cond = E[AUC_L^macro −
+                    AUC_S,cond^macro]; a positive difference measures the added contribution of the right source
+                    assignment beyond the opportunity structure. Run 2's K0 values are not read as type-I error rates, but
+                    they show that the control arm does not separate the opportunity signal well enough; the old N_joint =
+                    30 is not a valid sample size for the new H3. The seed of the design had already defined H3's null
+                    conditional on opportunity and coverage and recorded that κ = 0 is not the exact H3 null; this carries
+                    the distinction into the comparison algorithm.
+                  - **Conditional S arm (primary H3 comparison):** in each world and evaluation fold the sources are split
+                    into prespecified structural opportunity/coverage strata; within each stratum the learned degree values
+                    are permuted among the sources. The multiset of degree values within a stratum is kept, the sources'
+                    opportunity/coverage profiles stay fixed, no degree moves across strata; only which source of the same
+                    structural stratum holds which learned degree changes.
+                  - **Strata key (author's minimum):** X_s = (M_s, n_s, a prespecified coverage profile); the coverage profile
+                    also accounts for the sources' structural reporting opportunities across OC/OR/D and the evaluation
+                    folds. Reason: at κ = 0, c̃_s ~ Binomial(M_s, C/M) and d̃_s = (n_s − c̃_s + 1)/(n_s + 2), so the
+                    distribution of a source's degree depends on both M_s and n_s; the ratio M_s/n_s alone is not enough
+                    (two sources with the same ratio but different counts need not have the same degree variance).
+                    Never used for strata: W_s or any truth label; synthetic blame counts; AUCs or performance results; κ,
+                    λ_T or calibration results; the sizes of the source degrees. The strata boundaries are fixed before
+                    the new run; no merging of strata afterwards to lower K0's rejection rate.
+                  - **Permutation contract:** |Ω_w,f| = Π_h |h|! (at most 8! = 40,320; 1 if every stratum is a single
+                    source, then AUC_L = AUC_S,cond: a structural identifiability limit, not a statistical failure). If the
+                    allowed permutations number ≤ 100, all are enumerated and averaged exactly; otherwise 100 independent
+                    uniform draws. Permutations are defined on source indices, so tied degree values keep the right
+                    weights; the identity permutation belongs to the allowed space; world-folds with a one-element
+                    permutation space are not excluded, their zero contrast enters the power calculation.
+                  - **Structural support audit first (no truth label, no AUC):** for every world and fold the number of
+                    allowed permutations and the share of single-permutation units; it shows how far H3 is identifiable.
+                    If the support is insufficient, this is accepted as a result; the strata are never loosened to gain
+                    power. "If eight sources do not give the conditional comparison enough permutations, we must accept
+                    that H3 cannot be separated in this data structure."
+                  - **Order of run 3:** (1) freeze the strata contract (structural keys, coverage profiles, the stratum
+                    rule, the permutation algorithm); (2) the structural support audit; (3) the conditional H3 plasmode: J
+                    and K0 with the new S arm, κ recalibrated for H3, the 1× and 2× SD scenarios with the AUC_S′ gate;
+                    (4) N_joint from the conditional 2× SD power curve, N₀ = max(N_H1, N_joint); (5) the R1-2 null family
+                    with the same opportunity/coverage structure and the conditional S arm on the full H1 → H3 pipeline,
+                    repeated with a new N if needed; (6) the final D5 with the new N₀, the eligibility computation, the
+                    Monte Carlo bounds and the other pass conditions. N_H1 = 30 stands (the H1-only path does not change);
+                    the old N_joint = 30, N₀ = 30 and M₀ = 64 are not final.
+                  - **Stop rule:** if K0 still produces high rejection rates under the conditional S arm, the strata do
+                    not control the opportunity structure enough or another dependence path remains; then no confirmatory
+                    H3 production.
+                  - **The other options (author):** (b) the widened H3 is a legitimate other research question but merges
+                    the opportunity signal with learned reliability; (c) a parametric opportunity null may serve as a
+                    sensitivity analysis but rests on the independent-blame assumption (blame dependence inside conflict
+                    sets is not represented by independent Bernoulli draws); K0 stays a diagnostic scenario and does not
+                    become the new primary S arm.
+                  - Author's ground: "What Tesaron tries to show is not that sources produce different amounts of reports
+                    or have different opportunities, but that binding the learned reliability degrees to the right sources
+                    carries information beyond these structural differences."
                 - **Decided (author, 2026-12-01, after run 1): equal relative calibration precision, option (a); run 2.**
                   Not a methodological step back: it corrects a design mismatch, the same absolute tolerance applied to
                   two targets of different size. (The author had asked for a separate H1 tolerance; the designer had set it
@@ -1948,7 +2035,9 @@ the author before the freeze.
 - whether the shuffled arm's permutation space is restricted by reporting-opportunity or coverage strata (the author's
   condition for the symmetry argument of the assignment-sensitive mask; the confirmatory H3 currently permutes
   uniformly among all sources); (author, 2026-12-01, plasmode question 3: in the R1-2 null family, the differences in
-  M_s/n_s, the blame-opportunity rate, and in coverage are handled as prespecified strata);
+  M_s/n_s, the blame-opportunity rate, and in coverage are handled as prespecified strata); **decided by the author after
+  plasmode run 2 (2026-12-01): the confirmatory H3 uses the conditional S arm, permutations only within prespecified
+  structural opportunity/coverage strata (see "Decided (author, 2026-12-01, after run 2): conditional H3")**;
 - the implementation of the three runners that enforce the redaction boundary (§7; their interfaces are the author's,
   R1-5), with tests that the development runner cannot reach the AUC functions and that no log of the sealed runner
   holds an AUC value.
