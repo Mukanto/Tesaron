@@ -1,0 +1,311 @@
+"""A3 (PREREG_v0.6 section 8 step 11): the chain checks before any truth is touched, modelled on the frozen
+`audit.v05.runner.chain` and built from the same primitives of `audit.run_v02`.
+
+`check(repo, core=None, mode="test", ...)` passes only if all of this holds, and returns a `ChainResult` (the only way to obtain one):
+  - the manifest prereg/v06/FREEZE_v0.6.json verifies (`audit.freeze`) and, if an entry file is given, lists it;
+  - the public remote is inventoried (`git ls-remote --refs`: every advertised ref, no HEAD, no peeled lines), every advertised ref
+    is fetched explicitly into the private namespace refs/audit-v06/remote/ (cleared first; `--no-tags`, no local tag can clobber)
+    and `<remote>/main` is updated from refs/heads/main; each fetched ref must equal its advertised id, `<remote>/main` must equal
+    the advertised main, and each advertised id is peeled to a commit (an annotated tag is never compared as a tag object);
+    after the comparisons the inventory is read again and must be unchanged. The decision uses the first inventory only;
+  - exactly one commit (full history) touches the manifest and it is on origin/main, the manifest and every frozen file are
+    tracked, unmodified and identical to their content in the freeze commit, and the manifest lists exactly the files that the
+    freeze commit tracks under the manifest paths of PREREG section 9;
+  - the addendum commit (the one commit that changes prereg/v06/FREEZE_RECORD.md after the freeze) is on origin/main;
+  - run/v06/SALT.json is tracked, committed and unmodified, touched by exactly one commit (the salt commit; a merge that changes
+    it counts); it names the freeze commit, carries the manifest's core hash and holds the salt, 64 lower-case hex digits;
+  - the publication order of the salt (PREREG 8.10, safeguard A), in `salt_commit_location_rule`, in this order: the addendum
+    commit is an ancestor of the salt commit, the salt commit an ancestor of HEAD; mode "test": the salt commit is reachable from
+    NONE of the advertised refs (each peeled commit tested with `git merge-base --is-ancestor`); mode "reproduce": it is an
+    ancestor of the verified public main;
+  - the working tree is clean, every untracked file counted (`git status --porcelain --untracked-files=all`);
+  - the salt's digest (`confirm.salt.digest`) equals the digest recorded in the freeze record's addendum
+    (`confirm.salt.addendum_digest`, the reader of U1; a different reader may be injected by tests). The ten fields of SALT.json,
+    the record and the addendum's commit are checked by the separate `confirm.salt.precheck`.
+Every failure raises `ChainFailure` with a code of its own.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from audit.run_v02 import (
+    Refused, _batches, check_committed_clean, check_frozen_tree, check_pushed, is_ancestor, manifest_repo_paths,
+    unique_commit, verify_freeze,
+)
+from audit.v06.confirm import salt as SALT
+
+__all__ = ["CODES", "MODES", "ChainFailure", "ChainResult", "FROZEN_PATHS", "MANIFEST_REL", "SALT_REL", "check", "check_coverage",
+           "is_study_json", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files"]
+
+MANIFEST_REL = "prereg/v06/FREEZE_v0.6.json"
+SALT_REL = "run/v06/SALT.json"
+STUDY_FOLDER = "prereg/v06"
+PLAN_REL = "prereg/v06/PLAN_v0.6_A7b.md"
+# PREREG section 9, files in the manifest, in the order of the list there (the .json files directly in prereg/v06/ are added)
+FROZEN_PATHS = ("prereg/PREREG_v0.6.md", "SPEC.md", "SPEC_v0.3.md", "SPEC_v0.5.md", PLAN_REL, "tesaron", "audit",
+                "pyproject.toml", "tests")
+STUDY_JSON = re.compile(r"prereg/v06/[^/]+\.json")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+MODES = ("test", "reproduce")
+CODES = ("CHAIN_MANIFEST", "CHAIN_ENTRY", "CHAIN_MANIFEST_COMMIT", "CHAIN_REMOTE_FETCH", "CHAIN_REMOTE_MISMATCH",
+         "CHAIN_REMOTE_UNRESOLVED", "CHAIN_REMOTE_CHANGED", "CHAIN_FREEZE_NOT_PUSHED", "CHAIN_FROZEN_TREE",
+         "CHAIN_COVERAGE", "CHAIN_CORE_MISMATCH", "CHAIN_SALT_FILE", "CHAIN_SALT_COMMIT", "CHAIN_ADDENDUM_COMMIT",
+         "CHAIN_ADDENDUM_NOT_PUBLIC", "CHAIN_SALT_ORDER", "CHAIN_SALT_NOT_IN_HEAD", "CHAIN_SALT_PUBLIC", "CHAIN_SALT_NOT_PUBLIC",
+         "CHAIN_REMOTE_REFS", "CHAIN_TREE_DIRTY", "CHAIN_SALT_CONTENT", "CHAIN_ADDENDUM_UNREADABLE", "CHAIN_ADDENDUM_MISMATCH")
+
+_SEAL = object()
+
+
+class ChainFailure(Exception):
+    """A chain check failed. `code` is one of CODES; the message never carries a result."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+
+
+@dataclass(frozen=True)
+class ChainResult:
+    """Proof that every chain check passed. Built only by `check`."""
+
+    core: str
+    salt: str
+    freeze_commit: str
+    salt_commit: str
+    _seal: object = None
+
+    def __post_init__(self):
+        if self._seal is not _SEAL:
+            raise TypeError("a ChainResult is produced only by chain.check")
+
+
+def require_passed(token) -> ChainResult:
+    """The token itself if it is a genuine ChainResult of `check`; TypeError otherwise."""
+    if not isinstance(token, ChainResult) or token._seal is not _SEAL:
+        raise TypeError("the chain check has not passed")
+    return token
+
+
+def is_study_json(rel: str, manifest_rel: str = MANIFEST_REL) -> bool:
+    """A file of prereg/v06 that the manifest lists besides the plan: a .json directly in the folder, not the manifest itself."""
+    return bool(STUDY_JSON.fullmatch(rel)) and rel != manifest_rel
+
+
+def tracked_manifest_files(tracked, manifest_rel: str = MANIFEST_REL) -> set:
+    """From the names `git ls-tree -r` gives under the manifest paths, the files the manifest must list: everything under the
+    frozen paths, and under prereg/v06 only the plan and the .json files directly in the folder except the manifest."""
+    out = set()
+    for name in tracked:
+        if name.startswith(STUDY_FOLDER + "/"):
+            if name == PLAN_REL or is_study_json(name, manifest_rel):
+                out.add(name)
+        else:
+            out.add(name)
+    return out
+
+
+def check_coverage(repo: Path, freeze_commit: str, manifest_path: Path) -> None:
+    """The manifest lists exactly the files that the freeze commit tracks under the manifest paths of PREREG section 9."""
+    tracked = []
+    for batch in _batches([*FROZEN_PATHS, STUDY_FOLDER]):
+        res = subprocess.run(["git", "ls-tree", "-r", "--name-only", freeze_commit, "--", *batch], cwd=repo,
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            raise Refused("cannot list the files of the freeze commit")
+        tracked += [line for line in res.stdout.splitlines() if line]
+    manifest_rel = manifest_path.resolve().relative_to(repo.resolve()).as_posix()
+    wanted = tracked_manifest_files(sorted(set(tracked)), manifest_rel)
+    listed = set(manifest_repo_paths(repo, manifest_path)) - {manifest_rel}
+    missing, extra = sorted(wanted - listed), sorted(listed - wanted)
+    if missing or extra:
+        what = [f"tracked but not in the manifest: {missing[0]}"] if missing else []
+        what += [f"in the manifest but not tracked under the manifest paths: {extra[0]}"] if extra else []
+        raise Refused("the manifest does not cover the frozen tree (" + "; ".join(what) + ")")
+
+
+def _public_ref(remote: str) -> str:
+    return f"{remote}/main"
+
+
+NAMESPACE = "refs/audit-v06/remote/"
+_ID = re.compile(r"[0-9a-f]{40}")
+
+
+def remote_refs(repo: Path, remote: str) -> list:
+    """The inventory: [(object id, ref name)] of every ref the public remote advertises, `git ls-remote --refs` (no HEAD, no peeled
+    `^{}` lines). Every line must be an id, a tab and a name under refs/; an empty list or a listing error is refused."""
+    res = subprocess.run(["git", "ls-remote", "--refs", remote], cwd=repo, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise Refused("the public remote's refs cannot be listed")
+    out = []
+    for line in res.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 2 or not _ID.fullmatch(parts[0]) or not parts[1].startswith("refs/"):
+            raise Refused("an unreadable line of the public remote's ref list")
+        out.append((parts[0], parts[1]))
+    if not out:
+        raise Refused("the public remote lists no refs")
+    return out
+
+
+@dataclass(frozen=True)
+class RemoteSnapshot:
+    inventory: tuple  # the first inventory, ((id, ref), ...)
+    peeled: dict  # ref -> the commit its advertised id peels to
+
+
+def _clear_namespace(repo: Path) -> None:
+    res = subprocess.run(["git", "for-each-ref", "--format=%(refname)", NAMESPACE], cwd=repo, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise Refused("the private namespace cannot be listed")
+    names = [n for n in res.stdout.splitlines() if n]
+    if names:
+        payload = "".join(f"delete {n}\n" for n in names).encode("utf-8")  # bytes: no CRLF translation on Windows
+        if subprocess.run(["git", "update-ref", "--stdin"], cwd=repo, input=payload, capture_output=True).returncode != 0:
+            raise Refused("the private namespace cannot be cleared")
+
+
+def _fetch_inventory(repo: Path, remote: str, inventory) -> None:
+    """Every advertised ref into the private namespace, and `<remote>/main` from refs/heads/main; no tags."""
+    specs = [f"+{ref}:{NAMESPACE}{ref}" for _, ref in inventory] + [f"+refs/heads/main:refs/remotes/{remote}/main"]
+    for batch in _batches(specs):
+        res = subprocess.run(["git", "fetch", "--no-tags", remote, *batch], cwd=repo, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise Refused("an advertised ref cannot be fetched")
+
+
+def _rev(repo: Path, name: str):
+    res = subprocess.run(["git", "rev-parse", "--verify", "--quiet", name], cwd=repo, capture_output=True, text=True)
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def remote_snapshot(repo: Path, remote: str = "origin", list_refs=remote_refs, after_fetch=None) -> RemoteSnapshot:
+    """Steps 1 to 5 of the remote inventory (module docstring). `list_refs` lists the advertised refs; `after_fetch(repo, remote)`
+    is a hook called right after the fetch (tests only)."""
+    inventory = tuple(_step("CHAIN_REMOTE_REFS", list_refs, repo, remote))
+    _step("CHAIN_REMOTE_FETCH", _clear_namespace, repo)
+    _step("CHAIN_REMOTE_FETCH", _fetch_inventory, repo, remote, inventory)
+    if after_fetch is not None:
+        after_fetch(repo, remote)
+    for sha, ref in inventory:
+        if _step("CHAIN_REMOTE_MISMATCH", _rev, repo, NAMESPACE + ref) != sha:
+            raise ChainFailure("CHAIN_REMOTE_MISMATCH", f"the fetched copy of {ref} differs from the advertised id")
+    advertised_main = dict((ref, sha) for sha, ref in inventory).get("refs/heads/main")
+    if advertised_main is None or _step("CHAIN_REMOTE_MISMATCH", _rev, repo, f"refs/remotes/{_public_ref(remote)}") != advertised_main:
+        raise ChainFailure("CHAIN_REMOTE_MISMATCH", f"{_public_ref(remote)} differs from the advertised refs/heads/main (or it is missing)")
+    peeled = {}
+    for sha, ref in inventory:
+        commit = _step("CHAIN_REMOTE_UNRESOLVED", _rev, repo, f"{sha}^{{commit}}")
+        if commit is None:
+            raise ChainFailure("CHAIN_REMOTE_UNRESOLVED", f"the advertised id of {ref} does not resolve to a commit")
+        peeled[ref] = commit
+    return RemoteSnapshot(inventory, peeled)
+
+
+def _ancestor_rc(repo: Path, ancestor: str, descendant: str) -> int:
+    """The exit code of `git merge-base --is-ancestor`: 0 yes, 1 no, anything else an error."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant], cwd=repo, capture_output=True).returncode
+
+
+def salt_commit_location_rule(repo: Path, freeze_commit: str, addendum_commit: str, salt_commit: str, mode: str = "test",
+                              remote: str = "origin", salt_rel: str = SALT_REL, snapshot: RemoteSnapshot | None = None,
+                              list_refs=remote_refs) -> None:
+    """WHERE the commit of SALT.json must be: the publication order of the salt (PREREG 8.10 steps 4, 5 and 8; the author's
+    safeguard A). In order: the addendum commit is a strict ancestor of the salt commit (CHAIN_SALT_ORDER), the salt commit is an
+    ancestor of (or equal to) HEAD (CHAIN_SALT_NOT_IN_HEAD), then the remote checks on the verified inventory. Mode "test": the
+    salt commit is reachable from NONE of the advertised refs. Mode "reproduce": it is on the public main. After the comparisons
+    the inventory is listed again and must equal the first (CHAIN_REMOTE_CHANGED). `snapshot=None` takes one now."""
+    if mode not in MODES:
+        raise ValueError("mode must be 'test' or 'reproduce'")
+    if addendum_commit == salt_commit or not _step("CHAIN_SALT_ORDER", is_ancestor, repo, addendum_commit, salt_commit):
+        raise ChainFailure("CHAIN_SALT_ORDER", f"{salt_rel} is not committed in a descendant of the addendum commit")
+    if not _step("CHAIN_SALT_NOT_IN_HEAD", is_ancestor, repo, salt_commit, "HEAD"):
+        raise ChainFailure("CHAIN_SALT_NOT_IN_HEAD", "the salt commit is not an ancestor of HEAD")
+    snapshot = snapshot or remote_snapshot(repo, remote, list_refs)
+    if mode == "reproduce":
+        _step("CHAIN_SALT_NOT_PUBLIC", check_pushed, repo, salt_commit, "the salt commit", _public_ref(remote))
+    else:
+        for sha, ref in snapshot.inventory:
+            rc = _step("CHAIN_REMOTE_REFS", _ancestor_rc, repo, salt_commit, snapshot.peeled[ref])
+            if rc == 0:
+                raise ChainFailure("CHAIN_SALT_PUBLIC", f"the salt commit is reachable from the public ref {ref}")
+            if rc != 1:
+                raise ChainFailure("CHAIN_REMOTE_REFS", f"the public ref {ref} cannot be compared with the salt commit")
+    again = tuple(_step("CHAIN_REMOTE_REFS", list_refs, repo, remote))
+    if set(again) != set(snapshot.inventory):
+        raise ChainFailure("CHAIN_REMOTE_CHANGED", "the public remote's refs changed while the chain was checked")
+
+
+def _step(code: str, fn, *args, **kwargs):
+    """Call `fn`; a ChainFailure passes unchanged, a `Refused` and any other `Exception` (not BaseException) become a
+    ChainFailure with this step's code, so that no uncoded exception escapes the chain check (A3)."""
+    try:
+        return fn(*args, **kwargs)
+    except ChainFailure:
+        raise
+    except Refused as exc:
+        raise ChainFailure(code, str(exc)) from exc
+    except Exception as exc:
+        raise ChainFailure(code, f"{type(exc).__name__} in {getattr(fn, '__name__', 'step')}: {exc}") from exc
+
+
+def _tree_clean(repo: Path) -> None:
+    res = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True, text=True)
+    if res.returncode != 0 or res.stdout.strip():
+        raise Refused("the working tree is not clean (or its status cannot be read)")
+
+
+def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: str = "origin", list_refs=remote_refs,
+          after_fetch=None, read_addendum_digest=SALT.addendum_digest, entry: Path | None = None,
+          manifest_rel: str = MANIFEST_REL, salt_rel: str = SALT_REL) -> ChainResult:
+    """Every chain check of PREREG section 8 steps 10 and 11; see the module docstring. `core`, if given, must equal the
+    manifest's core hash. `list_refs` and `after_fetch` make the remote steps injectable (tests). `read_addendum_digest(repo)` returns the digest
+    recorded in the freeze record's addendum (a 64-character string); it raises `Refused` (the default raises `PrecheckFailure`)
+    if the addendum cannot be read."""
+    if mode not in MODES:
+        raise ValueError("mode must be 'test' or 'reproduce'")
+    repo = Path(repo)
+    manifest_path = repo / manifest_rel
+    manifest_core = _step("CHAIN_MANIFEST", verify_freeze, manifest_path, None)
+    if entry is not None:
+        _step("CHAIN_ENTRY", verify_freeze, manifest_path, entry)
+    if core is not None and core != manifest_core:
+        raise ChainFailure("CHAIN_CORE_MISMATCH", "the core hash differs from the core hash of the verified manifest")
+    freeze_commit = _step("CHAIN_MANIFEST_COMMIT", unique_commit, repo, manifest_rel)
+    snapshot = remote_snapshot(repo, remote, list_refs, after_fetch)
+    public = _public_ref(remote)
+    _step("CHAIN_FREEZE_NOT_PUSHED", check_pushed, repo, freeze_commit, "the freeze commit", public)
+    _step("CHAIN_FROZEN_TREE", check_frozen_tree, repo, freeze_commit, manifest_path)
+    _step("CHAIN_COVERAGE", check_coverage, repo, freeze_commit, manifest_path)
+    _step("CHAIN_SALT_FILE", check_committed_clean, repo, salt_rel)
+    salt_commit = _step("CHAIN_SALT_COMMIT", unique_commit, repo, salt_rel)
+    addendum_commit = _step("CHAIN_ADDENDUM_COMMIT", SALT.addendum_commit_of, repo, freeze_commit)
+    _step("CHAIN_ADDENDUM_NOT_PUBLIC", check_pushed, repo, addendum_commit, "the addendum commit", public)
+    salt_commit_location_rule(repo, freeze_commit, addendum_commit, salt_commit, mode, remote, salt_rel, snapshot, list_refs)
+    _step("CHAIN_TREE_DIRTY", _tree_clean, repo)
+    try:
+        doc = json.loads((repo / salt_rel).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ChainFailure("CHAIN_SALT_CONTENT", f"{salt_rel} is not readable JSON") from exc
+    if not isinstance(doc, dict) or doc.get("freeze_commit") != freeze_commit:
+        raise ChainFailure("CHAIN_SALT_CONTENT", f"{salt_rel} does not name the freeze commit")
+    if doc.get("core_sha256") != manifest_core:
+        raise ChainFailure("CHAIN_SALT_CONTENT", f"{salt_rel} core_sha256 differs from the core hash of the verified manifest")
+    salt = doc.get("salt")
+    if not isinstance(salt, str) or not _HEX64.fullmatch(salt):
+        raise ChainFailure("CHAIN_SALT_CONTENT", f"{salt_rel} has no salt of 32 random bytes (64 lower-case hex digits)")
+    try:
+        recorded = read_addendum_digest(repo)
+    except ChainFailure:
+        raise
+    except Exception as exc:  # Refused or anything else the reader raises
+        raise ChainFailure("CHAIN_ADDENDUM_UNREADABLE", f"{type(exc).__name__}: {exc}") from exc
+    if not isinstance(recorded, str) or recorded != SALT.digest(salt):
+        raise ChainFailure("CHAIN_ADDENDUM_MISMATCH", "the salt's digest differs from the digest in the freeze record's addendum")
+    return ChainResult(manifest_core, salt, freeze_commit, salt_commit, _SEAL)

@@ -216,11 +216,19 @@ author):
   convention for the degenerate case, chosen as the limit with the mean fixed at the reference, so that no library
   behaviour stands in for the protocol. s_M = 0 is detected exactly, never by an approximate comparison or a tolerance.
   The same function applies the rule to H1, to every recomputation of its statistic (§3.3, ≥ 5/≥ 5) and to the gate
-  (§6.3); the report states whether the degenerate case occurred. An infinite t is printed as "+∞" or "−∞" with "(all
-  world values equal)".
+  (§6.3); the report states whether the degenerate case occurred (U8). Printing (author, U5): "t(29) = +∞ (all 30 world
+  values equal)" for s_M = 0 and M̄ > 0.50; "t(29) = −∞ (all 30 world values equal)" for M̄ < 0.50; "t(29) = 0.00
+  (zero-variance convention)" for M̄ = 0.50; with the p-values 0, 1 and 0.5 printed by the rule below.
 - **Decision:** H1 is rejected iff t ≥ t₀.₉₅,N−1, the exact 95% quantile of Student's t with N − 1 degrees of freedom
   (`audit.v06.ttest.t_crit_95`; 1.69913 at N = 30; the rounded 1.6991 is display only); a t exactly equal to the
   critical value rejects (A.8, T3). The t-test alone decides (D2.5).
+- **The pinned threshold (author, 2026-12-06, Q3):** the critical value is the binary64 number t_crit =
+  `0x1.b2f9fd22b609ap+0` (float.hex; as_integer_ratio 3826093921775693 / 2251799813685248; decimal 1.6991270265334948),
+  the output of `audit.v06.ttest.t_crit_95(29)` recorded here. The runner uses this pinned constant and never generates a
+  new threshold from a library at run time; a test checks that it equals `t_crit_95(29)` and the tabulated 1.699127 to
+  1e-6. The decision t ≥ t_crit is evaluated exactly: M̄ > 0.50 and N (M̄ − 0.50)² ≥ t_crit² s_M², with t_crit taken as
+  the exact rational value of this binary64 number. That rational is the exact value of the pinned number, not the
+  infinitely precise Student-t quantile; "the exact critical value" in this file means this pinned number.
 - **Second method, secondary:** the world-level percentile bootstrap's one-sided 95% lower bound of M̄ (§3.4). It never
   changes the verdict; a discordance with the t-test, in either direction, is printed (§4).
 - **Mirror identity (R1-9, as revised by the verdict mapping):** with every score s replaced by 1 − s within each
@@ -397,8 +405,16 @@ of precedence.
    that bears on H1's shared computations disagrees; the 193 derived seeds are not pairwise distinct (§7); a seal or
    chain check of §8 fails.
    - Fixed sentence: "No verdict: the prespecified validity check ⟨code⟩ failed at ⟨stage⟩."
-   - Printed: the fixed code of the failed check, the stage of the failure, the attempt and eligibility counts, the
-     prespecified structural error counts, the run-validity status.
+   - **Fail-fast (author, U6):** a failure of a correctness or independent-recomputation check (F1–F8, the chain, the
+     seal, the universe invariant, the mirror identity, the seed check) stops the run at once: no later check runs and no
+     further real label is read. A generation failure, a validity rejection or an ineligible world is a normal outcome
+     of the attempt process and never triggers fail-fast.
+   - **Printed (author, U7):** the fixed code of the first failed check, its stage, the attempt index and the fold where
+     it failed (Q15: "fold: not applicable" only for a check that is not tied to a fold, such as the F1 split or a
+     world-level check; a check that failed in a particular fold prints that fold's id); the prespecified structural counters, up to the stop: attempts made, generation failures, validity
+     rejections, ineligible worlds, eligible worlds; the run-validity status. A counter that was not yet computed is
+     printed as "not yet evaluated", never as 0 (for example, every counter when the chain check fails before any
+     attempt, and the eligibility of the attempt at which F1–F4 failed). Nothing else is printed.
    - Not printed: AUC values, H1 or H3 differences, t-statistics and p-values, bootstrap results, verdict sentences. No
      performance reading follows a failed correctness check.
    - An error specific to H3's estimator (§6.1, H3 checks) blocks the publication of the H3 block only; it is never
@@ -486,8 +502,24 @@ eligible worlds obtained are presented.
 **No H1 × H3 meaning table:** H3 has no outcome categories. The H1 × T-2 reading table of §3.3 is printed in the
 interpretation section.
 
-**Formatting (author, 2026-12-06):** AUCs and means with three decimals, t with two, p with four (below 0.0001 printed
-as "< 0.0001"), counts as integers, rates with four decimals; the critical value is never rounded in the decision.
+**Formatting (author, 2026-12-06; U5):** AUCs and means with three decimals, t with two, p with four; counts as
+integers, rates with four decimals; the critical value is never rounded in the decision. In the fixed sentences the p
+placeholder reads "p = 0.xxxx", and "p < 0.0001" when p < 0.0001 (never "p = < 0.0001"); an infinite or degenerate t is
+printed as in §3.2.
+
+**Summary statistics (author, U4).** Wherever this file asks for "the mean, SD, median and Q1–Q3" of world-level values:
+the values are sorted ascending; the mean is the exact sum of the unrounded values divided by N; the SD is the sample SD
+with denominator N − 1; the median is the middle value for odd N and the mean of the two middle values for even N; Q1
+and Q3 are inclusive Tukey hinges: for odd N the central value belongs to both halves, for even N the sorted values are
+split into two equal halves, and Q1 and Q3 are the medians of the lower and upper half (N = 30: Q1 = x_(8), Q3 = x_(23)).
+N = 0: no summary is computable. N = 1: the mean, the median and the hinges equal the single value, and the SD is
+undefined. A world-level component AUC is the equal-weight mean of the four evaluation folds' component AUCs (claims are
+never pooled across folds); block 3 prints this five-number summary for each of OC, OR and D.
+
+**Zero-variance status (author, U8).** Printed directly after the verdict sentence (outcomes 3 and 4): "Zero-variance
+case: did not occur." or "Zero-variance case: occurred (all world values equal); the convention of §3.2 was applied."
+On the ≥ 5/≥ 5 subset: with N ≥ 2 the same line from an exact check; with N < 2 "Zero-variance status: not evaluable
+(N < 2)." 
 
 ## 5. Interpretations
 
@@ -518,7 +550,7 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
 | Id | What is compared | Independent implementation | Pass rule |
 |---|---|---|---|
 | F1 | the fold split of every world | the rule of §3.1 written again | identical assignment |
-| F2 | the S-12 estimator on each training fold −f: n_s, c_s, d_s per source and the implicated row ids; M_s per source | the brute-force definition of S-12 over the brute-force closure | exactly equal |
+| F2 | the S-12 estimator on each training fold −f and on each evaluation fold for the in-sample arm (U9): n_s, c_s, d_s per source and the implicated row ids; M_s per source | the brute-force definition of S-12 over the brute-force closure | exactly equal; a disagreement, in-sample included, is an invalid run, because the in-sample arm shares L's S-12 path (a software-correctness check only: it adds no comparison, hypothesis or verdict) |
 | F3 | the scores of every claim in every arm and fold: the threshold sweep against the max–min fixpoint (R1-5 B), and both against an independent max–min fixpoint over the brute-force closure | written again | exactly equal |
 | F4 | the common universe and the groups; the two mandatory tests of R1-5: (1) U_L = U_S = U_E = U_in-sample = U_true per world and fold, (2) OC, OR and D mutually exclusive and exhaustive, and unchanged when the degrees change | written again | exactly equal; both tests pass |
 | F5 | the tie-aware component AUCs, the fold macro-AUCs, the world values M_w and the t-statistic | written again with exact integer numerators and denominators | exactly equal (t to 1e-12) |
@@ -768,9 +800,139 @@ derived from these numbers. The binomial model assumes independent attempts with
     - The digest is `hashlib.sha256(bytes.fromhex(salt_hex)).hexdigest()`. The seed-derivation algorithm, the role
       names, the indexing, the byte encoding and the conversion to the PRNG are frozen before the salt is drawn.
     - The Independent session confirms that the freeze commit is on the public repository before it draws.
+    - **The freeze-record addendum (author, U1, Q14):** the freeze record is `prereg/v06/FREEZE_RECORD.md` (outside
+      the manifest, as v0.5's). The addendum is a section headed exactly "## Salt drawn (addendum)", appended in exactly
+      one later commit, with exactly one row `| Salt digest (SHA-256 of the decoded 32 bytes) | `<64 hex>` |` inside that
+      section. Checks: the section and the row each occur exactly once (zero or more than one is invalid), and the row
+      lies inside the section; the digest is 64 lower-case hex characters; it equals the SHA-256 of the 32 bytes decoded
+      from the salt; exactly one commit changes FREEZE_RECORD.md after the freeze commit; the file's content at the
+      freeze commit is a byte-for-byte prefix of the current file (compared on the raw bytes, with no normalization of
+      line endings or Markdown); the freeze commit is never amended or rebased.
+    - **`run/v06/SALT.json`, the schema (author, U2, Q13):** exactly these ten fields, v0.5's names:
+
+      | Field | Type and meaning |
+      |---|---|
+      | `salt` | 64 lower-case hex characters, the 32 raw bytes drawn |
+      | `freeze_commit` | the full 40-character lower-case hex commit id of the freeze commit (the single commit touching the manifest) |
+      | `core_sha256` | 64 lower-case hex characters, equal to the manifest's `core_sha256` |
+      | `drawn_by` | text naming the Independent session and its task id |
+      | `drawn_utc` | ISO 8601 UTC time stamp of the draw |
+      | `method` | exactly "python secrets.token_hex(32)" |
+      | `remote_main_seen_before_draw` | the full 40-character lower-case hex commit id of the public `main` seen with `git ls-remote` before the draw (Q11; a commit id, not a boolean: draft 3's "true" was the designer's error) |
+      | `remote_main_seen_utc` | ISO 8601 UTC time stamp at which that commit id was queried |
+      | `independent_record_sha256` | 64 lower-case hex characters, the SHA-256 of `run/v06/SALT_RECORD.json` (the Independent session's read-only record, copied into the repository; designer's completion accepted by the author) |
+      | `freeze_commit_is_ancestor` | a boolean, never trusted as stored: recomputed from the git history and compared |
+
+      - **Checks (a pre-check before the test, A3b):** each field has its type; the repository's object format is
+        SHA-1 (`git rev-parse --show-object-format` = sha1); `core_sha256` equals the manifest's; the freeze commit is
+        the commit `remote_main_seen_before_draw` or one of its ancestors (`git merge-base --is-ancestor
+        <freeze_commit> <remote_main_seen_before_draw>` succeeds), and `freeze_commit_is_ancestor` equals that
+        recomputed result; `remote_main_seen_utc` is earlier than `drawn_utc`, and `drawn_utc` is later than the
+        freeze commit's commit time; `method` is the exact string; `drawn_by` names the Independent session and its
+        task id; `independent_record_sha256` equals the SHA-256 of the record file's bytes. A failure is a salt or
+        run-validity failure (invalid run); no new salt is ever drawn.
+      - **The record and SALT.json, field by field:** the record (v0.5's schema) holds `salt`, `freeze_commit`,
+        `core_sha256`, `drawn_by`, `drawn_utc`, `method`, `remote_main_seen`, `remote_main_seen_utc` and
+        `freeze_commit_is_ancestor`. The shared fields `salt`, `freeze_commit`, `core_sha256`, `drawn_by`, `drawn_utc`,
+        `method`, `remote_main_seen_utc` and `freeze_commit_is_ancestor` must be identical in both files, and the
+        record's `remote_main_seen` must equal SALT.json's `remote_main_seen_before_draw`. The comparison uses this
+        list, never whatever keys happen to share a name. Values are compared recursively and type-exactly (author,
+        N1): the types must be identical (a boolean never equals an integer, so `true` ≠ `1`; an integer never equals
+        a float), objects need the same keys and arrays the same length, element by element.
+      - **Confidentiality (author, Q13):** the raw salt is in `run/v06/SALT.json` (and the record); the public freeze
+        record's addendum holds only the digest. The raw salt is not published before the confirmatory results are
+        locked, since anyone could otherwise derive the seeds in advance; it is published after the run, for
+        independent reproduction. (The order of commits and pushes this requires is the open point at the end of this
+        step.)
+    - **The truth boundary of the confirmatory run (author, U3):** the reference labels and the true reliabilities are
+      not files; they are the generated world's truth and parameters, reachable only through
+      `audit.v06.sealed_labels.SealedLabels` and `tesaron.degrees.support_degrees_from_world`. **Seal and frozen encoder
+      (author, 2026-12-06, the designer's correction approved):** The `seal.py` module is the sole reader of the sealed
+      reference labels and true reliabilities. This is distinct from the frozen encoder's use of generating parameters:
+      `Context.from_world` invokes `support_degrees_from_world` and places the world's generating reliabilities in the
+      encoder context as support degrees, as in v0.5. The frozen encoder uses them only for the relation units of the
+      shared encoding, which the v0.6 path never uses, since relation units are rebuilt from each arm's support.
+      `Context.from_world` also sets the PCM's initial centers and η from the world's parameters (SPEC §4, revision
+      S-2), which the shared class units use by design. This encoder-side use is permitted, but the resulting
+      `ctx.support` field must not be consumed by the v0.6 estimator, feature, scoring, or evaluation path. The frozen
+      v0.3 evaluator functions containing direct reads of `world.params.source_reliabilities` are not part of the v0.6
+      execution path and must not be called during confirmatory validation. All such legacy accesses are enumerated
+      in the frozen-dependency exception register and checked against their pinned file hashes. Only
+      `audit/v06/confirm/runner.py` imports `seal.py`. `seal.py`
+      runs the chain check and the SALT pre-check itself before any read and never trusts a value passed by its caller
+      (no `chain_valid=True` argument); if a check fails, nothing is read. The development runner, the gate,
+      `audit/v06/indep/`, `audit/v06/f3/` and every other module cannot import `seal.py`. A static scan forbids the
+      import of `seal.py` outside `runner.py`, and the attributes and names that reach a world's truth or parameters
+      (the attributes `truth`, `base_facts`, `support`, `true_atoms`, `base_classes`, `source_reliabilities`,
+      `outliers`, `overlaps` and the name `support_degrees_from_world`, Q12) outside `sealed_labels.py` and `seal.py`;
+      **the restriction on world-parameter access applies to the v0.6 validation path (author, P1 (b), 2026-12-06):**
+      `audit/v06/confirm/`, `audit/v06/indep/` and their transitive imports (126 modules at the phase-1 closure, 81 of
+      them frozen code outside `audit/v06`). Within this path the only permitted access to `world.params` is
+      `world.params.n_sources` in `audit/v06/outer.py` (the structural number of sources). Every other `params` access in
+      the path, frozen files included, must be listed in the frozen-dependency exception register, which names for each
+      access its file and module, its function or class, the field read or the function called, its class (structural,
+      encoder context or legacy v0.3 evaluator) and the file's pinned hash from the freeze manifest. The scan covers the
+      whole closure, so a new or unlisted access fails even in a frozen file; the register is narrow, not a general allow
+      list. The legacy v0.3 evaluator functions in the register must not be called in a v0.6 run (a runtime call
+      monitor); changing the support degrees of the context made by `Context.from_world` must leave the class units, the
+      S-12 estimates and every arm's scores unchanged (a runtime test). The restriction does not apply to the separately
+      frozen plasmode implementation under `audit/v06/plasmode/`, whose `FrozenParams.params` fields belong to its own
+      calibration objects; plasmode modules must not be imported by the validation path (static and runtime checks)
+      (the development sealed runners `sealed_eligibility` and `plasmode.pool` keep their development exception for
+      `SealedLabels`); a runtime test shows that `seal.py` reads nothing when the chain check fails. Development tests use
+      synthetic label and reliability fixtures.
+    - **The publication order of the salt (author, 2026-12-06).** The digest is public before the run; the raw salt
+      stays private until the run's output is fixed. This keeps the salt decision: the salt is not committed before
+      the freeze (no pre-freeze commitment); it is drawn after the freeze and bound by a public commitment before the
+      run (a post-draw commitment).
+      1. The freeze commit is published: the PREREG, the code and the manifest are frozen and the freeze commit is on
+         `origin/main`.
+      2. The Independent session draws the single salt (32 cryptographically random bytes), records the time, the
+         method, its task id and the public `main` commit id seen before the draw, and gives the raw salt with its record
+         to the designer privately. No new salt is ever drawn.
+      3. The digest addendum (the SHA-256 of the decoded 32 bytes) is added to `FREEZE_RECORD.md` in its own commit and
+         pushed to the public `main`; the freeze commit is not changed.
+      4. `run/v06/SALT.json` and `run/v06/SALT_RECORD.json` are committed in one local commit built on the addendum
+         commit, and not pushed to any public remote.
+      5. **The pre-run checks (author's safeguard A),** after a fresh `git fetch` of the public remote: the salt commit
+         is an ancestor of (or equal to) the local HEAD; the addendum commit is an ancestor of the salt commit; the
+         freeze and addendum commits are contained in the current `origin/main`; the salt commit is reachable from none
+         of the public remote's refs, branches, tags and pull-request refs alike; the working tree is clean (`git status
+         --porcelain --untracked-files=all` succeeds with empty output, so no git setting can hide an untracked file;
+         author, N2). **The public refs are checked in this order (author, Q18, 2026-12-06):**
+         1. `git ls-remote --refs <remote>` gives the first inventory (ref names and object ids). The check decides
+            which public refs exist from this inventory only, never from the local copies.
+         2. Every advertised ref is fetched into a separate local namespace (`refs/audit-v06/remote/`), emptied before
+            the fetch.
+         3. Each local copy must equal the advertised object id, and `origin/main` must equal the advertised
+            `refs/heads/main`.
+         4. Each ref is peeled to its commit (an annotated tag is peeled, never compared as a tag object). In mode
+            `test`, `git merge-base --is-ancestor <salt commit> <commit>` must fail for every ref; in mode `reproduce`
+            the salt commit must be an ancestor of the verified `main`.
+         5. After the fetch the inventory is listed again; if it differs from the first inventory, the check fails.
+         6. A ref that cannot be fetched, resolved or compared fails the check, and the run does not start.
+
+         Pull-request refs (`refs/pull/*/head`, `refs/pull/*/merge`) are checked like every other ref: a rule against
+         opening pull requests would not be sustainable, and ignoring existing refs would leave the confidentiality
+         check incomplete.
+      6. The confirmatory run: the salt and the role seeds cannot be changed; a failure or an operational problem is
+         never a reason to draw a new salt.
+      7. **The run package is fixed by a hash (author's safeguard B):** the runner writes a canonical run manifest that
+         lists, with their SHA-256, every output file (the verdict, the descriptive tables, the run status and any
+         failure report) together with the code commit run, the salt digest, the seed table (role, index, k, seed), the
+         run configuration and the check records; the manifest is serialized as UTF-8 JSON with sorted keys, LF line
+         ends, a fixed indentation of two spaces and the file entries sorted by path. Its SHA-256 goes to the
+         Independent session, which records the time of receipt, before the raw salt is published. Then the salt commit
+         and the results are published in one public push (author's OK).
+      8. `reproduce` requires the salt commit on the public `main`, recomputes the run manifest and its hash, which
+         must equal the recorded one, and repeats the run byte for byte.
+      - **Safeguard C, the forensic record of a failed attempt (author, 2026-12-06, option (a)):** C is not a permission
+        to retry; it preserves the failed attempt. The author withdrew the earlier wording "an operational retry with
+        the same salt", which was inconsistent with step 12. See step 12.
 11. **Test.** The runner refuses unless the manifest verifies, exactly one commit touches the manifest (the freeze commit,
-    on `origin/main`), the frozen files are unmodified, exactly one commit touches `run/v06/SALT.json` (a strict
-    descendant of the freeze commit, on `origin/main`) and the salt's digest equals the addendum's. It then derives and
+    on `origin/main`), the frozen files are unmodified, exactly one commit touches `run/v06/SALT.json` (the local salt
+    commit of step 10.4, which passes the checks of step 10.5; merge commits count, so a merge that touches the file is
+    a second commit and fails; author, Q16), and the salt's digest equals the public addendum's. It then derives and
     records the 193 seeds (§7). **Order within the run (author, 2026-12-06):**
     1. For each attempt i = 0, 1, …: generate the world and apply v0.3's validity check; a generation failure or a
        validity rejection counts against the 64 attempts.
@@ -784,11 +946,36 @@ derived from these numbers. The binomial model assumes independent attempts with
        30 eligible worlds, the partial-sample report of §4, outcome 2).
 
     Everything is held in memory and written only at the end. Immediately after the run, before any result is read,
-    the SHA-256 of the result file goes to the Independent session; the `test` command prints only the output paths and
-    that digest, and a separate `report` command prints the report after the digest is recorded.
-12. **Stop, crash and rerun.** A stop or a crash ends the run with no verdict; a code change after that is a new version
-    with a new freeze and a new salt. The first complete run is the result, committed and pushed at once (author's OK);
-    a `reproduce` command in a fresh clone repeats it byte for byte.
+    the SHA-256 of the canonical run manifest (step 10.7) goes to the Independent session; the `test` command prints
+    only the output paths and that digest, and a separate `report` command prints the report after the digest is
+    recorded.
+12. **Stop, crash and rerun (kept as v0.5's rule; author, 2026-12-06, option (a)).** A stop or a crash ends the run with
+    no verdict; a code change after that is a new version with a new freeze and a new salt. The first complete run is
+    the result, published as step 10.7 says (author's OK); a `reproduce` command in a fresh clone repeats it byte for
+    byte. The author's normative text:
+    > Failed and interrupted confirmatory runs. Once confirmatory execution has started, any stop, crash, or
+    > interruption invalidates that attempt. No continuation, restart, or retry is permitted, even if no result file was
+    > written. The attempt must be preserved as an immutable failure package, including all available partial outputs,
+    > logs, structural counters, failure location, exit status, and canonical run-manifest hash. The manifest hash must
+    > be communicated to the Independent session and its receipt recorded.
+    >
+    > No replacement salt may be drawn for the failed attempt. Any subsequent confirmatory attempt requires a separately
+    > authorized run under a newly frozen protocol record and a newly drawn post-freeze salt with its own public digest
+    > addendum. Any protocol or code change additionally requires the corresponding version increment and renewed
+    > review. Failed attempts must never be deleted, overwritten, or omitted from the audit history.
+    - Why not a narrow retry exception (author): "no result file was written" does not show that the runner generated no
+      world, performed no computation, observed no intermediate result or gained no result information before the
+      failure; a started confirmatory run that is interrupted is invalid, which is simpler and auditable.
+    - **Before execution starts (author):** the `test` command's pre-run checks after the salt draw (the chain checks of
+      step 10.5, the SALT pre-check) are not confirmatory execution. If a code or normative change is needed at that
+      point, it cannot be made under the present freeze and salt chain: a new freeze is required.
+    - **The start of confirmatory execution (designer's completion, accepted by the author on 2026-12-06):** execution starts at the
+      moment the `test` command, having passed every pre-run check, records the start in its run log and derives the
+      first seed for attempt 0; from that moment on the failure-package rule applies. A pre-run check that fails before
+      that moment prints the invalid-run report of §4 (every counter "not yet evaluated"), computes nothing
+      confirmatory and reads no label; if it was caused by a state of the repository that needs no code or protocol
+      change (for example a working tree that is not clean, or a fetch not yet done), the checks may be run again with
+      the same freeze and salt; every such failed check is still recorded in the run log.
 13. **Post-run recomputation and the blind post-run audit** in the Independent session (§6.1).
 14. **Report:** the verdict with its fixed wording and the blocks of §4, the descriptive analyses of §3.3, and the
     limitations block.
@@ -887,11 +1074,44 @@ boundary of `audit/v06/indep/` and the test rule required; draft A2 entered them
 decided with the author's text (§3.3) and mapped as A31, descriptive and separate from the baseline E arm and from H1.
 The author approved the commit on these conditions.
 
+**Questions from the coder's phase 1, decided by the author (2026-12-06):** U1 the freeze-record addendum (§8.10); U2 the
+ten SALT.json fields, all checked by a pre-check (§8.10, A3b); U3 one confirmatory truth module `confirm/seal.py`,
+imported only by `confirm/runner.py`, re-checking the chain itself (§8.10, A10, A10b, A15); U4 the summary statistics
+with inclusive Tukey hinges (§4); U5 the printing of p and of infinite or degenerate t (§3.2, §4); U6 fail-fast on a
+correctness-check failure, never on a normal attempt outcome (§4); U7 the printed counters and "not yet evaluated" (§4);
+U8 the zero-variance status lines (§4); U9 the in-sample estimates in F2 (§6.1); Q3 the pinned binary64 threshold
+(§3.2); Q5 "exceeds 0.50" means > 0.50 (no change). Then Q11 (`remote_main_seen_before_draw` is a commit id, with the
+SHA-1 format and the ancestry check; draft 3's "true" was the designer's error), Q12 (the forbidden attributes as in the
+development boundary test, and `params` only as `world.params.n_sources` in `outer.py`), Q13 (the ten-field schema, the
+explicit cross-file field list, the confidentiality of the raw salt), Q14 (the addendum in one commit, the freeze-time
+content a byte-for-byte prefix, the row exactly once inside its section) and Q15 ("fold: not applicable" only for
+checks not tied to a fold) were decided by the author. The publication order of the salt that Q13 implies was then
+decided by the author (§8.10: the digest public before the run, the raw salt private until the run package is fixed,
+with the safeguards A, B and C), and option (a) for a failed or interrupted run (§8 step 12: no retry; the failed attempt
+kept as an immutable failure package; any later attempt only under a new freeze and a new salt); the start of
+confirmatory execution is a designer's completion, accepted by the author (§8 step 12). At the phase-1 closure review
+(2026-12-06) the author decided Q16 (a) (merge commits count in the one-commit rule of `run/v06/SALT.json`; a linear
+history with the salt commit before the addendum commit fails with the order code, a merge with the one-commit code;
+§8 step 11), Q18 (a) (every advertised public ref, pull-request refs included, is fetched into a separate namespace,
+verified against the first inventory, peeled and checked, and the inventory listed again; §8.10 step 5) and accepted
+N1 (the type-exact recursive comparison of the record and SALT.json), N2 (`git status --porcelain
+--untracked-files=all`) and N3 (one explicit order test). Q17 needed no change. For P1 the author chose option (b):
+the restriction on `params` access applies to the validation path rather than to every module of `audit/v06`, and
+the separately frozen plasmode, whose `FrozenParams.params` are its own calibration parameters, is outside it and
+may not be imported by the validation path. The designer then found that the transitive imports reach frozen code
+outside `audit/v06` (9 lines with `params` accesses, among them reads of `world.params.source_reliabilities` in the
+v0.3 evaluator, and the call of `support_degrees_from_world` inside `Context.from_world`); the author again chose (b):
+the whole closure is scanned, the existing frozen accesses are pinned in a narrow, hash-bound exception register, and
+runtime tests check that the context's support degrees do not reach the estimates or the scores and that the legacy
+v0.3 evaluator is never called (§8.10). The class name "encoder context" corrects the designer-reported fact behind
+the author's "generation-side" class (the true reliabilities enter the frozen encoder's context, not the generation of
+the source data); the author approved the corrected sentence, entered in §8.10 (the truth boundary) and A15. The status of the implementation, the test evidence and its limits at the phase-1 closure are recorded in Appendix A.10.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
-verifies it. **61 normative rows:** A1–A60 and A39b, which is a separate item (the structural reports), not a sub-item
-of A39. A31 (T5, decided 2026-12-06) maps the two descriptive sensitivity arms E_min and E_max, which are separate from
+verifies it. **63 normative rows:** A1–A60 and three separate items A3b (the SALT pre-check), A10b (the only importer
+of the seal) and A39b (the structural reports); none is a sub-item of the row before it. A31 (T5, decided 2026-12-06) maps the two descriptive sensitivity arms E_min and E_max, which are separate from
 the baseline E arm (A13) and from H1 (A22). Module and function
 names of *new* rows are proposals; the behaviour is fixed by the cited section, not by the name.
 
@@ -931,14 +1151,16 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|---|---|
 | A1 | §7 | the 193 seeds, formula, order, collision loop | `confirm.seeds.derive_all(core, salt)` (new) | core (64 hex), salt (64 hex) → list of (role, i, k, seed) in the canonical order | the exact pre-image string character by character; known seeds for fixed test values of core and salt; the range 2·10⁹ … 2,999,999,999; a forced collision (patched hash) resolved by k = 1, 2 in the fixed order; a second collision continues the loop; all 193 distinct; the bootstrap pair is (bootstrap, 0) |
 | A2 | §8.10 | the salt's integrity digest | `confirm.salt.digest(salt_hex)` (new) | 64 lower-case hex → SHA-256 hex of the decoded 32 bytes | upper-case or wrong-length input refused; a known vector; the digest differs from the SHA-256 of the hex text |
-| A3 | §8.11 | the chain checks before the truth | `confirm.chain.check(repo, core)` (new; modelled on frozen `audit.v05.runner.chain`) | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; exactly one commit touches `run/v06/SALT.json`, a strict descendant of the freeze commit; the addendum's digest equals A2; each failure gives its own code |
+| A3 | §8.10–§8.11 | the chain checks before the truth, with the publication order | `confirm.chain.check(repo, mode)` (new; modelled on frozen `audit.v05.runner.chain`), mode `test` or `reproduce` | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; mode `test`: after a fresh fetch, the freeze and addendum commits in `origin/main`, the addendum commit an ancestor of the salt commit, the salt commit an ancestor of HEAD, the salt commit reachable from no public remote ref (the first `git ls-remote --refs` inventory, every ref fetched into `refs/audit-v06/remote/`, each copy equal to the advertised id, each ref peeled to its commit, the inventory listed again; Q18), a clean working tree (`git status --porcelain --untracked-files=all`, N2); mode `reproduce`: the salt commit on the verified public `main`; merge commits count in the one-commit rule (Q16); the addendum's digest equals A2; each failure gives its own code, each tested on a hand-built repository: a salt commit reachable from a side branch, a lightweight or annotated tag, `refs/pull/*/head` or `refs/pull/*/merge` fails mode `test`; a changed inventory, a failed fetch, a copy differing from the advertised id and an unresolvable ref each fail with their own code; a linear history with the salt commit before the addendum commit gives exactly the order code (N3); a merge or a second commit touching SALT.json gives the one-commit code; an untracked file fails even with `status.showUntrackedFiles=no` |
+| A3b | §8.10 | the freeze-record addendum and the ten SALT.json fields (U1, U2, Q11, Q13, Q14) | `confirm.salt.precheck(repo)` (new) | the repository, SALT.json, SALT_RECORD.json, FREEZE_RECORD.md → pass or an invalid-run code | each condition fails on its own hand-built repository or file: a missing or duplicated section or row, a row outside the section, an upper-case digest, the digest of the hex text, two commits changing the record after the freeze, a changed byte in the freeze-time prefix (CRLF vs LF included), a wrong type of each of the ten fields, a boolean `remote_main_seen_before_draw`, a freeze commit that is not an ancestor of the remote main commit (`git merge-base --is-ancestor`), a stored ancestry boolean that disagrees with git, a record hash mismatch, a record whose shared field differs (each of the eight shared fields, and `remote_main_seen` against `remote_main_seen_before_draw`; compared type-exactly and recursively, so `1` against `true` fails, N1), a draw time before the query time or the freeze commit time, a different method string, a non-SHA-1 object format |
 | A4 | §3.1 | world generation | `audit.v05.worlds.generate_world_v05(seed, 4)` (frozen) | world seed → world, or WorldGenerationError | an attempt with a failing generator counts against M (A9 test) |
 | A5 | §3.1 | encoder context at ω = 1 | `Context.from_world(world, seed)` (frozen) and `audit.v06.drawing.encode_at(world, ctx, 1.0)` (reuse) | world, encoding seed → (ctx, encoding) | sampling_ratio 1 and derive_fraction 1 in the context; `D_validate` empty; equals the development path for a development seed |
 | A6 | §3.1 | world validity | `audit.v05.worlds.check_valid_v05(world, ctx, enc)` (frozen) | → (valid, reason, \|H\|) | a rejection counts against M (A9 test) |
 | A7 | §3.1 | the per-world inputs (`D_derive` reports, shared class units, rules, vocabulary, sources) | `audit.v06.outer.inputs_of(world, ctx, enc)` (reuse) | → WorldInputs | no other field of the world is read before the chain checks and A10 (guard test, as v0.5's sentinel) |
 | A8 | §3.1 | the fold split, F = 4 | `audit.v06.folds.split_relation_atoms_balanced(vocab, seed, 4)`, `fold_reports_balanced` (reuse) | vocabulary, split seed → {atom: fold}; four report tuples | F1 (A40); atom counts differ by at most one; the assignment does not depend on the reports; the permutation call is exactly `Generator(PCG64(seed)).permutation(n)` |
-| A9 | §3.1, §8.11 | the attempt loop and the selection | `confirm.attempts.run_attempts(seeds, truth_reader)` (new) | the seeds → per attempt: status (generation failure, invalid, ineligible, eligible) and, for valid worlds, the truth-free records; the first 30 eligible in attempt order | the order of §8.11 steps 1–4; F1–F4 run on every valid world before its labels are read (a spy on the truth reader records the call order); stops after the 30th eligible world or attempt 63; failures, rejections and ineligible worlds count against 64; F8 (A47) |
-| A10 | §3.1 | the reference correctness labels | `audit.v06.sealed_labels.SealedLabels.claim_labels` (reuse; the only truth reader) | world, claims → {claim: correct} | called only after A3 and after F1–F4 of that world; never in development mode (a test that development mode has no path to it) |
+| A9 | §3.1, §8.11, §4 | the attempt loop, the selection and fail-fast (U6) | `confirm.attempts.run_attempts(seeds, truth_reader)` (new) | the seeds → per attempt: status (generation failure, invalid, ineligible, eligible) and, for valid worlds, the truth-free records; the first 30 eligible in attempt order | the order of §8.11 steps 1–4; F1–F4 on every valid world before its labels are read (spy); stops after the 30th eligible world or attempt 63; failures, rejections and ineligible worlds count against 64 and never trigger fail-fast; a failed F1–F4 at attempt i stops the run with no further label read and no later check run; F8 (A47) |
+| A10 | §3.1, §8.10 | the reference correctness labels (U3) | `confirm.seal` (new), the only confirmatory caller of `audit.v06.sealed_labels.SealedLabels.claim_labels` (reuse) | world, claims → {claim: correct} | `seal` runs A3 and A3b itself before any read and accepts no validity flag from its caller; a failed check reads nothing (spy); labels of a world only after its F1–F4; no development path reaches it |
+| A10b | §8.10 | the only importer of the seal (U3) | `confirm.runner` (new) | the run's entry point → the seal's reads | a static scan: `audit.v06.confirm.seal` is imported only by `audit.v06.confirm.runner`; the development runner, the gate, `indep/` and `f3/` import neither; the `params` scan (only `world.params.n_sources` in `audit/v06/outer.py`; any other `params` access in `audit/v06` fails); the attribute and name scan of §8.10 (extending `tests/test_v06_boundary.py` and `tests/test_v06_plasmode_boundary.py`, whose label-importer set becomes {`sealed_eligibility`, `plasmode.pool`, `confirm.seal`}) |
 | A11 | §3.1 | eligibility (D2.4, R1-17) | `confirm.eligibility.world_eligible(groups_by_fold, labels_by_fold)` (new; the rule of frozen `sealed_eligibility.fold_failures`) | → eligible, and the failing components per fold | at least one correct and one wrong claim per component in all four folds; hand-built worlds failing in each component and fold; F8 |
 
 ### A.2 Arms, scores, universe, groups, AUC (§3.1)
@@ -948,7 +1170,7 @@ production function against itself, is not a verification. The boundary cases of
 | A12 | §3.1 | L arm: S-12 on the training folds −f | `audit.v06.estimate.learn_support(train_reports, class_units, rules, vocab, sources)` (reuse) | the reports of the three other folds → {source: d_s}, estimator record | F2 (A41); class facts with μ⁺ ≥ 0.7 only; d_s = (n_s − c_s + 1)/(n_s + 2) |
 | A13 | §3.1 | baseline E arm: c = median of the eight training estimates of the pass | `audit.v06.estimate.equal_c(support)` (reuse) | L's support of the pass → c | the median of 8 values is the mean of the two middle values; c > 0; E_min and E_max never enter the baseline E arm or H1 (A31) |
 | A14 | §3.1 | in-sample arm | `learn_support` on the evaluation fold's own reports (reuse) | → {source: d_s} | the input is the evaluation fold only |
-| A15 | §3.1 | true-reliability arm | `tesaron.degrees.support_degrees_from_world(world)` (frozen), through `confirm.arms.true_support` (new) | world → {source: reliability} | called only after A3; a development-mode call raises (guard test) |
+| A15 | §3.1, §8.10 | true-reliability arm (U3) | `tesaron.degrees.support_degrees_from_world(world)` (frozen), read for the arm only through `confirm.seal` and passed to `confirm.arms`; the frozen `Context.from_world` also calls it to put the generating reliabilities in the encoder context (encoder-side use, listed in the frozen-dependency exception register `confirm.frozen_register`, P1) | world → {source: reliability} | as A10; tests use synthetic reliability fixtures; the closure-wide scan matches every reference to `support_degrees_from_world` and every `params` access against the hash-pinned register; changing the support degrees of the context made by `Context.from_world` leaves the class units, `inputs_of`, the S-12 estimates and every arm's scores unchanged while the shared relation units change; a code-object call monitor shows that `evaluate_world_v03` and `run_v03.blind_input` are never called in a v0.6 run |
 | A16 | §3.1 | relation units of an arm | `audit.v06.units.relation_units(reports, support, vocab)` (reuse) | → {atom: MeaningUnit}, μ = max of d_s over the reporting sources | a two-reporter atom takes the larger degree |
 | A17 | §3.1 | initial facts and scores (two computations) | `audit.v06.scores.initial_facts`, `audit.v06.scores.claim_scores` (reuse: the cut sweep, asserted equal to the max–min fixpoint) | units → {claim: score > 0} | the assertion; F3 (A42) against an independent fixpoint over the brute-force closure |
 | A18 | §3.1 | the common universe and the zero-score invariant | `audit.v06.universe.evaluate_pass(class_units, eval_reports, arm_supports, rules, vocab)` (reuse) | → {arm: {claim: score}}; InvariantViolation | equal claim sets in every arm; a zero score raises; F4 (A43) |
@@ -960,11 +1182,11 @@ production function against itself, is not a verification. The boundary cases of
 
 | Id | § | Item | Function (status) | Inputs → outputs | Verification test |
 |---|---|---|---|---|---|
-| A22 | §3.2 | H1 t-test with the zero-variance convention | `confirm.h1.h1_test(values)` (new; it does **not** reuse `audit.v06.ttest.t_test_one_sided`, which rejects on t > crit and detects zero spread in floats) | 30 exact Fractions → t, df, p, reject, degenerate flag | s_M = 0 decided on the Fractions; the three degenerate cases (+∞, p 0, reject; −∞, p 1, no; 0, p 0.5, no); reject iff t ≥ `audit.v06.ttest.t_crit_95(29)` exactly; a value set with t equal to the critical value (constructed) rejects; p from the unrounded t (A.8, T2); `t_crit_95(29)` and `t_cdf` checked against independent tabulated values (1.699127 at 0.95, df 29, and known quantiles) |
+| A22 | §3.2 | H1 t-test with the zero-variance convention and the pinned threshold (Q3) | `confirm.h1.h1_test(values)` (new; it does **not** reuse `audit.v06.ttest.t_test_one_sided`, which rejects on t > crit and detects zero spread in floats) | 30 exact Fractions → t, df, p, reject, degenerate flag | s_M = 0 decided on the Fractions; the three degenerate cases (+∞, p 0, reject; −∞, p 1, no; 0, p 0.5, no); reject iff t ≥ `audit.v06.ttest.t_crit_95(29)` exactly; a value set with t equal to the critical value (constructed) rejects; p from the unrounded t (A.8, T2); `t_crit_95(29)` and `t_cdf` checked against independent tabulated values (1.699127 at 0.95, df 29, and known quantiles); the runner uses the pinned constant `0x1.b2f9fd22b609ap+0` and a test checks that it equals `t_crit_95(29)`; no threshold is generated at run time |
 | A23 | §3.2 | the mirror identity | `confirm.mirror.check(scores, labels, h1)` (new) | → pass or invalid-run code | per component, fold and world AUC^rev = 1 − AUC exactly; t^rev = −t including ±∞ and 0; F7 (A46); the partial-sample variant on AUCs only, "not evaluable" with zero worlds |
 | A24 | §3.2, §3.4 | bootstrap: H1's secondary lower bound and H2's intervals | `confirm.bootstrap.resamples(seed, N)`, `confirm.bootstrap.lower_bound(values, resamples)`, `confirm.bootstrap.interval(values, resamples)` (new) | the bootstrap seed, N → a (10000, N) index array; values → b_[500]; (b_[250], b_[9750]) | exactly one call `Generator(PCG64(seed)).integers(0, N, size=(10000, N))`; the order statistics of §3.4 checked on a hand-built replicate list (no interpolation); the paired arms use the same rows; zero variance gives the common value |
 | A25 | §4 | the outcome and its precedence | `confirm.verdict.outcome(...)` (new) | the validity results, n_eligible, h1 → one of invalid, not enough eligible worlds, supported, not supported | each outcome reached by a hand-built input; the precedence invalid > not enough > supported/not supported |
-| A26 | §4 | the fixed sentences and the blocks | `confirm.report.lines(outcome, results)` (new) | → the printed report | every fixed sentence verbatim (compared with this file's text); the blocks per outcome (R1-7 text only with a valid verdict; the "not evaluated in this run" heading; R1-15 in the partial sample; no AUC, difference, t, p or bootstrap value in an invalid-run report); the formatting rules; the discordance sentence in both directions and only then |
+| A26 | §4 | the fixed sentences and the blocks; U4, U5, U7, U8 | `confirm.report.lines(outcome, results)` (new) | → the printed report | every fixed sentence verbatim (compared with this file's text); the blocks per outcome (R1-7 text only with a valid verdict; the "not evaluated in this run" heading; R1-15 in the partial sample; no AUC, difference, t, p or bootstrap value in an invalid-run report); the formatting rules and U5's p and t printing; U4's summaries (inclusive hinges; N = 0 not computable, N = 1 no SD); U7's counters with "not yet evaluated"; U8's zero-variance lines; the discordance sentence in both directions and only then |
 
 ### A.4 Descriptive analyses (§3.3)
 
@@ -1015,7 +1237,7 @@ production function against itself, is not a verification. The boundary cases of
 
 | Id | Item | Function (status) | Verification test |
 |---|---|---|---|
-| A56 | the commands `test`, `report`, `reproduce`, development mode | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256; nothing written before the end; `reproduce` byte for byte; development mode has no truth path |
+| A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
 | A58 | pre-freeze check | `audit/v06/prefreeze_check.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify |
 | A59 | the manifest | `audit/freeze.py` (frozen, by import) | verified with coverage in a fresh clone |
@@ -1067,3 +1289,34 @@ Decided by the author on 2026-12-06 and written into the normative text:
 | the gate thresholds | upper(69) < 0.80 ≤ upper(70); lower(10) ≤ 0.05 < lower(11) with the tag's function | A55 |
 | E_min and E_max: the local set | min, median, max of eight hand-built estimates; one common value for all eight sources | A13, A31 |
 | E_min and E_max: transitions kept apart | two passes with different estimate sets use their own extremes | A31 |
+| the chain check fails before any attempt | an invalid run; every counter "not yet evaluated"; the seal reads nothing | A3, A10, A26 |
+| F1–F4 fail at attempt i | the run stops; no label of attempt i or later is read; no later check runs; counters up to i, attempt i's eligibility "not yet evaluated" | A9, A26 |
+| summaries at N = 0, 1, 2 and 30 | not computable; single value with SD undefined; hinges by hand; Q1 = x_(8), Q3 = x_(23) at N = 30 | A26, A29, A36 |
+| the ≥ 5/≥ 5 subset with N < 2 | "Zero-variance status: not evaluable (N < 2)."; s_M and t not computable | A37 |
+
+### A.10 Implementation status at the phase-1 closure (2026-12-06)
+
+- **Implemented and tested in phase 1:** A1–A26 (worlds, attempts, seeds, the chain check with the publication order
+  of the salt, the SALT pre-check, the seal and its only importer, the arms, scores, universe, groups, AUC, world
+  values, H1, the mirror identity, the bootstrap, the outcome and the report lines), A40–A44, A46 and A47 (F1–F5, F7,
+  F8), with the author's decisions U1–U9, Q3, Q11–Q18, N1–N3 and P1 (the frozen-dependency exception register
+  `confirm.frozen_register`, §8.10, A15). Every function name proposed in these rows exists under that name. A
+  conformance fix made at the closure: an exception raised by a frozen helper inside the chain check or the SALT
+  pre-check is turned into the code of that step, so that no uncoded exception escapes (A3: each failure gives its own
+  code).
+- **Phase 2:** A27–A39b (the H3 key features, the pairing and the 16 permutations, the S arm and Δ_H3, H2, the
+  sensitivity arms E_min and E_max, the descriptive analyses, the masks, T2, the structural reports) and A45 (F6), with
+  the H3 and H2 report blocks.
+- **Phase 3:** A48–A60 (the post-run recomputation F3, the gate A49–A55, the commands with the canonical run manifest and
+  the failure package, the smoke test, the pre-freeze check with `prereg/v06/PROVENANCE_v0.6.json` (A58; not a phase-1
+  item, author 2026-12-06), the manifest and the version lock).
+- **Test evidence:** the designer's re-run of the 17 phase-1 test modules: 396 tests, all passed (confirm: seeds,
+  chain, salt, seal, h1, bootstrap, values, summary, report, attempts, arms, boundary; indep: boundary, core, fidelity;
+  `tests/test_v06_boundary.py`, `tests/test_v06_plasmode_boundary.py`).
+- **Limits of this evidence:** the tests use synthetic label and reliability fixtures, and local bare repositories in
+  place of the public remote. The real `SealedLabels` and the real behaviour of GitHub (its pull-request refs included)
+  are not yet verified; no real label or real AUC was computed.
+- **Frozen files:** the 225 files of `prereg/v05/FREEZE_v0.5.json` and the 115 files of `prereg/FREEZE_v0.2.json` are
+  byte-identical (SHA-256) to their manifest entries. Against commit `9aa26bb` only this file and two v0.6 development
+  tests (`tests/test_v06_boundary.py`, `tests/test_v06_plasmode_boundary.py`) changed; everything else is new, under
+  `audit/v06/confirm/`, `audit/v06/indep/` and `tests/test_v06_confirm_*.py`, `tests/test_v06_indep_*.py`.

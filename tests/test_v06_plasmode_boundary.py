@@ -16,7 +16,7 @@ from tesaron.worlds import World
 from tests.test_v06_boundary import BLOCKED, ROOT, direct_imports, import_graph, module_file
 
 SEALED_LABELS = "audit.v06.sealed_labels"
-LABEL_IMPORTERS = {"audit.v06.sealed_eligibility", "audit.v06.plasmode.pool"}  # the sealed runner modules
+LABEL_IMPORTERS = {"audit.v06.sealed_eligibility", "audit.v06.plasmode.pool", "audit.v06.confirm.seal"}  # the sealed runner modules
 PLASMODE_DIR = ROOT / "audit" / "v06" / "plasmode"
 SEALED_FILES = sorted(PLASMODE_DIR.glob("*.py")) + [ROOT / "audit" / "v06" / "sealed_labels.py"]
 OUTPUT_FILE = PLASMODE_DIR / "output.py"

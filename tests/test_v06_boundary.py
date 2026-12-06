@@ -119,6 +119,8 @@ class ImportBoundaryTests(unittest.TestCase):
         for path in sorted((ROOT / "audit" / "v06").rglob("*.py")):
             if path.stem == "sealed_labels":  # the one module that reads the truth, inside `_truth_values` (tested below)
                 continue
+            if path.name == "seal.py" and path.parent.name == "confirm":  # the confirmatory truth module (PREREG section 8.10, U3)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute):
