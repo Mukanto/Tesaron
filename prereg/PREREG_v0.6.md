@@ -1,6 +1,6 @@
 # Pre-registration: Tesaron v0.6
 
-**Status: DRAFT 3 (2026-12-06), not frozen; design accepted by the author's methodological review.** Next: the text–code mapping table (PLAN §8, item 4, step 3; changes in §10). Designer's proposals are marked as such.
+**Status: DRAFT 3 (2026-12-06), not frozen; design accepted by the author's methodological review.** Appendix A (the text–code mapping table, draft A2) accepted by the author with T1–T6 decided (PLAN §8, item 4, step 3; changes in §10). Designer's proposals are marked as such.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
   (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent").
@@ -162,7 +162,8 @@ author):
     units (a unit channel's μ is the largest d_s over its reporting sources).
   - **shuffled (S):** the 16 within-pair permutations of L's degrees in each world-fold (§3.3, H3).
   - **equal (E):** every source at one common degree c, the median of the sources' S-12 estimates on the pass's training
-    folds (author, R1-1). The smallest and the largest training estimate give two descriptive sensitivity analyses.
+    folds (author, R1-1). The smallest and the largest of the same eight estimates give two complementary descriptive
+    sensitivity arms, E_min and E_max (§3.3, A.8 T5); they are separate from E and from H1.
   - **in-sample learned:** the S-12 estimator run on the evaluation fold itself, as in v0.5 (descriptive).
   - **true-reliability reference:** the sources' true reliabilities as support (descriptive; read only in the
     confirmatory run, after the chain checks of §8).
@@ -204,19 +205,22 @@ author):
 ### 3.2 H1 in the worlds, and the verdict statistic
 
 - **Statistic:** with M_1, …, M_N the learned arm's world values of the N = 30 eligible worlds, mean M̄ and sample SD
-  s_M: t = (M̄ − 0.50) / (s_M / √N), df = N − 1, one-sided p = P(T_df ≥ t).
+  s_M: t = (M̄ − 0.50) / (s_M / √N), df = N − 1, one-sided p = P(T_df ≥ t) = 1 − F_t,df(t) (A.8, T2): computed from the
+  unrounded t (never from the printed two-decimal t) with `audit.v06.ttest.t_cdf`, or with an upper-tail function
+  mathematically equal to 1 − F; a test checks it against independent known values. Printed with four decimals, and as
+  "< 0.0001" below 0.0001. The decision never uses p.
 - **Zero variance (author's requirement; designer's rule):** the world values are exact rationals, so M̄ and whether
   s_M = 0 are decided in exact arithmetic, by the test function itself and never by a library default. If s_M = 0 (all
   world values equal): M̄ > 0.50 gives t = +∞, p = 0, rejection; M̄ < 0.50 gives t = −∞, p = 1, no rejection; M̄ = 0.50
-  gives t = 0, p = 0.5, no rejection. The last case is not a result of the t formula (it is 0/0): it is a prespecified
+  gives t = 0, p = 0.5, no rejection (the p-values of the three cases follow from T2's rule at t = +∞, −∞ and 0). The last case is not a result of the t formula (it is 0/0): it is a prespecified
   convention for the degenerate case, chosen as the limit with the mean fixed at the reference, so that no library
   behaviour stands in for the protocol. s_M = 0 is detected exactly, never by an approximate comparison or a tolerance.
   The same function applies the rule to H1, to every recomputation of its statistic (§3.3, ≥ 5/≥ 5) and to the gate
   (§6.3); the report states whether the degenerate case occurred. An infinite t is printed as "+∞" or "−∞" with "(all
   world values equal)".
 - **Decision:** H1 is rejected iff t ≥ t₀.₉₅,N−1, the exact 95% quantile of Student's t with N − 1 degrees of freedom
-  (`audit.v06.ttest.t_crit_95`; 1.69913 at N = 30; the rounded 1.6991 is display only). The t-test alone decides
-  (D2.5).
+  (`audit.v06.ttest.t_crit_95`; 1.69913 at N = 30; the rounded 1.6991 is display only); a t exactly equal to the
+  critical value rejects (A.8, T3). The t-test alone decides (D2.5).
 - **Second method, secondary:** the world-level percentile bootstrap's one-sided 95% lower bound of M̄ (§3.4). It never
   changes the verdict; a discordance with the t-test, in either direction, is printed (§4).
 - **Mirror identity (R1-9, as revised by the verdict mapping):** with every score s replaced by 1 − s within each
@@ -264,9 +268,28 @@ change H1's verdict or its reading. All are computed on the same eligible worlds
 
 **H2, the equal-degree comparison.** Per world and component: ΔH2 = AUC_L − AUC_E, ΔH3 = AUC_L − AUC_S, ΔHeterogeneity =
 AUC_S − AUC_E, with the exact identity ΔH2 = ΔH3 + ΔHeterogeneity (for the means over worlds; SDs and quartiles are not
-expected to add). World-level percentile bootstrap intervals for ΔH2 (§3.4). ΔHeterogeneity is the contribution of
+expected to add). Two-sided 95% percentile bootstrap intervals for ΔH2 and ΔHeterogeneity, labelled descriptive (§3.4,
+A.8 T4); none for ΔH3. ΔHeterogeneity is the contribution of
 degree heterogeneity under random within-pair assignment and max aggregation; the S–E difference is never called a pure
-architectural effect. The E arm's c sensitivity (smallest and largest training estimate) is reported beside it.
+architectural effect.
+
+**T5, complementary descriptive sensitivity analyses using extreme training estimates (author, 2026-12-06):** "For each
+world and each prespecified training/evaluation transition, let D_{w,r} be the eight source-specific training estimates
+from arm L that enter the construction of arm E's common median value. Define the corresponding minimum and maximum as
+c^min_{w,r} = min(D_{w,r}) and c^max_{w,r} = max(D_{w,r}). The baseline E arm remains unchanged and continues to assign
+the median of these eight estimates to every source. In the E_min sensitivity arm, assign c^min_{w,r} as the common
+value to all eight sources for that transition. In the E_max sensitivity arm, assign c^max_{w,r} as the common value to
+all eight sources. Minimum and maximum values are calculated separately within each world and transition; estimates
+are not pooled across transitions or worlds. For E_min and E_max, recompute scores and component AUCs using the same
+evaluation universe, claims, reference labels, scoring rules, and AUC definitions as the corresponding baseline
+analysis. Calculate the resulting world-level M_w, ΔH2, and ΔHeterogeneity using the existing definitions and contrast
+directions without modification. Report the world-level mean, SD, median, and Q1–Q3 separately for E_min and E_max,
+together with the number of evaluable worlds. These analyses are descriptive only. They produce no p-value,
+inferential interval, threshold, confirmatory decision, or change to the definition of c, the baseline E arm, or any
+confirmatory result." (A transition r is an evaluation pass f, with its training folds −f; ΔH2 with E_min is M_w(L) −
+M_w(E_min), ΔHeterogeneity with E_min is M_w(S) − M_w(E_min), and likewise for E_max. c^min ≤ c ≤ c^max holds, but no
+ordering of M_w(E_min), M_w(E) and M_w(E_max), or of their AUCs, is assumed: the score and ranking functions are not
+assumed to respond linearly or monotonically.)
 
 **Other arms.** The in-sample learned arm (the effect of in-sample blame) and the true-reliability reference arm: world
 values and component AUCs, summarized over worlds.
@@ -306,9 +329,12 @@ ordering."
 - It is also reported in the partial-sample case (§4, outcome 2); with zero evaluable worlds it is "not computable".
 
 **≥ 5/≥ 5 sensitivity (R1-17).** After the confirmatory analysis: the worlds in which every component of every
-evaluation fold holds at least five correct and five wrong claims; H1's statistic and the descriptive analyses
-recomputed on them, descriptively; the number of remaining worlds and the removals by component and fold reported; no
-new p-value; the threshold is never lowered if too few worlds remain.
+evaluation fold holds at least five correct and five wrong claims; the number of remaining worlds and the removals by
+component and fold reported; the threshold is never lowered if too few worlds remain. On the subset (A.8, T6): with
+N ≥ 2, the number of worlds N, M̄, the sample SD s_M and t = (M̄ − 0.50)/(s_M/√N), the zero-variance convention of §3.2
+included; with N = 0 or 1, s_M and t are "not computable" (M̄ too with N = 0). No p-value, no comparison with a critical
+value, no rejection decision and no H1 verdict: t is a descriptive standardized size, never read as a confirmatory
+test. The descriptive analyses are recomputed on the subset in the same way.
 
 **Safety-wall sensitivity (R1-2).** Per evaluation pass: take the training folds' relation reports and the shared PCM
 class facts with μ⁺ ≥ 0.7, compute the S-12 closure with the fixed rules, and remove both polarities of every target
@@ -351,9 +377,12 @@ properties of accepted and rejected worlds (selection effects).
 
 ### 3.4 Bootstrap
 
-World-level resampling with replacement (never folds or claims), percentile method, B = 10,000, seed from the salted
-role `bootstrap` (§7); paired arms are resampled with the same world indices. Used for H1's secondary one-sided 95% lower
-bound (the 5th percentile of the bootstrap distribution of M̄) and for H2's descriptive intervals. None for H3.
+World-level resampling with replacement (never folds or claims), B = 10,000, the index array of §7 (role `bootstrap`);
+a bootstrap replicate is a new sample of worlds, and the paired arms are carried together with the same world indices.
+With b_1, …, b_10000 the replicate statistics sorted ascending (1-based, no interpolation):
+- H1's secondary one-sided 95% lower bound of M̄ is L_0.95 = b_[500] (A.8, T1);
+- the two-sided 95% descriptive intervals of ΔH2 and ΔHeterogeneity are (b_[250], b_[9750]) (A.8, T4).
+None for H3. Every bootstrap quantity is descriptive or secondary and is never turned into a verdict.
 
 ## 4. Verdict mapping
 
@@ -850,3 +879,191 @@ text are accepted; no new methodological change. Additions for the mapping stage
 Truth_Gate v0.5.1 (§6.3), the automatic checks of the certificate fields and the threshold tests (§6.3), and the test
 of the seed pre-image (§7). Next: the text–code mapping table (§8, step 3), in which the Truth_Gate version, the
 certificate fields and the seed pre-image are matched one to one.
+
+**Appendix A, the text–code mapping table (2026-12-06):** draft A1 (60 rows and six text items T1–T6 found while
+mapping); the author's review: T1–T4 and T6 accepted and written into §3.2–§3.4; T5 held back until it had a complete
+algorithm; the row count (A39b a separate item), the three code statuses with a provenance record, the independence
+boundary of `audit/v06/indep/` and the test rule required; draft A2 entered them with the boundary-case table A.9; T5
+decided with the author's text (§3.3) and mapped as A31, descriptive and separate from the baseline E arm and from H1.
+The author approved the commit on these conditions.
+
+## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
+
+For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
+verifies it. **61 normative rows:** A1–A60 and A39b, which is a separate item (the structural reports), not a sub-item
+of A39. A31 (T5, decided 2026-12-06) maps the two descriptive sensitivity arms E_min and E_max, which are separate from
+the baseline E arm (A13) and from H1 (A22). Module and function
+names of *new* rows are proposals; the behaviour is fixed by the cited section, not by the name.
+
+**Code status, three mutually exclusive values:**
+- *reuse*: an existing function of `audit/v06`, called unchanged;
+- *frozen*: the implementation of an earlier version, fixed by that version's commit and its manifest's file hash;
+- *new*: written for v0.6 for the first time, by `kodlayici`, from this text.
+- **Provenance record:** for every *reuse* and *frozen* row, the pre-freeze check (A58) writes
+  `prereg/v06/PROVENANCE_v0.6.json` (inside the manifest, §9) with the source file, the function, the SHA-256 of the file as it will
+  stand in the v0.6 manifest, and, for *frozen* rows, the hash of the same file in the earlier manifest
+  (`prereg/v05/FREEZE_v0.5.json` or the v0.3 or v0.2 manifest), which must be identical. "We use the old code" is not a
+  reproduction record without these entries.
+
+**Where new code lives:** `audit/v06/confirm/` (the confirmatory runner), `audit/v06/indep/` (the independent
+implementations of §6.1), `audit/v06/gate/` (the Truth_Gate study) and `audit/v06/f3/` (the post-run recomputation),
+with tests in `tests/test_v06_confirm_*.py`, `tests/test_v06_indep_*.py`, `tests/test_v06_gate_*.py` and
+`tests/test_v06_f3_*.py`. Frozen files are never changed.
+
+**The independence boundary of `audit/v06/indep/`:**
+- It imports none of `tesaron.decoder`, `tesaron.encoder`, `tesaron.belnap`, nor any production module whose result it
+  verifies: `audit.v06.confirm`, `audit.v06.scores`, `audit.v06.universe`, `audit.v06.groups`, `audit.v06.auc`,
+  `audit.v06.estimate`, `audit.v06.pairs`, `audit.v06.folds`, `audit.v06.units`, `audit.v06.ttest`,
+  `audit.v05.statements`, `audit.v05.estimator` and `audit.v04.diagnosis`.
+- It may use the standard library, NumPy, the data types of `tesaron` (atoms, enums, rule and degree classes, used as
+  data, never their algorithms) and `audit/indep` (v0.3's brute-force closure and PCM loop, a different algorithm from
+  the production paths). It reads the blind inputs (reports, class units, rules, vocabulary, labels) as plain data and
+  computes every result it compares with its own code; no algorithm under test is shared through a common helper.
+- A static test scans the import graph of `audit/v06/indep/` and fails on any forbidden module.
+
+**The test rule:** every test has an expected value computed by hand or by an independent oracle (`audit/v06/indep/`
+or a tabulated reference value); a test that only checks that a function runs or returns something, or that runs a
+production function against itself, is not a verification. The boundary cases of A.9 are each covered by such a test.
+
+### A.1 Worlds, attempts, seeds and the chain (§3.1, §7, §8)
+
+| Id | § | Item | Function (status) | Inputs → outputs | Verification test |
+|---|---|---|---|---|---|
+| A1 | §7 | the 193 seeds, formula, order, collision loop | `confirm.seeds.derive_all(core, salt)` (new) | core (64 hex), salt (64 hex) → list of (role, i, k, seed) in the canonical order | the exact pre-image string character by character; known seeds for fixed test values of core and salt; the range 2·10⁹ … 2,999,999,999; a forced collision (patched hash) resolved by k = 1, 2 in the fixed order; a second collision continues the loop; all 193 distinct; the bootstrap pair is (bootstrap, 0) |
+| A2 | §8.10 | the salt's integrity digest | `confirm.salt.digest(salt_hex)` (new) | 64 lower-case hex → SHA-256 hex of the decoded 32 bytes | upper-case or wrong-length input refused; a known vector; the digest differs from the SHA-256 of the hex text |
+| A3 | §8.11 | the chain checks before the truth | `confirm.chain.check(repo, core)` (new; modelled on frozen `audit.v05.runner.chain`) | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; exactly one commit touches `run/v06/SALT.json`, a strict descendant of the freeze commit; the addendum's digest equals A2; each failure gives its own code |
+| A4 | §3.1 | world generation | `audit.v05.worlds.generate_world_v05(seed, 4)` (frozen) | world seed → world, or WorldGenerationError | an attempt with a failing generator counts against M (A9 test) |
+| A5 | §3.1 | encoder context at ω = 1 | `Context.from_world(world, seed)` (frozen) and `audit.v06.drawing.encode_at(world, ctx, 1.0)` (reuse) | world, encoding seed → (ctx, encoding) | sampling_ratio 1 and derive_fraction 1 in the context; `D_validate` empty; equals the development path for a development seed |
+| A6 | §3.1 | world validity | `audit.v05.worlds.check_valid_v05(world, ctx, enc)` (frozen) | → (valid, reason, \|H\|) | a rejection counts against M (A9 test) |
+| A7 | §3.1 | the per-world inputs (`D_derive` reports, shared class units, rules, vocabulary, sources) | `audit.v06.outer.inputs_of(world, ctx, enc)` (reuse) | → WorldInputs | no other field of the world is read before the chain checks and A10 (guard test, as v0.5's sentinel) |
+| A8 | §3.1 | the fold split, F = 4 | `audit.v06.folds.split_relation_atoms_balanced(vocab, seed, 4)`, `fold_reports_balanced` (reuse) | vocabulary, split seed → {atom: fold}; four report tuples | F1 (A40); atom counts differ by at most one; the assignment does not depend on the reports; the permutation call is exactly `Generator(PCG64(seed)).permutation(n)` |
+| A9 | §3.1, §8.11 | the attempt loop and the selection | `confirm.attempts.run_attempts(seeds, truth_reader)` (new) | the seeds → per attempt: status (generation failure, invalid, ineligible, eligible) and, for valid worlds, the truth-free records; the first 30 eligible in attempt order | the order of §8.11 steps 1–4; F1–F4 run on every valid world before its labels are read (a spy on the truth reader records the call order); stops after the 30th eligible world or attempt 63; failures, rejections and ineligible worlds count against 64; F8 (A47) |
+| A10 | §3.1 | the reference correctness labels | `audit.v06.sealed_labels.SealedLabels.claim_labels` (reuse; the only truth reader) | world, claims → {claim: correct} | called only after A3 and after F1–F4 of that world; never in development mode (a test that development mode has no path to it) |
+| A11 | §3.1 | eligibility (D2.4, R1-17) | `confirm.eligibility.world_eligible(groups_by_fold, labels_by_fold)` (new; the rule of frozen `sealed_eligibility.fold_failures`) | → eligible, and the failing components per fold | at least one correct and one wrong claim per component in all four folds; hand-built worlds failing in each component and fold; F8 |
+
+### A.2 Arms, scores, universe, groups, AUC (§3.1)
+
+| Id | § | Item | Function (status) | Inputs → outputs | Verification test |
+|---|---|---|---|---|---|
+| A12 | §3.1 | L arm: S-12 on the training folds −f | `audit.v06.estimate.learn_support(train_reports, class_units, rules, vocab, sources)` (reuse) | the reports of the three other folds → {source: d_s}, estimator record | F2 (A41); class facts with μ⁺ ≥ 0.7 only; d_s = (n_s − c_s + 1)/(n_s + 2) |
+| A13 | §3.1 | baseline E arm: c = median of the eight training estimates of the pass | `audit.v06.estimate.equal_c(support)` (reuse) | L's support of the pass → c | the median of 8 values is the mean of the two middle values; c > 0; E_min and E_max never enter the baseline E arm or H1 (A31) |
+| A14 | §3.1 | in-sample arm | `learn_support` on the evaluation fold's own reports (reuse) | → {source: d_s} | the input is the evaluation fold only |
+| A15 | §3.1 | true-reliability arm | `tesaron.degrees.support_degrees_from_world(world)` (frozen), through `confirm.arms.true_support` (new) | world → {source: reliability} | called only after A3; a development-mode call raises (guard test) |
+| A16 | §3.1 | relation units of an arm | `audit.v06.units.relation_units(reports, support, vocab)` (reuse) | → {atom: MeaningUnit}, μ = max of d_s over the reporting sources | a two-reporter atom takes the larger degree |
+| A17 | §3.1 | initial facts and scores (two computations) | `audit.v06.scores.initial_facts`, `audit.v06.scores.claim_scores` (reuse: the cut sweep, asserted equal to the max–min fixpoint) | units → {claim: score > 0} | the assertion; F3 (A42) against an independent fixpoint over the brute-force closure |
+| A18 | §3.1 | the common universe and the zero-score invariant | `audit.v06.universe.evaluate_pass(class_units, eval_reports, arm_supports, rules, vocab)` (reuse) | → {arm: {claim: score}}; InvariantViolation | equal claim sets in every arm; a zero score raises; F4 (A43) |
+| A19 | §3.1 | the groups OC, OR, D | `audit.v06.groups.assign_groups(universe, class_units, eval_reports)` (reuse) | → {claim: group} | F4: mutually exclusive and exhaustive; unchanged when the degrees change |
+| A20 | §3.1 | tie-aware AUC, macro-AUC | `audit.v06.auc.tie_aware_auc`, `audit.v06.auc.macro_auc` (reuse; exact Fractions) | scores by correctness → Fraction or None | hand-built ties; None for an empty side; no renormalization |
+| A21 | §3.1 | fold and world values | `confirm.values.world_value(fold_macros)` (new) | four Fractions → their exact mean | exact arithmetic; refuses a missing fold value |
+
+### A.3 The verdict statistic (§3.2, §4)
+
+| Id | § | Item | Function (status) | Inputs → outputs | Verification test |
+|---|---|---|---|---|---|
+| A22 | §3.2 | H1 t-test with the zero-variance convention | `confirm.h1.h1_test(values)` (new; it does **not** reuse `audit.v06.ttest.t_test_one_sided`, which rejects on t > crit and detects zero spread in floats) | 30 exact Fractions → t, df, p, reject, degenerate flag | s_M = 0 decided on the Fractions; the three degenerate cases (+∞, p 0, reject; −∞, p 1, no; 0, p 0.5, no); reject iff t ≥ `audit.v06.ttest.t_crit_95(29)` exactly; a value set with t equal to the critical value (constructed) rejects; p from the unrounded t (A.8, T2); `t_crit_95(29)` and `t_cdf` checked against independent tabulated values (1.699127 at 0.95, df 29, and known quantiles) |
+| A23 | §3.2 | the mirror identity | `confirm.mirror.check(scores, labels, h1)` (new) | → pass or invalid-run code | per component, fold and world AUC^rev = 1 − AUC exactly; t^rev = −t including ±∞ and 0; F7 (A46); the partial-sample variant on AUCs only, "not evaluable" with zero worlds |
+| A24 | §3.2, §3.4 | bootstrap: H1's secondary lower bound and H2's intervals | `confirm.bootstrap.resamples(seed, N)`, `confirm.bootstrap.lower_bound(values, resamples)`, `confirm.bootstrap.interval(values, resamples)` (new) | the bootstrap seed, N → a (10000, N) index array; values → b_[500]; (b_[250], b_[9750]) | exactly one call `Generator(PCG64(seed)).integers(0, N, size=(10000, N))`; the order statistics of §3.4 checked on a hand-built replicate list (no interpolation); the paired arms use the same rows; zero variance gives the common value |
+| A25 | §4 | the outcome and its precedence | `confirm.verdict.outcome(...)` (new) | the validity results, n_eligible, h1 → one of invalid, not enough eligible worlds, supported, not supported | each outcome reached by a hand-built input; the precedence invalid > not enough > supported/not supported |
+| A26 | §4 | the fixed sentences and the blocks | `confirm.report.lines(outcome, results)` (new) | → the printed report | every fixed sentence verbatim (compared with this file's text); the blocks per outcome (R1-7 text only with a valid verdict; the "not evaluated in this run" heading; R1-15 in the partial sample; no AUC, difference, t, p or bootstrap value in an invalid-run report); the formatting rules; the discordance sentence in both directions and only then |
+
+### A.4 Descriptive analyses (§3.3)
+
+| Id | § | Item | Function (status) | Inputs → outputs | Verification test |
+|---|---|---|---|---|---|
+| A27 | §3.3 | the H3 key features per world-fold | `audit.v06.pairs.opportunity_reports`, `source_counts`, `access_profile` (with `r1_accessibility`, `coverage_counts`) (reuse) | training reports −f, evaluation reports, class units → M_s, n_s, r_s^OC, k_s^OR, k_s^D | as in `tests/test_v06_pairs.py`; F6 (A45) |
+| A28 | §3.3 | the pairing and the 16 permutations | `audit.v06.pairs.pair_sources`, `audit.v06.pairs.within_pair_permutations` (reuse) | the features → matching; (16, 8) permutation array, the identity first | exact distances; canonical first-minimal matching; F6 |
+| A29 | §3.3 | the S arm and Δ_H3 | `confirm.h3.s_arm(...)`, `confirm.h3.delta(...)` (new) | L's support, the permutations, the fold inputs → 16 macro-AUCs per fold, their exact mean, Δ_H3,w; mean, SD, median, Q1–Q3 over worlds | each permutation applied to the whole fold; scores recomputed per permutation (A17); never one AUC of averaged degrees; no bootstrap interval; F6 (all 16 AUCs and the aggregate; the sign fixture) |
+| A30 | §3.3 | H2 and its decomposition | `confirm.h2.decomposition(...)` (new) | world AUCs of L, S, E → ΔH2, ΔH3, ΔHet per world and component | the identity ΔH2 = ΔH3 + ΔHet exactly per world; bootstrap intervals per A.8, T4 |
+| A31 | §3.3 | **T5, descriptive only, separate from the baseline E arm and from H1:** the sensitivity arms E_min and E_max | `confirm.sensitivity_arms.extremes(support_by_pass)` and `confirm.sensitivity_arms.evaluate(...)` (new) | per world and transition r the eight L-arm training estimates D_{w,r} → c^min, c^max; every source at that common value; scores and AUCs on the same universe and labels → M_w(E_min), M_w(E_max), ΔH2 and ΔHet with each; mean, SD, median, Q1–Q3 and the number of evaluable worlds | **local set test:** on a fixture of eight estimates, min, median and max computed correctly and the same common value given to all eight sources in E_min and in E_max; **transition separation test:** two passes of one world with different estimate sets each use their own min and max, never the other pass's; c^min ≤ c ≤ c^max checked, but no ordering of M_w(E_min), M_w(E), M_w(E_max) or of their AUCs is asserted; the outputs carry no p-value, interval, threshold or decision, and no field of the verdict or of H1 reads them |
+| A32 | §3.3 | other arms (in-sample, true) | `confirm.arms.summaries(...)` (new) | → world values and component AUCs | computed on the same worlds |
+| A33 | §3.3 | pooled AUC | `confirm.descriptive.pooled_auc(...)` (new, with `tie_aware_auc`) | all claims of a fold → AUC; mean of four folds per world | equals the macro-AUC when one component holds every claim (hand-built) |
+| A34 | §3.3 | source-path-sensitive subset | `confirm.masks.source_path(...)` (new) | s_all1 (every source degree 1) and s_class (class evidence only) → mask; subset AUCs in L, S, E | truth-free; the same mask in every arm; undefined components stated |
+| A35 | §3.3 | assignment-sensitive subset | `confirm.masks.assignment(...)` (new) | the 16 permutation scores → M_A(f) = [max > min] | ε = 0 by direct comparison; equal-degree swap leaves the mask 0 (hand-built); built without labels |
+| A36 | §3.3 | R1-15 contested atoms, L only | `confirm.contested.world_proportion(...)` (new) | per fold the contested atoms of type D\|OC and D\|OR, L scores, labels → per world and type: pooled proportion and denominator | the author's pooling rule (never a mean of fold proportions); ties count 0.5; undefined without atoms; summaries over evaluable worlds; L only |
+| A37 | §3.3 | ≥ 5/≥ 5 sensitivity | `confirm.sensitivity.five_five(...)` (new; uses A22) | per world, component and fold the correct and wrong counts → the subset; statistics recomputed | the subset is chosen without scores; no p-value printed (A.8, T6) |
+| A38 | §3.3 | safety-wall sensitivity | `audit.v06.estimate.s12_closure` (reuse) and `confirm.masks.safety_wall(...)` (new) | training reports −f, class units → the excluded atoms (both polarities); recomputed AUCs | class facts with μ⁺ ≥ 0.7 only; the same mask in every arm |
+| A39 | §3.3 | T-2 secondary | frozen `audit.v05.runner.arms.band_outcome`, `wilson_row`, `undefined_as_fails_row`, `flat_profile_probability`, `poisson_binomial`, `tail_at_least` (frozen); `confirm.t2.run(...)` (new wrapper: in-sample degrees on the whole `D_derive` at ω = 1, T-2-S with 20 permutations, the cross-fitted T-2) | → the T-2 rows and the reading table | the frozen functions are imported, never copied; H_min(N_d) as in §3.3; the reading table printed verbatim |
+| A39b | §3.3 | structural reports | `confirm.structure.world_report(...)` (new; modelled on `audit.v06.structural.world_structure`) | → counts only | the allowlist of §3.3; after the run the aggregate correct and wrong counts |
+
+### A.5 Fidelity controls (§6.1)
+
+| Id | § | Item | Function (status) | Verification |
+|---|---|---|---|---|
+| A40 | F1 | fold split | `indep.folds` (new) | identical assignment on every valid world |
+| A41 | F2 | S-12 per training fold, M_s | `indep.s12` (new; brute force over `audit/indep` closure) | exactly equal n_s, c_s, d_s, implicated rows, M_s |
+| A42 | F3 | scores | `indep.scores` (new) | exactly equal on every claim, arm and fold |
+| A43 | F4 | universe and groups, the two R1-5 tests | `indep.universe`, `indep.groups` (new) | exactly equal; both tests pass |
+| A44 | F5 | AUCs, world values, t | `indep.auc` (new; integer numerators and denominators) | exact; t to 1e-12 |
+| A45 | F6 | H3 estimator: features, distances, matching, 16 AUCs, aggregate; the sign fixture | `indep.h3` (new) and `tests/test_v06_indep_h3_fixture.py` | all equal; Δ_identity > 0 and Δ_reverse < 0 on the hand-built fixture |
+| A46 | F7 | mirror identity | arithmetic in `confirm.mirror` against `indep.auc` | exact |
+| A47 | F8 | eligibility and the selection of the first 30 | `indep.selection` (new) | identical per attempt and identical selection |
+| A48 | §6.1 | post-run recomputation | `audit/v06/f3/INSTRUCTIONS_F3.md`, a frozen output schema and `audit/v06/f3/compare.py` (new) | field classes "H1" and "descriptive"; exact comparison; the resolution rule |
+
+### A.6 The gate (§6.3)
+
+| Id | Item | Function (status) | Verification test |
+|---|---|---|---|
+| A49 | the study file and its helper | `audit/v06/gate/h1_study.py`, `audit/v06/gate/common.py`, `audit/v06/gate/certify.py` (new; v0.5's pattern) | worlds = development draw indices 0–29; structures memoised; per sample only labels vary |
+| A50 | the truth-free path | — | the gate modules cannot import `audit.v06.sealed_labels` or reach a world's truth (static and runtime test); Truth_Gate's leak guard armed |
+| A51 | midrank u, the label rules, the repair | `gate.common.midrank`, `gate.common.plus_labels`, `gate.common.null_labels`, `gate.common.repair` (new) | u = (2L + E)/(2n) per component-fold on hand-built ties; w(u) = 0.4 (1 − u); 0.3; the repair chooses uniformly without regard to the score (a distribution test); a component-fold with fewer than two claims is refused |
+| A52 | the judge | `gate.common.judge_h1` (new; calls A22) | HOLDS iff H1 rejected; FAILS for malformed input |
+| A53 | streams | plus, minus (derived; changed key: scores), null, control `two_components_reversed`, outside report `one_component_reversed` | minus changes only the scores; the control reverses OR and D only; the outside branch is not declared to Truth_Gate |
+| A54 | version lock and certificate fields | `audit/v06/prefreeze_check.py` (new) | `git diff --quiet v0.5.1 -- truth_gate/` in the kapi-oss checkout; tag commit f45d5c6…; `m_comparisons` 5, `alpha_per_bound` 0.005, samples 100, base seed 20261105, power 0.80, size 0.05, tool version 0.5.1 |
+| A55 | thresholds | `tests/test_v06_gate_thresholds.py` (new) | with the tag's `wilson_bounds` at a = 0.005: upper(69) < 0.80 ≤ upper(70); lower(10) ≤ 0.05 < lower(11) |
+
+### A.7 Run, freeze and redaction (§8, §9)
+
+| Id | Item | Function (status) | Verification test |
+|---|---|---|---|
+| A56 | the commands `test`, `report`, `reproduce`, development mode | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256; nothing written before the end; `reproduce` byte for byte; development mode has no truth path |
+| A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
+| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify |
+| A59 | the manifest | `audit/freeze.py` (frozen, by import) | verified with coverage in a fresh clone |
+| A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
+
+### A.8 Text items found while mapping
+
+Decided by the author on 2026-12-06 and written into the normative text:
+- **T1, the bootstrap lower bound:** L_0.95 = sort(b_1, …, b_10000)_[500], 1-based, no interpolation; world-level
+  resampling with the paired arms carried together (§3.4).
+- **T2, the p-value:** p = 1 − F_t,29(t) from the unrounded t (an upper-tail function equal to 1 − F may be used, with a
+  test against independent known values); printed with four decimals and as "< 0.0001" below; the decision uses
+  t ≥ t_crit only; p = 0, 1 and 0.5 at t = +∞, −∞ and 0 (§3.2).
+- **T3, ≥ and the historical >:** v0.6 rejects at t ≥ t_crit with the exact critical value, equality included.
+  "Historical plasmode outputs retain the decisions produced by the legacy strict > implementation. The v0.6
+  confirmatory implementation uses the prespecified ≥ rule. No historical output is retrospectively relabelled." (The
+  plasmode outputs store rejection counts, not t values, so no claim is made that no boundary equality occurred in
+  them.)
+- **T4, H2's intervals:** CI_0.95 = (b_[250], b_[9750]), two-sided 95% percentile intervals, no interpolation, for ΔH2
+  and ΔHeterogeneity only, labelled descriptive (§3.4).
+- **T6, the ≥ 5/≥ 5 subset:** N, M̄, s_M and t with N ≥ 2 (the zero-variance convention included); "not computable"
+  with N < 2; no p-value, no critical-value comparison, no rejection decision, no verdict (§3.3).
+
+- **T5, the E arm's extreme-estimate sensitivity (decided 2026-12-06, option (a), with the author's clarification):** the
+  designer's algorithm, read from R1-1, frozen with the author's text in §3.3: per world and per prespecified
+  training/evaluation transition, the eight L-arm training estimates D_{w,r}; c^min = min, c^max = max, never pooled
+  across transitions or worlds; E_min and E_max give the common value to all eight sources; the same universe, claims,
+  labels, scoring and AUC definitions; M_w, ΔH2 and ΔHeterogeneity with the existing definitions and directions;
+  descriptive only. The baseline E arm (the median) is unchanged. Tests: the local set test and the transition
+  separation test (A31); c^min ≤ c ≤ c^max, with no monotonic response of M_w or of the AUCs assumed.
+
+### A.9 Boundary cases and their oracles
+
+| Boundary case | Expected result (oracle) | Rows |
+|---|---|---|
+| the 30th eligible world reached exactly at some attempt | that attempt is the last generated; the selection is attempts with eligible status in order, 30 of them (hand-built status sequence; `indep.selection`) | A9, A47 |
+| 64 attempts without 30 eligible worlds | outcome "not enough eligible worlds"; the counts by reason; the partial-sample report (hand-built sequence with 29 eligible) | A9, A25, A26, A47 |
+| generation failures and validity rejections inside the 64 | counted against M, never replaced (hand-built sequence) | A9, A47 |
+| tied scores in the AUC | AUC by hand on small examples with ties across and within classes; `indep.auc` | A20, A44 |
+| tied scores in the midrank u | u by hand on component-folds with tie groups of different sizes | A51 |
+| zero variance | the three cases of §3.2 on hand-built world values; the mirror pairs (+∞, −∞), (0, 0) | A22, A23, A46 |
+| t exactly at the critical value | rejection (constructed values) | A22 |
+| the 16 within-pair permutations | each of the 16 AUCs and their mean against `indep.h3` on a small hand-built fold; the identity first; no de-duplication of equal degree vectors | A28, A29, A45 |
+| the H3 sign fixture | Δ_identity > 0 and Δ_reverse < 0 (hand-built) | A45 |
+| a world with zero contested atoms of a type | that world's proportion undefined, not imputed; the evaluable-world count excludes it; with no evaluable world "not computable" | A36 |
+| equal-degree swap in the assignment mask | M_A = 0 for a claim affected only by the swapped pair | A35 |
+| a seed collision | a patched hash forcing one and then two consecutive collisions: k = 1, 2 in the fixed order, recorded; all 193 distinct | A1 |
+| the salt digest | a known vector over the decoded bytes, distinct from the hash of the hex text | A2 |
+| the gate thresholds | upper(69) < 0.80 ≤ upper(70); lower(10) ≤ 0.05 < lower(11) with the tag's function | A55 |
+| E_min and E_max: the local set | min, median, max of eight hand-built estimates; one common value for all eight sources | A13, A31 |
+| E_min and E_max: transitions kept apart | two passes with different estimate sets use their own extremes | A31 |
