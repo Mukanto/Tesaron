@@ -2325,7 +2325,10 @@ before the freeze. Eligibility then narrows the estimand noticeably, and that sh
 
 **Verdict rule and descriptive contrasts.**
 - The verdict rule is fixed before any world is drawn. Its falsifiability is certified with Truth_Gate, as in v0.5.
-- Learned against shuffled (H3) is confirmatory, after H1 (revised D6).
+- ~~Learned against shuffled (H3) is confirmatory, after H1 (revised D6).~~ **Replaced (author, 2026-12-06):** "H1 is
+  the sole confirmatory test. The paired within-pair L–S contrast (H3) is descriptive and is reported independently of
+  H1's outcome. H3 carries no confirmatory p-value, rejection decision, or pass/fail category. K0 is reported as a
+  diagnostic reference alongside H3 and is not used for statistical correction."
 - Descriptive: learned against equal (H2) with its decomposition ΔH3 + ΔHeterogeneity; cross-fitted against in-sample
   learned (in-sample blame); the true-reliability arm.
 
@@ -2374,12 +2377,13 @@ the author before the freeze.
   - **Decided (author, 2026-12-06, option (a)): R1-9 after plasmode run 3.** Statistical control and software
     verification are kept apart: H1 keeps a statistical control that catches it working wrongly; the H3 estimator gets
     software checks that catch it being computed wrongly; H3 gets no confirmatory pass condition and no reverse-assignment
-    comparison on the real data. New layout (author): H1 control kept (the reversal twin must fail); H3 control removed
+    comparison on the real data. New layout (author): H1 control kept (the reversal twin must fail; revised the same day into a deterministic mirror-identity check (see "Decided (author, 2026-12-06, option (b)): the v0.6 verdict mapping", under the verdict table below)); H3 control removed
     (no statistical failure condition for H3); gate tied to H1's confirmatory decision only; fidelity extended with an
     independent 16-permutation implementation and a synthetic sign test; verdict table separates H1, confirmatory, from
     H3, descriptive. Author: "showing that an estimator is computed correctly does not show that the phenomenon it
     measures is scientifically established; in TESARON's evidence architecture these two gates must stay apart."
-  - **H1:** a reversal twin (1 − score within each component) must fail;
+  - **H1:** a reversal twin (1 − score within each component) ~~must fail~~; **revised (author, 2026-12-06):** a
+    deterministic mirror-identity check, not an inferential control with a rejection criterion (see "Decided (author, 2026-12-06, option (b)): the v0.6 verdict mapping", under the verdict table below);
   - **H3:** ~~the learned d_s assigned to the sources in reverse rank order must fail; the equal-reliability null family
     (R1-2) shows H3's size on the real structure;~~ (after plasmode run 3, H3 is descriptive and R1-2 retired as a gate:
     this control comes back to the author with the remaining R1-9 items); **replaced (author, 2026-12-06; the author's
@@ -2423,6 +2427,106 @@ the author before the freeze.
     sentences, with "not tested" wording after the sequence stops. (Since 2026-12-06, author: H1 confirmatory and H3
     descriptive kept apart; H3 is reported descriptively regardless of H1, R1-7 as replaced; the fixed sentences come
     to the author with the remaining items.)
+    - **Decided (author, 2026-12-06, option (b)): the v0.6 verdict mapping.** The designer's draft architecture is
+      accepted with three corrections (the reversal twin, the two-sided bootstrap discordance, the HB number) and
+      clarifications of which blocks appear with which outcome. The mapping is frozen in this form.
+      - **Designer's error, corrected by the author.** The draft said the reversal twin "is not rejected, as required"
+        and that it could be rejected only through an implementation error. That is false: with the tie-aware AUC,
+        AUC(1 − s) = 1 − AUC(s), so a′_w = 1 − a_w for every world and t_reverse = −t_original exactly; with the
+        one-sided rejection region t ≥ t₀.₉₅,N−1, the twin cannot be rejected when H1 is supported, but when the data
+        give, say, t = −2.0 the twin has t = +2.0 and is rejected. That is not a code error but ordinal discrimination
+        in the opposite direction; declaring the run invalid would censor a valid finding against H1's expected
+        direction and contradict R1-7, under which a non-rejection is a meaningful finding.
+      - **Outcomes, in order of precedence (one is printed):**
+        1. **Invalid run:** a shared score, universe, seal or mathematical-implementation invariant is broken; no
+           performance output. Fixed sentence: "No verdict: the prespecified validity check ⟨code⟩ failed at ⟨stage⟩."
+           The invalidating conditions include the reversal identity failing: "the reversed-score AUCs are not
+           complementary to the original AUCs, or the corresponding t-statistic is not the negative of the original
+           statistic" (replacing "the reversal twin is rejected", which is removed). Printed: the fixed code of the
+           failed check, the stage of the failure, the attempt and eligibility counts, the prespecified structural
+           error counts, the run-validity status. Not printed: AUC values, H1/H3 differences, t-statistics and
+           p-values, bootstrap results, verdict sentences. No performance reading follows a failed correctness check.
+        2. **Not enough eligible worlds:** the 64 generation attempts are complete and fewer than 30 eligible worlds
+           were obtained. Fixed sentence: "Not enough eligible worlds: ⟨n_e⟩ of ⟨M⟩ attempts were eligible, ⟨N⟩
+           required; no verdict on H1." followed by the attempts, the eligibility rate and the rejection reasons, and
+           by a descriptive report on the eligible worlds obtained: the OC, OR and D component AUCs, the matched
+           within-pair H3 L–S difference, H2 with the heterogeneity decomposition, all descriptive; no H1 t-test or
+           p-value, no bootstrap lower bound, no supported/not-supported sentence. The sentence "Descriptive estimates
+           are conditional on the eligible worlds obtained within the prespecified generation-attempt limit." is
+           added. With zero eligible worlds no estimate is computed; with one or very few worlds the statistics that
+           cannot be computed are shown as missing, with no impression of artificial precision.
+        3. **H1 supported:** 30 eligible worlds, every validity check complete, t at or above the prespecified
+           critical value. Fixed sentence: "H1 is supported: the equal-weight macro-AUC of the learned system's final
+           scores exceeds the chance reference 0.50 (mean ⟨a⟩ over ⟨N⟩ eligible worlds; one-sided one-sample t-test,
+           t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩, α = 0.05; one-sided 95% bootstrap lower bound ⟨b⟩). Within the OC/OR/D components
+           the system scores showed ordinal discrimination between reference-correct and reference-incorrect claims.
+           This does not show that the discrimination comes from the learned source degrees."
+        4. **H1 not supported:** the same validity conditions, t below the critical value. Fixed sentence: "H1 is not
+           supported: mean ⟨a⟩ over ⟨N⟩ eligible worlds; t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩; bootstrap lower bound ⟨b⟩. This is a
+           meaningful finding against the expected ordinal discrimination of the present system and calls for
+           reassessing the current ordinal-validity expectation; non-rejection alone does not show that ordinal
+           discrimination is absent."
+      - **Process order (author):** at most 64 generation attempts; if the first 30 eligible worlds are obtained, H1
+        uses these 30; with fewer than 30 eligible after 64 attempts no H1 verdict, but the descriptive analyses on the
+        eligible worlds obtained are presented.
+      - **Critical value:** the decision uses the exact critical value of the t distribution, t₀.₉₅,N−1 (computed by
+        `audit.v06.ttest.t_crit_95`; 1.69913 at N = 30), never the rounded 1.6991, which is display only. The t-test
+        alone decides the verdict (D2.5).
+      - **Blocks printed with a valid verdict (outcomes 3 and 4), in this order:**
+        1. H1's scope text ("Scope and interpretation limit of H1"), unchanged.
+        2. R1-7's replaced text ("What H1's result carries"): only with a valid H1 verdict; not with "not enough
+           eligible worlds" (no verdict, so no result reading) and never with an invalid run.
+        3. The OC, OR and D component AUCs separately, with "H1 does not require each component to exceed 0.50." (the
+           macro-AUC exceeding 0.50 does not require each of the three components to exceed it).
+        4. The reversal identity, as a deterministic mirror check with no rejection criterion: "The component-wise
+           reversal identity was verified: the reversed-score macro-AUC equals 1 − a, and the corresponding
+           one-sample t-statistic equals −t. The reversal is an implementation-correctness check, not a separate
+           inferential hypothesis test; no independent rejection criterion is applied."
+        5. Bootstrap discordance, in either direction (t-test supports H1 and the bootstrap lower bound does not exceed
+           0.50, or t-test does not support H1 and the bound exceeds 0.50): "The bootstrap secondary estimate and the
+           prespecified t-test are discordant with respect to the 0.50 reference. The confirmatory verdict follows the
+           prespecified one-sample t-test exclusively." The bootstrap never changes the verdict; its resampling unit is
+           the world (never folds or claims, by the statistical-unit decision).
+        6. H3 descriptive: the mean, SD, median and quartiles of the world-level matched within-pair L–S differences
+           (computed from world-level differences; the 16 permutations and the folds are never used as independent
+           observations); the author's mandatory results sentence; beside it run 3's K0 diagnostic, P(R1 ∩ R3) =
+           0.3815 at N = 30 (763/2000), one-sided 95% Wilson upper bound 0.3995, labelled as not the exact H3 null, not
+           a nominal type-I calibration and not a correction distribution; never subtracted from the H3 difference.
+           K0 is presented as a separate historical plasmode diagnostic: with fewer eligible worlds (say 22 of 64) it
+           is never shown as if computed on those worlds.
+        7. H2 descriptive with ΔH2 = ΔH3 + ΔHeterogeneity, on the same set of worlds; the identity holds for the mean
+           differences, and SDs or quartiles are not expected to add; the S–E difference is never called a pure
+           architectural effect.
+        8. HB: 111/2000 = 0.0555 at N = 30; over the N grid 6,005/110,000 = 0.0546; the 55 grid points share the same
+           power bank and are not independent experiments. "No criterion was prespecified for HB. These results are
+           reported descriptively and do not alter the H1 threshold or sample size."
+        9. The limitation sentence carried from v0.5 (synthetic worlds, the same model family, rules given in advance,
+           no test of natural-language or open-world generalization).
+      - **No H1 × H3 meaning table** (author, accepted): H3 has no outcome categories.
+      - **The two H3 software checks of R1-9 (author):** the independent 16-permutation L–S reference implementation and
+        the synthetic sign test are deterministic software-verification conditions run before confirmatory generation,
+        not real-data results. If the reference implementation does not agree, publication of the H3 descriptive
+        estimator is blocked. An error that affects H1's shared score computation or data integrity invalidates the
+        whole run; an error specific to H3 is never turned into a statistical gate for H1. This keeps the independent
+        reporting status of H1 and H3.
+      - ~~**Designer's completions, to be confirmed by the author in the PREREG draft review:** with "not enough eligible
+        worlds", (i) the reversal identity is verified on the component AUCs only (no t-statistic is produced), (ii)
+        H1's scope text, the HB block and the limitation sentence, which carry no result, are printed with the
+        descriptive report.~~ **Confirmed by the author (2026-12-06) with two refinements:**
+        - (i) With n_e < 30 the mirror identity is checked on the eligible worlds both per component, AUC^rev_{c,w} = 1 −
+          AUC_{c,w} for c ∈ {OC, OR, D}, and for the macro combination, AUC^rev_{macro,w} = 1 − AUC_{macro,w}, so that
+          the component computation and the macro combination are both verified. No t-statistic, no p-value, no
+          inference on the twin; a broken identity fails the validity check (invalid run); with zero eligible worlds the
+          check is marked *not evaluable*, which is not a failure.
+        - (ii) H1's scope text, the HB block and the limitation sentence are printed with the descriptive report. The
+          scope text is headed "**Prespecified H1 scope (not evaluated in this run)**": H1's scope does not change when
+          30 eligible worlds are not obtained, but the test is not completed. The HB block is presented as a diagnostic
+          finding of the completed plasmode run 3, never as if obtained from the partial world sample. The limitation
+          sentence is kept in every case: the absence of a verdict does not remove the limits of synthetic worlds and a
+          fixed model family. R1-7's text stays printed only with a valid H1 verdict.
+      - Author's assessment: the mapping produces a real confirmatory verdict for H1 while keeping H3 in the same report
+        without turning it into a second confirmatory hypothesis; turning the twin into a mirror check avoids
+        classifying a real finding that contradicts the expectation as a software error.
 - **Implicit choices (R1-10), with a proposed value or rule each:**
 
   | Choice | Proposal |
@@ -2436,6 +2540,43 @@ the author before the freeze.
   | the power criterion | the lower 95% Monte Carlo bound of P(R1 ∩ R3) ≥ 0.80 |
   | seed ranges | development and confirmatory ranges fixed and disjoint, previously unused |
   | the coverage threshold for "enough reports" | a number fixed before the structural study (at m = 4 the smallest per-source per-fold count was 7, median 11.5) |
+
+  **Decided (author, 2026-12-06, option (b)): R1-10 after plasmode run 3.** The table above is the first proposal
+  (history). The designer's revised table was accepted for most rows, with five precisions (rows 1, 2, 6, 8, 9) that make
+  the preregistration language exact, and the following frozen texts:
+
+  | # | Choice | Decided |
+  |---|---|---|
+  | 1 | fold split | "Atom-cluster split into F = 4 folds, balanced in the number of relation atoms (fold atom counts differ by at most one); all reports, both polarities, and all sources belonging to the same ground atom remain together. The split is never redrawn; an ineligible split counts against M." The balance is over atom counts, never over report counts or per-source opportunities. The confirmatory split stream derives from the post-freeze salt (row 8); PCG64(720000 + i) of the F study was the development procedure. |
+  | 2 | rows | "Only D_derive is used; D_validate is excluded from the A-7(b) confirmatory pipeline. Relation-report rows are partitioned by ground-atom clusters. The common PCM fit uses the D_derive feature rows once and is shared across folds." (So "report rows only" can never be read as excluding the shared PCM fit.) |
+  | 3 | P permutations | per world-fold the 16 allowed within-pair permutations of the four matched pairs (\|Ω\| = 2⁴ = 16), identity included, counted over source identities, never de-duplicated, one AUC per permutation and then the mean; no RNG seed. "No permutation Monte Carlo error" refers only to the enumeration of the 16-element permutation space; it does not remove the Monte Carlo uncertainty of world generation or of the bootstrap. |
+  | 4 | in-sample arm | degrees learned on each evaluation fold itself; a descriptive arm. |
+  | 5 | bootstrap | world-level resampling with replacement (never folds or claims), percentile, B = 10,000, salted seed; paired arms resampled with the same world indices. H1: the secondary one-sided 95% lower bound, the 5th percentile of the bootstrap distribution. H2: descriptive intervals with the same world-level pairing. H3: mean, SD, median and Q1–Q3 only; "No bootstrap confidence interval or inferential uncertainty statement is produced for H3." (A one-sided lower bound above zero could create significance language in a descriptive report.) |
+  | 6 | what counts against M | E_attempt = E_generation ∧ E_v0.3 ∧ E_D2.4, with D2.4 requiring at least one correct and one wrong claim in each of OC, OR and D in all four evaluation folds. Condition (author): p_L must be the Wilson lower bound of the probability that a raw generation attempt passes every stage and yields an eligible world; if the 0.94337 computation did not already cover the joint success of the three stages, M₀ = 64 could not be kept automatically and p_L would be recomputed and put into the D5.4 formula again (not a new threshold: the denominator and the probability must measure the same event). |
+  | 7 | power criterion | one-sided 95% Wilson lower bound of P(R1) ≥ 0.80, at N = 30 and at every larger grid N; N_H1 = N₀ = 30; N_joint^cond and P(R1 ∩ R3) are not criteria; the old joint H1–H3 power condition does not return to the verdict architecture. |
+  | 8 | seeds | two separate fields. Development history: every seed range used (v0.2–v0.5, the v0.6 design studies and the plasmode runs), listed in the PREREG. Confirmatory generation: separate roles (world, encoding, split, bootstrap) derived deterministically from the salt fixed after the freeze; each role's stream deterministic, the roles separated; a reproducible derivation procedure, not only a list. The 16-permutation enumeration needs no RNG seed. (The author's remark on a hash commitment of the salt is an open point, see below.) |
+  | 9 | coverage threshold | superseded by the F-study rule; no new per-source report threshold. E_train: min over f of median_w C_{w,f} ≥ 5, where C_{w,f} = median_s c_{s,w,−f} is the median over sources of the per-source blame counts in the training folds of evaluation fold f (not that every source has five reports); E_eval: the Bonferroni Wilson lower bound (simultaneous over the seven candidate F) ≥ 0.50; the smallest F meeting both is F = 4. Per-source per-fold report counts are a descriptive report, not a threshold. |
+
+  - **Verifications (designer, 2026-12-06, from the code and the committed outputs; no label, no AUC read):**
+    - Row 1: `audit.v06.folds.split_relation_atoms_balanced` permutes the sorted relation atoms of the vocabulary (class
+      atoms excluded) with PCG64(split seed).permutation and gives the atom at position j fold j mod F; the assignment is
+      independent of the reports. Precision: the balance is over the vocabulary's relation atoms, so the number of atoms
+      that carry reports can differ between folds by more than one.
+    - Row 2: the single shared PCM fit uses only the feature rows of `D_derive` (this plan, D3 and R1-5); `D_validate`
+      is unused.
+    - **Row 6, the author's condition: met; M₀ = 64 stands.** The F study's development sample is the first 100 raw
+      draws: `audit.v06.drawing.draw_valid_omega` counts every raw draw, and both FOLD_STUDY outputs record `draws` 100,
+      `n_valid` 100, `generator_failed` 0, `n_rejected_draws` 0 at ω = 1; FOLD_STUDY_eval_sealed.json records 100 of 100
+      eligible at F = 4. So the 100/100 behind p_L = 0.94337 is the joint event generation ∧ v0.3 validity ∧ D2.4 over
+      raw attempts (the validity check is `audit.v05.worlds.check_valid_v05`, v0.3's `check_valid_v03_run` with
+      calibration off), and M₀ = ⌈2·30 / 0.94337⌉ = 64 is confirmed.
+    - Row 9: the plan defines C_{w,f} = median_s c_{s,w,−f} and the condition as the minimum over folds of median_w
+      C_{w,f} ≥ 5, as the author states.
+  - **Open (designer → author): the salt procedure.** The author's row 8 has the salt fixed after the freeze and adds
+    that its commitment could be recorded by hash before the freeze and revealed after confirmatory generation; a
+    pre-freeze commitment needs the salt to exist before the freeze. v0.5's procedure: the Independent session draws
+    the salt (32 random bytes) only after the freeze commit is public, its read-only record is hashed, and the salt is
+    published with the run.
 
 ## 7. Known information and the no-pilot rule
 
