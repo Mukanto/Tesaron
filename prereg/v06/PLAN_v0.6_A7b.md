@@ -1952,6 +1952,15 @@ deferred to v0.7.**
                     the κ = 0 diagnostic scenario as well, the observed L–S difference cannot be separated from
                     information arising from the opportunity/coverage structure. This result cannot be interpreted as
                     confirmatory evidence of source-specific accuracy-reliability learning."
+                    **Replaced by the author (2026-12-06, review of PREREG_v0.6 draft 1):** this sentence drew a stronger
+                    conclusion than K0 shows (K0 shows that the historical sequential criterion can be met at κ = 0, not
+                    which part of the real H3 contrast comes from the opportunity/coverage structure). New text: "The
+                    matched within-pair H3 comparison is reported descriptively and independently of H1. In Run 3's
+                    opportunity-conditional κ = 0 K0 diagnostic, the historical sequential rule R1 ∩ R3 was met in 763 of
+                    2,000 simulated experiments at N = 30. This shows that the historical sequential criterion can be met
+                    under this diagnostic setup. Accordingly, the observed L–S difference is not treated as confirmatory
+                    evidence of source-specific accuracy-reliability learning. K0 is not the full H3 null, not a nominal
+                    type-I calibration, and not a correction distribution; it is not subtracted from the H3 difference."
                   - **Sample size:** N_H1 = 30 kept; N_joint no longer enters the confirmatory sample-size calculation (the
                     two-scenario requirement of D5.3 reduces to the H1-only requirement); N₀ = 30; M₀ = ⌈2·30 / 0.94337⌉
                     = 64.
@@ -2799,6 +2808,27 @@ the author before the freeze.
 3. Blind review in the Independent session, above all of whether the design separates the architecture's effect from
    learning.
 4. Pre-registration and freeze: parameters, sample size and verdict rules fixed before any result is seen.
+   - **Sequence of the pre-registration phase (author, 2026-12-06, option (a): text first, then code).** The main
+     safeguard is that the confirmatory implementation never starts to define the protocol: the PREREG text fixes the
+     estimands, the sampling scheme, the statistical decisions and the reporting obligations; the code implements them
+     and makes them auditable.
+     1. PREREG_v0.6 draft: the designer drafts it from the present decisions, parallel to PREREG_v0.5.
+     2. Methodological review: the author reviews the draft for scope, internal consistency, definitions, decision
+        rules, numerical parameters and reporting obligations; ambiguities are never left to the coding.
+     3. Text–code mapping table: before coding, every normative PREREG item gets its function, inputs, outputs and
+        verification test, so that no decision stays implicit in the code alone.
+     4. Confirmatory runner: kodlayici implements the approved text; the truth-free counts of contested atoms are
+        computed and recorded in this step.
+     5. Independent blind review of text and code together. A real protocol problem it finds is corrected first in the
+        text, and the code is then updated to the corrected text; the code's current behaviour never defines the
+        protocol retroactively.
+     6. Truth_Gate, freeze and salt: after the review findings are closed and the required approvals are complete.
+     - Why not (b), text and code in parallel (author): parallel development raises the risk that implementation
+       details leak into design decisions. H1's sole confirmatory status, H3's descriptive position, the 16-permutation
+       space, the mask definitions and the verdict mapping are one connected protocol; a silent change of any of them
+       during coding would be a pre-registration integrity problem, not only a software bug.
+     - Approving the text does not freeze the protocol: first the design review of the text, then the review of the
+       code's conformity to the text, last the independent review and the formal freeze.
 5. The runs: synthetic worlds first, with independent verification. Real knowledge graphs are separate, later research.
 
 ## 9. The research line (author)
