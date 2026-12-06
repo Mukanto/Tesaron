@@ -293,20 +293,66 @@ no learning, depends on c, and gated H3. The author revised D6:
     has s_class = 0 < s_all1 and is source-path-sensitive. In D, the first mask therefore does not isolate the effect of
     assigning the source degrees differently: relation claims whose score is capped by a low typicality keep the same
     score in every arm and stay in the mask.
-  - **Definition.** For each world, evaluation pass and claim: s_0(f) is the score in the L arm, s_k(f) the score under
-    the k-th random source assignment, P the prespecified number of permutations.
-    M_A(f) = 1 if max_{0≤k≤P} s_k(f) − min_{0≤k≤P} s_k(f) > ε, and 0 otherwise.
+  - **Definition (first version, 2026-11-30; replaced 2026-12-06 (see "Tolerance and permutation space", below)).** ~~For each world, evaluation pass
+    and claim: s_0(f) is the score in the L arm, s_k(f) the score under the k-th random source assignment, P the
+    prespecified number of permutations. M_A(f) = 1 if max_{0≤k≤P} s_k(f) − min_{0≤k≤P} s_k(f) > ε, and 0 otherwise.~~
     - 1: the score varies across the examined source assignments.
     - 0: the score stays constant across all examined source assignments.
     - The numerical tolerance ε is fixed in advance: the numerical counterpart of "a zero difference" must be defined.
+  - **Tolerance and permutation space (author, 2026-12-06, option (a); the author's text, translated, to be carried into
+    the preregistration).**
+    - "The tolerance of the assignment-sensitive mask is set to ε = 0. In every world and evaluation fold the mask uses
+      all 16 allowed within-pair permutations built from the same four matched source pairs as the conditional S arm
+      of run 3. The identity permutation belongs to this space.
+    - A claim is classified as assignment-sensitive if it receives different scores under any two of the 16 allowed
+      assignments: M_A(f) = 1 ⇔ max_{π∈Ω} s_π(f) > min_{π∈Ω} s_π(f), with |Ω| = 16. The classification rests on the
+      whole allowed permutation space, not on Monte Carlo sampling.
+    - This definition evaluates invariance not over all 8! global assignments but in the within-pair permutation space
+      conditional on the prespecified opportunity/coverage matching. Exchanging sources that carry the same degree
+      values does not change the mask as long as it does not change the score values.
+    - The mask is kept separate from the source-path-sensitive mask. The assignment-sensitive subset analyses are
+      reported descriptively; they do not change the confirmatory decisions of H1 or H3, and no arithmetic correction
+      through K0 is made."
+    - **Formally (author):** for world w, evaluation fold k and claim f, Ω_{w,k} = {π_1, …, π_16}, π_1 the identity;
+      M_A(f; w, k) = 1 if max_{π∈Ω_{w,k}} s_π(f) > min_{π∈Ω_{w,k}} s_π(f), and 0 otherwise. The implementation
+      compares max > min directly (equivalent to max − min > 0, without a subtraction).
+    - **Implementation conditions (author):** the four matched pairs prespecified for the same world-fold; exactly 16
+      permutations enumerated; the identity included; permutations defined over source identities; permutations that
+      give the same degree values never de-duplicated; the matching never redone by looking at scores, AUCs or truth
+      labels ("the mask must not choose its own comparison space according to the variability it wants to measure").
+    - **Reasons (author):** (1) the permutation space must agree with H3's conditional S design; returning to all 8!
+      would study another question, ignoring opportunity and coverage differences, and keeping the old P random draws
+      would depart from the conditional symmetry design adopted for run 3; (2) ε = 0 is mathematically justified: the
+      relation-unit degree is selected by max, the fixpoint score by min and max, Membership values are not rounded,
+      and no new arithmetic value is produced, so a different assignment distributes the same input floats to other
+      sources and an unchanged score is an exact equality (designer, from the code: `audit/v06/units.py`
+      `relation_units` with `tesaron.degrees.tconorm_max`, `audit/v05/statements.py` `survival_fixpoint`,
+      `tesaron.degrees._Degree`); a small positive tolerance has no defensible numerical reason; (3) all 16
+      permutations are computable, so no Monte Carlo approximation is needed.
+    - **Equal degrees (author):** if d_a = d_b, exchanging the two leaves the source–degree assignment vector unchanged,
+      so s_πi(f) = s_πj(f) and that exchange alone cannot set the mask to 1: the mask is sensitive to the degree
+      assignment that actually changes, not to source names.
+    - **Relation to H3 (author):** the mask and H3 use the same permutation set but not the same estimand. H3's S arm
+      computes the AUC under each of the 16 permutations and averages them; the mask decides for each claim whether its
+      score varies across the 16. Two complementary descriptive analyses. Because run 3's K0 screen did not meet its
+      prespecified bound, the mask is not evidence of source-specific accuracy-reliability learning either, and it does
+      not change H3's descriptive status. (Designer: the within-pair space meets the form of the symmetry condition
+      below, opportunity and coverage taken into account; K0 shows that the matching leaves residual opportunity
+      information, so the condition "exchangeable under the null" is not established and the symmetry argument does not
+      turn the masked analysis into evidence.)
+    - Author's assessment: the decision keeps three things apart: the sources' structurally different opportunities,
+      the assignment of the learned degrees to the sources, and the effect of that assignment on the score. Using the
+      16 permutations does not return H3 to its old status; it makes the present descriptive design internally
+      consistent.
   - **Rules for the mask:**
     1. it is built independently of the reference truth labels;
     2. it is used unchanged in the L, S and E arms;
     3. it is built separately for each world and evaluation pass;
     4. it is never changed after looking at results;
     5. its results are reported descriptively only.
-    - It is not an invariance test under all possible permutations. It is a sensitivity classification conditional on
-      the P examined permutations.
+    - ~~It is not an invariance test under all possible permutations. It is a sensitivity classification conditional on
+      the P examined permutations.~~ (Since 2026-12-06: invariance over the whole allowed within-pair space of 16
+      permutations, not over all 8! assignments.)
   - **What the symmetry gives, and what it does not.** H3's null is H0: E[AUC_L − AUC_S] ≤ 0. That is not the same as
     the sharp null under which the source assignments are fully exchangeable.
     - The mask is symmetric in L and the P permutations. So it does not systematically favour L when: the source
@@ -316,7 +362,7 @@ no learning, depends on c, and gated H3. The author revised D6:
     - This does not show that the masked analysis is unbiased under the broader H3 null E[Δ] ≤ 0, nor that any test on
       it keeps a nominal error rate.
     - No new confirmatory p-value or H3 success criterion is attached to this analysis. The primary H3 test, unmasked,
-      is not changed in any way.
+      is not changed in any way. (After plasmode run 3, H3 itself is descriptive, author, 2026-12-01.)
   - **AUC works over pairs.** A claim whose score is constant across all assignments can still contribute to the AUC
     through the correct–wrong pairs it forms with other claims. Removing constant-score claims can remove some
     low-typicality fixed reference points, but also some useful correct–wrong comparisons; what remains measures the
@@ -333,7 +379,8 @@ no learning, depends on c, and gated H3. The author revised D6:
        property of the inference architecture (source-path-sensitive mask).
     2. **Does the source assignment matter?** Does the claim's score change when the same learned degree values are
        assigned to other sources? A property of the assignment of the learned degrees (assignment-sensitive mask).
-  - Both masks are kept and both stay descriptive. The confirmatory backbone H1 → H3 is not touched.
+  - Both masks are kept and both stay descriptive. The confirmatory backbone ~~H1 → H3~~ (H1 alone since plasmode run 3,
+    author, 2026-12-01) is not touched.
 - **Also reported (truth-free):** per world and per component, the share of claims whose score is source-independent.
 - **Designer's proposal (blind review 1, R1-15), for the author before the freeze: within-atom concordance of
   contested atoms.** Keeping both polarities of a contested atom is sound, and their labels are complementary. But
@@ -2306,7 +2353,9 @@ the author before the freeze.
   strata, the number of complete null experiments, and how they are built within the computing budget;
 - the tolerance ε of the assignment-sensitive mask (R1-6 follow-up). Designer's note: the scores are selected by max
   and min from the same floating-point degree values, with no arithmetic, and a permutation reassigns the same values,
-  so exact equality (ε = 0) is well defined; the proposal comes to the author with the other items;
+  so exact equality (ε = 0) is well defined; the proposal comes to the author with the other items; **decided by the
+  author (2026-12-06, option (a)): ε = 0 over the 16 allowed within-pair permutations of the same world-fold, identity
+  included (see the assignment-sensitive mask, "Tolerance and permutation space")**;
 - whether the shuffled arm's permutation space is restricted by reporting-opportunity or coverage strata (the author's
   condition for the symmetry argument of the assignment-sensitive mask; the confirmatory H3 currently permutes
   uniformly among all sources); (author, 2026-12-01, plasmode question 3: in the R1-2 null family, the differences in
@@ -2322,17 +2371,58 @@ The scored set is settled by D2.3.
 **What the pre-registration must also fix (designer, after blind review 1, R1-9 and R1-10).** Proposals; each comes to
 the author before the freeze.
 - **Controls and certification (R1-9; protocol rules 1.3, 1.5, 1.6, 1.15 and the checklist):**
+  - **Decided (author, 2026-12-06, option (a)): R1-9 after plasmode run 3.** Statistical control and software
+    verification are kept apart: H1 keeps a statistical control that catches it working wrongly; the H3 estimator gets
+    software checks that catch it being computed wrongly; H3 gets no confirmatory pass condition and no reverse-assignment
+    comparison on the real data. New layout (author): H1 control kept (the reversal twin must fail); H3 control removed
+    (no statistical failure condition for H3); gate tied to H1's confirmatory decision only; fidelity extended with an
+    independent 16-permutation implementation and a synthetic sign test; verdict table separates H1, confirmatory, from
+    H3, descriptive. Author: "showing that an estimator is computed correctly does not show that the phenomenon it
+    measures is scientifically established; in TESARON's evidence architecture these two gates must stay apart."
   - **H1:** a reversal twin (1 − score within each component) must fail;
-  - **H3:** the learned d_s assigned to the sources in reverse rank order must fail; the equal-reliability null family
-    (R1-2) shows H3's size on the real structure; (after plasmode run 3, H3 is descriptive and R1-2 retired as a gate:
-    this control comes back to the author with the remaining R1-9 items);
+  - **H3:** ~~the learned d_s assigned to the sources in reverse rank order must fail; the equal-reliability null family
+    (R1-2) shows H3's size on the real structure;~~ (after plasmode run 3, H3 is descriptive and R1-2 retired as a gate:
+    this control comes back to the author with the remaining R1-9 items); **replaced (author, 2026-12-06; the author's
+    text):**
+    - "The former reverse-rank H3 control is removed. H3 is descriptive and has no inferential pass/fail control. The
+      equal-reliability null-family certification (R1-2) is no longer part of the v0.6 confirmatory procedure.
+    - The implementation correctness of the paired within-pair 16-permutation L–S estimator is instead covered under
+      the correctness checks. No reverse-rank contrast on the real evaluation data is introduced as a separate control
+      statistic."
+    - Reasons (author): keeping a failure condition for H3 would bring back, under another name, the confirmatory
+      structure that was removed; (b), a real-data number for the reversed assignment, is rejected: the permutation ρ =
+      (1, 1, 1, 1) that reverses all four pairs already belongs to Ω (|Ω| = 16), so presenting it as a separate control
+      arm would single out one permutation of the same S space; it need not fall below the mean on the real data, and a
+      real-data-specific result would need its own reading and invite a learning-superiority narrative; (c), a
+      Truth_Gate certification of H3, would carry the structure built for confirmatory tests over to an H3 that is no
+      longer confirmatory, an unneeded layer.
   - **gate:** plus and minus worlds with synthetic correctness on real universe structures, judged by the same
-    world-level t-test functions, certified with Truth_Gate as in v0.5;
+    world-level t-test functions, certified with Truth_Gate as in v0.5; (since 2026-12-06, author: tied to H1's
+    confirmatory decision only);
   - **fidelity:** independent implementations, importing nothing from `tesaron.decoder`, `tesaron.encoder` or
     `tesaron.belnap`, of the fold split, the universe, the scores (the two computations of R1-5 B), the groups, the
     tie-aware AUC, the macro-AUC and the per-fold estimator; plus the two mandatory tests of R1-5;
+    - **H3 estimator correctness checks (author, 2026-12-06; the author's text):**
+      1. "An independent reference implementation of the paired within-pair 16-permutation L–S estimator must
+         reproduce the production implementation's 16 individual permutation AUCs and their prespecified aggregate.
+      2. A prespecified synthetic fixture must verify the expected direction of the estimator: a positive L–S
+         difference for the correctly assigned configuration and a negative difference for the configuration in which
+         all four source pairs are reversed.
+      These are implementation-correctness checks only. They do not constitute an inferential H3 test, an empirical
+      control result, or evidence of source-specific reliability learning."
+    - **Details (author):** compared are the complete enumeration of the 16 allowed permutations, the separate tie-aware
+      AUC under each permutation, the mean of the 16 values and the final L–S difference. Equality of the final
+      difference alone is not enough: the 16 intermediate AUCs must match too, or implementation errors that cancel each
+      other could go unnoticed. Bit-for-bit equality may be kept, with the floating-point summation order fixed; or
+      the AUCs may be compared as exact integer numerators and denominators. Sign test: Δ_π = AUC_π − (1/16) Σ_{σ∈Ω}
+      AUC_σ, with Δ_identity > 0 and Δ_reverse < 0 for the all-pairs-reversed assignment; this is a deliberately built
+      property of the fixture, not a general theorem; its purpose is to catch a wrongly implemented permutation
+      direction, sign or L–S subtraction order. Both checks run on synthetic data; no new statistical result is
+      drawn from or reported on the real v0.6 data.
   - **verdict table:** every combination of H1 and H3 outcomes, and "not enough eligible worlds", mapped to fixed
-    sentences, with "not tested" wording after the sequence stops.
+    sentences, with "not tested" wording after the sequence stops. (Since 2026-12-06, author: H1 confirmatory and H3
+    descriptive kept apart; H3 is reported descriptively regardless of H1, R1-7 as replaced; the fixed sentences come
+    to the author with the remaining items.)
 - **Implicit choices (R1-10), with a proposed value or rule each:**
 
   | Choice | Proposal |
