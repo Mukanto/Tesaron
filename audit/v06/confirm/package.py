@@ -1,0 +1,200 @@
+"""A56 (PREREG_v0.6 section 8.10 step 7 and step 12): the run package, the canonical run manifest, the failure package and the receipt.
+
+The run manifest (`build_manifest`) lists every output file of the package with its SHA-256 and size, and holds the code commit run (the freeze
+commit: the frozen files are verified identical to it, and HEAD would differ in a clone of the result commit), the salt commit, the core hash, the
+salt digest, the seed table (role, index, k, seed) of all 1,473 seeds, the run configuration and the check records. It is serialized by
+`canonical_bytes`: UTF-8 JSON, sorted keys, LF line ends, a fixed indentation of two spaces, one final line feed; the file entries are sorted by
+path. The manifest is not listed in itself, and nothing in it is time-dependent, so a recomputation of the same run gives the same bytes.
+
+`write_package` is the ONLY function that writes anything of a package: it creates the run directory (refusing an existing one: an attempt is
+never overwritten), writes every file once with exclusive creation, then the manifest, and makes every file read-only. `recompute_manifest` (PREREG
+8.12, "The run log, the receipt and the platform", 3a-2) rebuilds the file entries from every file present in the run directory except the manifest
+and the receipt, serializes the manifest again in the canonical form with its recorded non-file fields, and requires these bytes to equal
+RUN_MANIFEST.json; a missing, modified or unlisted file, a manifest that lists the receipt, and a manifest that is not in canonical form all fail;
+the SHA-256 of the rebuilt bytes is the recomputed hash. `verify_package` is built on it. The receipt (`RECEIPT.json`: the manifest's SHA-256 as
+the Independent session received it, the receiver and the time of receipt) stays outside the manifest and is written afterwards by `write_receipt`;
+`check_receipt` requires its bytes to be the canonical form of exactly its three fields and its digest to equal the recomputed hash.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import stat
+from pathlib import Path
+
+__all__ = ["MANIFEST_NAME", "PackageProblem", "RECEIPT_NAME", "RUN_ROOT", "SCHEMA", "build_manifest", "canonical_bytes", "check_receipt",
+           "file_entries", "recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt"]
+
+SCHEMA = "tesaron-v06-run-manifest/1"
+MANIFEST_NAME = "RUN_MANIFEST.json"
+RECEIPT_NAME = "RECEIPT.json"
+RUN_ROOT = "run/v06"
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)")
+RECEIPT_FIELDS = ("manifest_sha256", "received_by", "received_utc")
+
+
+class PackageProblem(Exception):
+    """A package that cannot be verified (a missing, modified or unlisted file, a non-canonical manifest, a missing or wrong receipt)."""
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def canonical_bytes(doc) -> bytes:
+    """UTF-8 JSON, sorted keys, two-space indent, LF, one final line feed; no NaN."""
+    text = json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False)
+    return (text + "\n").encode("utf-8")
+
+
+def run_dir_name(salt_digest: str) -> str:
+    if not _HEX64.fullmatch(salt_digest):
+        raise ValueError("the salt digest must be 64 lower-case hexadecimal characters")
+    return "run-" + salt_digest[:16]
+
+
+def file_entries(files: dict) -> list:
+    """The manifest's file entries, sorted by path: {"bytes", "path", "sha256"}."""
+    for path, data in files.items():
+        if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/") or "\\" in path or path in (MANIFEST_NAME, RECEIPT_NAME):
+            raise ValueError(f"not a valid package path: {path!r}")
+        if not isinstance(data, bytes):
+            raise TypeError("a package file is bytes")
+    return [{"bytes": len(files[p]), "path": p, "sha256": sha256_hex(files[p])} for p in sorted(files)]
+
+
+def build_manifest(kind: str, files: dict, *, code_commit: str, salt_commit: str, core: str, salt_digest: str, seed_table,
+                   configuration: dict, checks: list) -> bytes:
+    """The canonical run manifest. `kind`: "run" or "failure". `seed_table`: the SeedRecords (role, index, k, seed), or None if the seeds
+    were not derived (a failure before that point)."""
+    if kind not in ("run", "failure"):
+        raise ValueError("kind must be 'run' or 'failure'")
+    seeds = None if seed_table is None else [{"index": r.index, "k": r.k, "role": r.role, "seed": r.seed} for r in seed_table]
+    doc = {"schema": SCHEMA, "package": kind, "code_commit": code_commit, "salt_commit": salt_commit, "core_sha256": core,
+           "salt_digest": salt_digest, "seed_table": seeds, "configuration": configuration, "checks": checks, "files": file_entries(files)}
+    return canonical_bytes(doc)
+
+
+def _read_only(path: Path) -> None:
+    os.chmod(path, stat.S_IREAD)
+
+
+def write_package(run_dir: Path, files: dict, manifest: bytes) -> list:
+    """Write the package once and return the paths written (the files in path order, then the manifest). Refuses an existing run directory
+    and a manifest that does not list exactly `files`."""
+    listed = json.loads(manifest.decode("utf-8"))["files"]
+    if [e["path"] for e in listed] != sorted(files) or any(e["sha256"] != sha256_hex(files[e["path"]]) for e in listed):
+        raise PackageProblem("the manifest does not list exactly the files to write")
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=False)  # an attempt is never overwritten
+    written = []
+    for rel in sorted(files):
+        target = run_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "xb") as fh:
+            fh.write(files[rel])
+        _read_only(target)
+        written.append(target)
+    target = run_dir / MANIFEST_NAME
+    with open(target, "xb") as fh:
+        fh.write(manifest)
+    _read_only(target)
+    written.append(target)
+    return written
+
+
+def recompute_manifest(run_dir: Path) -> tuple:
+    """(manifest dict, the manifest rebuilt from the files present, its SHA-256). The file entries are rebuilt from EVERY file present in the run
+    directory except RUN_MANIFEST.json and RECEIPT.json (so an unlisted file fails too), the manifest is serialized again in the canonical form with
+    its recorded non-file fields, and these bytes must equal RUN_MANIFEST.json; their SHA-256 is the recomputed hash (PREREG 8.12, 3a-2). Raises
+    PackageProblem for a missing manifest, a manifest that is not JSON or lists the receipt or itself, a listed file that is missing or differs, a
+    file that is not listed, or a manifest that is not in the canonical form."""
+    run_dir = Path(run_dir)
+    path = run_dir / MANIFEST_NAME
+    if not path.is_file():
+        raise PackageProblem("the run manifest is missing")
+    raw = path.read_bytes()
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError as exc:
+        raise PackageProblem("the run manifest is not readable JSON") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or not isinstance(doc.get("files"), list):
+        raise PackageProblem("the run manifest is not a run manifest")
+    listed = [e.get("path") if isinstance(e, dict) else None for e in doc["files"]]
+    if not all(isinstance(p, str) for p in listed):
+        raise PackageProblem("the manifest's file entries are not file entries")
+    if any(p in (MANIFEST_NAME, RECEIPT_NAME) for p in listed):
+        raise PackageProblem("the manifest lists the receipt or itself")
+    if listed != sorted(listed) or len(set(listed)) != len(listed):
+        raise PackageProblem("the manifest's file entries are not sorted by path")
+    present = {p.relative_to(run_dir).as_posix(): p for p in run_dir.rglob("*") if p.is_file()}
+    present.pop(MANIFEST_NAME, None)
+    present.pop(RECEIPT_NAME, None)
+    entries = []
+    for rel in sorted(present):
+        data = present[rel].read_bytes()
+        entries.append({"bytes": len(data), "path": rel, "sha256": sha256_hex(data)})
+    by_path = {e["path"]: e for e in entries}
+    for e in doc["files"]:
+        if e["path"] not in by_path:
+            raise PackageProblem(f"a listed file is missing: {e['path']}")
+        if by_path[e["path"]] != e:
+            raise PackageProblem(f"a listed file differs from the manifest: {e['path']}")
+    extra = sorted(set(by_path) - set(listed))
+    if extra:
+        raise PackageProblem(f"a file of the package is not listed in the manifest: {extra[0]}")
+    rebuilt = canonical_bytes({**doc, "files": entries})
+    if rebuilt != raw:
+        raise PackageProblem("the run manifest is not in canonical form")
+    return doc, rebuilt, sha256_hex(rebuilt)
+
+
+def verify_package(run_dir: Path) -> tuple:
+    """(manifest dict, SHA-256 of the manifest): `recompute_manifest` and nothing else."""
+    doc, _, digest = recompute_manifest(run_dir)
+    return doc, digest
+
+
+def write_receipt(run_dir: Path, manifest_sha256: str, received_by: str, received_utc: str) -> Path:
+    """The receipt of the Independent session (written from its reply): exactly the three fields of RECEIPT_FIELDS; never overwritten."""
+    receipt = {"manifest_sha256": manifest_sha256, "received_by": received_by, "received_utc": received_utc}
+    _check_receipt_doc(receipt)
+    target = Path(run_dir) / RECEIPT_NAME
+    with open(target, "xb") as fh:
+        fh.write(canonical_bytes(receipt))
+    _read_only(target)
+    return target
+
+
+def _check_receipt_doc(doc) -> None:
+    if not isinstance(doc, dict) or tuple(sorted(doc)) != tuple(sorted(RECEIPT_FIELDS)):
+        raise PackageProblem("the receipt must hold exactly manifest_sha256, received_by and received_utc")
+    if not isinstance(doc["manifest_sha256"], str) or not _HEX64.fullmatch(doc["manifest_sha256"]):
+        raise PackageProblem("the receipt's digest is not 64 lower-case hexadecimal characters")
+    if not isinstance(doc["received_by"], str) or not doc["received_by"].strip() or not isinstance(doc["received_utc"], str) \
+            or not _UTC.fullmatch(doc["received_utc"]):
+        raise PackageProblem("the receipt names no receiver or has no ISO 8601 UTC time of receipt")
+
+
+def check_receipt(run_dir: Path, manifest_sha256: str) -> dict:
+    """The receipt of `run_dir`: it exists, its bytes equal the canonical form of its content (which refuses a duplicated key and any other
+    formatting), it holds exactly the three fields with the types of `_check_receipt_doc`, and its digest equals `manifest_sha256` (the recomputed
+    hash of the manifest, which equals the SHA-256 of RUN_MANIFEST.json). PackageProblem otherwise."""
+    path = Path(run_dir) / RECEIPT_NAME
+    if not path.is_file():
+        raise PackageProblem("no receipt of the manifest's digest is recorded")
+    raw = path.read_bytes()
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError as exc:
+        raise PackageProblem("the receipt is not readable JSON") from exc
+    _check_receipt_doc(doc)
+    if canonical_bytes(doc) != raw:
+        raise PackageProblem("the receipt is not in canonical form (a duplicated key or other formatting)")
+    if doc["manifest_sha256"] != manifest_sha256:
+        raise PackageProblem("the receipt's digest differs from the recomputed hash of the manifest")
+    return doc

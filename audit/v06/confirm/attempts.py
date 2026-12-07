@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+from audit.hashing import encoding_hash
 from audit.v05.worlds import check_valid_v05, generate_world_v05
 from audit.v06.confirm import arms as ARMS
 from audit.v06.confirm import fidelity as FID
@@ -34,6 +35,7 @@ from audit.v06.drawing import WORLD_M, encode_at
 from audit.v06.outer import inputs_of
 from audit.v06.universe import InvariantViolation
 from tesaron.encoder import Context
+from tesaron.serialize import canonical_hash
 from tesaron.worlds import WorldGenerationError
 
 __all__ = ["AttemptRecord", "AttemptsResult", "EncodingScopeError", "Hooks", "N_REQUIRED", "STATUSES", "production_hooks",
@@ -69,10 +71,12 @@ class Hooks:
     build_record: Callable = build_world_record  # (inputs, split seed, true support) -> WorldRecord
     fidelity: Callable = FID.run_f1_f4  # record -> [FidelityResult]
     t2_statements: Callable | None = None  # (inputs, record, raw attempt index, seeds) -> T2.WorldStatements (truth-free); None: no T-2
+    world_hash: Callable | None = None  # world -> canonical SHA-256 (A60); None: no hash recorded
+    encoding_hash: Callable | None = None  # encoding -> canonical SHA-256 (A60); None: no hash recorded
 
 
 def production_hooks() -> Hooks:
-    return Hooks(t2_statements=T2.world_statements)
+    return Hooks(t2_statements=T2.world_statements, world_hash=canonical_hash, encoding_hash=encoding_hash)
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,8 @@ class AttemptRecord:
     failures: tuple = ()  # [(fold, component)] of an ineligible world
     fidelity: tuple = ()
     t2: object = None  # the WorldT2 of an eligible world (T-2 secondary analysis; its claims' labels were read after the folds')
+    world_hash: str = ""  # A60: the canonical SHA-256 of the generated world ("" if not generated or not hashed)
+    encoding_hash: str = ""  # A60: the canonical SHA-256 of its encoding ("" if not encoded or not hashed)
 
 
 @dataclass(frozen=True)
@@ -114,9 +120,10 @@ class AttemptsResult:
 
 
 def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: int = MAX_ATTEMPTS, hooks: Hooks | None = None,
-                 log: Callable | None = None) -> AttemptsResult:
+                 log: Callable | None = None, progress: Callable | None = None) -> AttemptsResult:
     """Run the attempts of PREREG section 8 step 11. `seeds`: an object with world(i), encoding(i) and split(i) (a `SeedTable`).
-    `access`: the injected `TruthAccess`; TruthRefused before anything is generated if it is not one."""
+    `access`: the injected `TruthAccess`; TruthRefused before anything is generated if it is not one. `progress(attempt, status,
+    world_hash, encoding_hash)`, if given, is called after every attempt with its structural outcome only (the run log's counters)."""
     access = require_access(access)
     hooks = hooks or production_hooks()
     attempts: list = []
@@ -124,10 +131,15 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
     invalid: list = []
     run_failures: list = []
 
-    def stop(code: str, i: int, record=None, fidelity=(), fold=None):
+    def add(rec: AttemptRecord):
+        attempts.append(rec)
+        if progress is not None:
+            progress(rec.attempt, rec.status, rec.world_hash, rec.encoding_hash)
+
+    def stop(code: str, i: int, record=None, fidelity=(), fold=None, hashes=("", "")):
         run_failures.append(Failure(code, f"attempt {i}", i, fold))
         invalid.append(run_failures[0].as_pair())
-        attempts.append(AttemptRecord(i, "run_invalid", record=record, fidelity=tuple(fidelity)))
+        add(AttemptRecord(i, "run_invalid", record=record, fidelity=tuple(fidelity), world_hash=hashes[0], encoding_hash=hashes[1]))
 
     for i in range(max_attempts):
         if len(selected) == n_required:
@@ -135,28 +147,30 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
         try:
             world = hooks.generate(seeds.world(i))
         except WorldGenerationError:
-            attempts.append(AttemptRecord(i, "generation_failed"))
+            add(AttemptRecord(i, "generation_failed"))
             continue
+        w_hash = hooks.world_hash(world) if hooks.world_hash is not None else ""
         try:
             ctx, enc = hooks.encode(world, seeds.encoding(i))
         except EncodingScopeError:
-            stop("ENCODING_SCOPE", i)
+            stop("ENCODING_SCOPE", i, hashes=(w_hash, ""))
             break
+        e_hash = hooks.encoding_hash(enc) if hooks.encoding_hash is not None else ""
         valid, reason, _ = hooks.validate(world, ctx, enc)  # |H| is dropped at once
         if not valid:
-            attempts.append(AttemptRecord(i, "invalid", reason=reason))
+            add(AttemptRecord(i, "invalid", reason=reason, world_hash=w_hash, encoding_hash=e_hash))
             continue
         inputs = hooks.inputs_of(world, ctx, enc)
         true_support = ARMS.true_support_of(access, world, inputs.sources)
         try:
             record = hooks.build_record(inputs, seeds.split(i), true_support)
         except InvariantViolation:
-            stop("SCORE_INVARIANT", i)
+            stop("SCORE_INVARIANT", i, hashes=(w_hash, e_hash))
             break
         results = tuple(hooks.fidelity(record))  # F1 to F4, before any label of this world is read
         failed = [r for r in results if not r.ok]
         if failed:
-            stop(failed[0].code, i, record, results, failed[0].fold)
+            stop(failed[0].code, i, record, results, failed[0].fold, (w_hash, e_hash))
             break
         labeler = access.labels(world)
         labels = tuple(labeler.claim_labels(list(fr.universe)) for fr in record.folds)
@@ -165,8 +179,8 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
         if ok and hooks.t2_statements is not None:  # the labels of the in-sample statements' claims, read after the folds' labels
             statements = hooks.t2_statements(inputs, record, i, seeds)  # i is the RAW attempt index (the perm seeds are 20 i + p)
             t2 = T2.world_t2(statements, labeler.claim_labels(T2.claims_of_world(statements)))
-        attempts.append(AttemptRecord(i, "eligible" if ok else "ineligible", record=record, labels=labels,
-                                      failures=tuple(failures), fidelity=results, t2=t2))
+        add(AttemptRecord(i, "eligible" if ok else "ineligible", record=record, labels=labels, failures=tuple(failures),
+                          fidelity=results, t2=t2, world_hash=w_hash, encoding_hash=e_hash))
         if ok:
             selected.append(i)
         if log is not None:

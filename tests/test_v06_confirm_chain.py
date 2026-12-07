@@ -55,7 +55,8 @@ def mini_tree(root: Path):
                 "tesaron/__init__.py", "audit/__init__.py", "audit/v06/confirm/run_v06.py", "pyproject.toml", "tests/test_a.py",
                 "prereg/v06/DENSITY_STUDY_omega.json", "prereg/v06/PROVENANCE_v0.6.json"):
         put(root, rel, f"{rel}\n")
-    for rel in ("README.md", "LICENSE", ".gitignore", "prereg/v06/FREEZE_RECORD.md", "prereg/v06/reviews/r1/report.json",
+    put(root, ".gitignore", "run/v06/RUN_LOG.jsonl" + chr(10))  # the freeze commit's .gitignore lists the run log (PREREG 8.12, 3a-1)
+    for rel in ("README.md", "LICENSE", "prereg/v06/FREEZE_RECORD.md", "prereg/v06/reviews/r1/report.json",
                 "prereg/v06/sub/deep.json", "prereg/v05/PLAN.md", "run/v05/PER_WORLD.json"):
         put(root, rel, f"{rel}\n")
     put(root, ".gitattributes", "* text=auto eol=lf\n")
@@ -762,6 +763,183 @@ class RemoteInventoryTests(ChainBase):
             return real if len(calls) == 1 else real + [("2" * 40, "refs/heads/appeared")]
 
         self.refused("CHAIN_REMOTE_CHANGED", mode="reproduce", list_refs=listing)
+
+
+class TreeCleanTests(ChainBase):
+    """PREREG 8.10.5, "Ignored paths" (author, N2 extended on 2026-12-07): the clean tree counts ignored paths, file by file, in both modes; the only
+    permitted entry is `!! run/v06/RUN_LOG.jsonl`. Every case runs on a hand-built temporary repository."""
+
+    STATUS = ["git", "status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=all"]
+
+    def ignore(self, *lines):
+        gi = self.root / ".gitignore"
+        gi.write_bytes(gi.read_bytes() + "".join(line + chr(10) for line in lines).encode("utf-8"))
+        self.commit("ignore")
+
+    def status(self):
+        res = subprocess.run(self.STATUS, cwd=self.root, capture_output=True)
+        self.assertEqual(res.returncode, 0)
+        return CH.parse_status_z(res.stdout)
+
+    def dirty(self, mode="test"):
+        self.refused("CHAIN_TREE_DIRTY", mode=mode)
+
+    def test_the_command_is_exactly_the_one_of_the_prereg(self):
+        self.assertEqual(list(CH.STATUS_COMMAND), self.STATUS)
+        self.assertEqual(CH.ALLOWED_ENTRY, ("!!", "run/v06/RUN_LOG.jsonl"))
+
+    def test_an_empty_status_and_the_ignored_run_log_alone_are_accepted_in_both_modes(self):
+        self.stage(push_salt=True)
+        self.check(mode="reproduce")
+        put(self.root, "run/v06/RUN_LOG.jsonl", "{}" + chr(10))
+        self.assertEqual(self.status(), [("!!", "run/v06/RUN_LOG.jsonl")])
+        self.check(mode="reproduce")
+
+    def test_an_ignored_run_log_is_accepted_in_mode_test(self):
+        self.stage()
+        self.check()
+        put(self.root, "run/v06/RUN_LOG.jsonl", "{}" + chr(10))
+        self.check()
+
+    def test_an_ignored_pycache_file_is_refused_with_no_exemption(self):
+        self.stage()
+        self.ignore("__pycache__/", "*.py[cod]")
+        self.check()
+        put(self.root, "audit/__pycache__/x.cpython-314.pyc", "bytecode")
+        self.assertIn(("!!", "audit/__pycache__/x.cpython-314.pyc"), self.status())
+        self.dirty()
+
+    def test_an_ignored_pycache_file_is_refused_in_mode_reproduce_too(self):
+        self.stage(push_salt=True)
+        self.ignore("__pycache__/")
+        self.check(mode="reproduce")
+        put(self.root, "tests/__pycache__/y.cpython-314.pyc", "bytecode")
+        self.dirty("reproduce")
+
+    def test_a_file_inside_an_ignored_directory_is_listed_one_by_one_and_refused(self):
+        self.stage()
+        self.ignore("build/", ".venv/", "run_dev/")
+        self.check()
+        for rel in ("build/sub/lib.txt", ".venv/Lib/x.txt", "run_dev/out.json"):
+            put(self.root, rel)
+            self.assertIn(("!!", rel), self.status())  # the file itself is listed, not only its directory
+            self.dirty()
+            (self.root / rel).unlink()
+            self.check()
+
+    def test_a_file_hidden_by_the_git_info_exclude_file_is_refused(self):
+        self.stage()
+        with open(self.root / ".git" / "info" / "exclude", "ab") as fh:
+            fh.write(b"hidden.txt\n")
+        put(self.root, "hidden.txt")
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"), "")  # an ordinary status does not show it
+        self.assertEqual(self.status(), [("!!", "hidden.txt")])
+        self.dirty()
+
+    def test_a_file_hidden_by_core_excludesfile_is_refused(self):
+        self.stage()
+        excludes = Path(self.tmp) / "global_excludes"
+        excludes.write_bytes(b"hidden2.txt\n")
+        self.git("config", "core.excludesFile", excludes.as_posix())
+        put(self.root, "hidden2.txt")
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"), "")
+        self.assertEqual(self.status(), [("!!", "hidden2.txt")])
+        self.dirty()
+
+    def test_a_file_whose_name_holds_a_space_is_refused_untracked_and_ignored(self):
+        self.stage()
+        put(self.root, "my file.txt")
+        self.assertEqual(self.status(), [("??", "my file.txt")])
+        self.dirty()
+        (self.root / "my file.txt").unlink()
+        self.ignore("*.cache")
+        put(self.root, "a dir/with space.cache")
+        self.assertEqual(self.status(), [("!!", "a dir/with space.cache")])
+        self.dirty()
+
+    def test_a_file_whose_name_holds_a_line_end_is_refused(self):
+        self.stage()
+        name = "line" + chr(10) + "end.txt"
+        try:
+            (self.root / name).write_bytes(b"x")
+        except OSError:
+            self.skipTest("this file system cannot hold a line end in a file name (Windows): the -z parsing is covered by the synthetic output tests")
+        self.assertEqual(self.status(), [("??", name)])
+        self.dirty()
+
+    def test_the_run_log_that_is_not_ignored_is_an_untracked_entry_and_refused(self):
+        self.stage()
+        gi = self.root / ".gitignore"
+        gi.write_bytes(b"# the entry is gone" + chr(10).encode())
+        self.commit("no ignore line")
+        put(self.root, "run/v06/RUN_LOG.jsonl", "{}" + chr(10))
+        self.assertEqual(self.status(), [("??", "run/v06/RUN_LOG.jsonl")])
+        self.dirty()
+
+    def test_every_other_state_is_refused_untracked_modified_staged_deleted_renamed(self):
+        self.stage()
+        put(self.root, "scratch.txt")
+        self.dirty()  # ??
+        (self.root / "scratch.txt").unlink()
+        (self.root / "README.md").write_bytes(b"changed" + chr(10).encode())
+        self.assertEqual(self.status(), [(" M", "README.md")])
+        self.dirty()  # M
+        self.git("checkout", "--", "README.md")
+        put(self.root, "new_tracked.txt")
+        self.git("add", "new_tracked.txt")
+        self.assertEqual(self.status(), [("A ", "new_tracked.txt")])
+        self.dirty()  # A
+        self.git("reset", "-q")
+        (self.root / "new_tracked.txt").unlink()
+        self.git("rm", "-q", "LICENSE")
+        self.assertEqual(self.status(), [("D ", "LICENSE")])
+        self.dirty()  # D
+        self.git("reset", "-q", "--hard")
+        self.git("mv", "LICENSE", "LICENSE2")
+        self.assertEqual([x for x, _ in self.status()], ["R "])
+        self.dirty()  # R
+
+    def test_a_status_that_fails_or_cannot_be_parsed_is_refused_fail_closed(self):
+        self.stage()
+        real = subprocess.run
+
+        def fake(stdout, code=0):
+            def run(cmd, *a, **kw):
+                if list(cmd) == self.STATUS:
+                    return subprocess.CompletedProcess(cmd, code, stdout, b"")
+                return real(cmd, *a, **kw)
+
+            return run
+
+        for stdout, code in ((b"", 128), (b"!! run/v06/RUN_LOG.jsonl", 0), (b"??x" + bytes(1), 0), (b"!!" + bytes(1), 0),
+                             (b"R  new" + bytes(1), 0), (b"!! run/v06/RUN_LOG.jsonl" + bytes(1) + b"junk", 0)):
+            with mock.patch.object(CH.subprocess, "run", fake(stdout, code)):
+                self.dirty()
+        with mock.patch.object(CH.subprocess, "run", fake(b"!! run/v06/RUN_LOG.jsonl" + bytes(1))):
+            self.check()  # the one permitted entry, as NUL-terminated output
+        with mock.patch.object(CH.subprocess, "run", fake(b"")):
+            self.check()
+
+    def test_a_second_ignored_entry_next_to_the_run_log_is_refused(self):
+        self.stage()
+        self.ignore("*.tmp")
+        put(self.root, "run/v06/RUN_LOG.jsonl", "{}" + chr(10))
+        put(self.root, "x.tmp")
+        self.assertEqual(sorted(self.status()), [("!!", "run/v06/RUN_LOG.jsonl"), ("!!", "x.tmp")])
+        self.dirty()
+        put(self.root, "run/v06/RUN_LOG.jsonl.bak")  # a different path is not the exempt one (and is untracked)
+        (self.root / "x.tmp").unlink()
+        self.dirty()
+
+    def test_the_parser_consumes_the_second_path_of_a_rename_or_a_copy_and_rejects_nonsense(self):
+        nul = bytes(1)
+        out = b"R  new name" + nul + b"old name" + nul + b"!! run/v06/RUN_LOG.jsonl" + nul + b"C  c1" + nul + b"c0" + nul + b"?? z" + nul
+        self.assertEqual(CH.parse_status_z(out), [("R ", "new name"), ("!!", "run/v06/RUN_LOG.jsonl"), ("C ", "c1"), ("??", "z")])
+        self.assertEqual(CH.parse_status_z(b""), [])
+        self.assertEqual(CH.parse_status_z(b"?? a" + nul + b"?? b" + nul), [("??", "a"), ("??", "b")])
+        for bad in (b"?? a", b"??a" + nul, b"?" + nul, b"R  only" + nul, b"?? a" + nul + b"x" + nul):
+            with self.assertRaises(ValueError):
+                CH.parse_status_z(bad)
 
 
 class ProofTests(GitRepoCase):

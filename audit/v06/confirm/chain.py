@@ -18,7 +18,9 @@
     commit is an ancestor of the salt commit, the salt commit an ancestor of HEAD; mode "test": the salt commit is reachable from
     NONE of the advertised refs (each peeled commit tested with `git merge-base --is-ancestor`); mode "reproduce": it is an
     ancestor of the verified public main;
-  - the working tree is clean, every untracked file counted (`git status --porcelain --untracked-files=all`);
+  - the working tree is clean, every untracked AND every ignored file counted (`git status --porcelain=v1 -z --ignored=traditional
+    --untracked-files=all`, NUL-parsed; the author's N2 extended on 2026-12-07, in both modes): the only permitted entry is the ignored run log
+    `!! run/v06/RUN_LOG.jsonl`, and there is no exemption for `__pycache__`; a failing or unparseable status is a failure;
   - the salt's digest (`confirm.salt.digest`) equals the digest recorded in the freeze record's addendum
     (`confirm.salt.addendum_digest`, the reader of U1; a different reader may be injected by tests). The ten fields of SALT.json,
     the record and the addendum's commit are checked by the separate `confirm.salt.precheck`.
@@ -40,7 +42,7 @@ from audit.run_v02 import (
 from audit.v06.confirm import salt as SALT
 
 __all__ = ["CODES", "MODES", "ChainFailure", "ChainResult", "FROZEN_PATHS", "MANIFEST_REL", "SALT_REL", "check", "check_coverage",
-           "is_study_json", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files"]
+           "is_study_json", "parse_status_z", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files"]
 
 MANIFEST_REL = "prereg/v06/FREEZE_v0.6.json"
 SALT_REL = "run/v06/SALT.json"
@@ -255,10 +257,53 @@ def _step(code: str, fn, *args, **kwargs):
         raise ChainFailure(code, f"{type(exc).__name__} in {getattr(fn, '__name__', 'step')}: {exc}") from exc
 
 
+STATUS_COMMAND = ("git", "status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=all")
+ALLOWED_ENTRY = ("!!", "run/v06/RUN_LOG.jsonl")  # the only entry a clean tree may show: the ignored run log (PREREG 8.10.5 "Ignored paths", 3a-1)
+
+
+def parse_status_z(out: bytes) -> list:
+    """[(XY, path)] of `git status --porcelain=v1 -z` output: NUL-separated `XY PATH` entries; a rename or a copy (X or Y is R or C) is followed by a
+    second field, the original path, which is consumed. ValueError for anything that does not parse (a short entry, no space after XY, a
+    missing original path, no final NUL)."""
+    if isinstance(out, str):
+        out = out.encode("utf-8", "surrogateescape")
+    if not out:
+        return []
+    if not out.endswith(b"\0"):
+        raise ValueError("the status output does not end with a NUL")
+    fields = out[:-1].split(b"\0")
+    entries, i = [], 0
+    while i < len(fields):
+        field = fields[i]
+        if len(field) < 4 or field[2:3] != b" ":
+            raise ValueError("an unreadable status entry")
+        xy, path = field[:2].decode("ascii", "replace"), field[3:].decode("utf-8", "surrogateescape")
+        i += 1
+        if "R" in xy or "C" in xy:
+            if i >= len(fields):
+                raise ValueError("a rename entry without its original path")
+            i += 1
+        entries.append((xy, path))
+    return entries
+
+
 def _tree_clean(repo: Path) -> None:
-    res = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True, text=True)
-    if res.returncode != 0 or res.stdout.strip():
+    """The clean-tree check of PREREG 8.10.5, "Ignored paths" (author, N2 extended on 2026-12-07; both modes): the status with ignored paths listed
+    file by file and every untracked file counted (`STATUS_COMMAND`, NUL-separated) must be empty apart from at most the one entry
+    `!! run/v06/RUN_LOG.jsonl`. Everything else fails: a modified, staged, untracked or ignored path (`__pycache__` contents included, no exemption),
+    whether git ignores it through `.gitignore`, `.git/info/exclude` or `core.excludesFile`. A nonzero exit status or output that does not parse fails
+    too (fail-closed)."""
+    res = subprocess.run(list(STATUS_COMMAND), cwd=repo, capture_output=True)
+    if res.returncode != 0:
         raise Refused("the working tree is not clean (or its status cannot be read)")
+    try:
+        entries = parse_status_z(res.stdout)
+    except ValueError as exc:
+        raise Refused(f"the working tree is not clean (or its status cannot be read): {exc}") from exc
+    unexpected = [e for e in entries if e != ALLOWED_ENTRY]
+    if unexpected:
+        xy, path = unexpected[0]
+        raise Refused(f"the working tree is not clean: {len(unexpected)} unexpected path(s), the first is `{xy} {path}`")
 
 
 def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: str = "origin", list_refs=remote_refs,

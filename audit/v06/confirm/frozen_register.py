@@ -108,12 +108,13 @@ SUPPORT_REFERENCES = (
 # Never called in a v0.6 run (the dynamic test monitors these two code objects).
 LEGACY_CALL_BANNED = (("audit.v03.per_world", "evaluate_world_v03"), ("audit.v03.run_v03", "blind_input"))
 
-# The closure inventory: every module file of the static import closure, sorted (143 files: the 126 modules found before this
+# The closure inventory: every module file of the static import closure, sorted (148 files: the 126 modules found before this
 # register existed, this register itself (a module of confirm/ is a start of the closure), the phase-2a modules confirm/h2.py,
 # confirm/h3.py, confirm/h3_fixture.py and indep/h3.py, and the phase-2b modules confirm/contested.py, descriptive.py, further.py,
 # masks.py, sensitivity.py, sensitivity_arms.py, structure.py and t2.py plus the three frozen v0.5 files that confirm/t2.py reaches,
 # audit/v05/t2.py, audit/v05/runner/__init__.py and audit/v05/runner/arms.py, and audit/v05/runner/variants.py, which confirm/t2.py
-# reaches for T-2-S's frozen permutation function (all four in FREEZE_v0.5.json with equal hashes). None
+# reaches for T-2-S's frozen permutation function (all four in FREEZE_v0.5.json with equal hashes), and the phase-3a modules confirm/run_v06.py,
+# runlog.py, package.py and dev_v06.py with audit/v06/allowlist.py (the dev mode's output allowlist). None
 # of them adds a `.params` access or a reference to `support_degrees_from_world`.
 CLOSURE_FILES = (
     'audit/__init__.py',
@@ -177,6 +178,7 @@ CLOSURE_FILES = (
     'audit/v05/t2.py',
     'audit/v05/worlds.py',
     'audit/v06/__init__.py',
+    'audit/v06/allowlist.py',
     'audit/v06/auc.py',
     'audit/v06/confirm/__init__.py',
     'audit/v06/confirm/access.py',
@@ -186,6 +188,7 @@ CLOSURE_FILES = (
     'audit/v06/confirm/chain.py',
     'audit/v06/confirm/contested.py',
     'audit/v06/confirm/descriptive.py',
+    'audit/v06/confirm/dev_v06.py',
     'audit/v06/confirm/eligibility.py',
     'audit/v06/confirm/failure.py',
     'audit/v06/confirm/fidelity.py',
@@ -197,9 +200,12 @@ CLOSURE_FILES = (
     'audit/v06/confirm/h3_fixture.py',
     'audit/v06/confirm/masks.py',
     'audit/v06/confirm/mirror.py',
+    'audit/v06/confirm/package.py',
     'audit/v06/confirm/pipeline.py',
     'audit/v06/confirm/primary.py',
     'audit/v06/confirm/report.py',
+    'audit/v06/confirm/run_v06.py',
+    'audit/v06/confirm/runlog.py',
     'audit/v06/confirm/runner.py',
     'audit/v06/confirm/salt.py',
     'audit/v06/confirm/seal.py',

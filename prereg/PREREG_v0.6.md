@@ -939,9 +939,8 @@ derived from these numbers. The binomial model assumes independent attempts with
       5. **The pre-run checks (author's safeguard A),** after a fresh `git fetch` of the public remote: the salt commit
          is an ancestor of (or equal to) the local HEAD; the addendum commit is an ancestor of the salt commit; the
          freeze and addendum commits are contained in the current `origin/main`; the salt commit is reachable from none
-         of the public remote's refs, branches, tags and pull-request refs alike; the working tree is clean (`git status
-         --porcelain --untracked-files=all` succeeds with empty output, so no git setting can hide an untracked file;
-         author, N2). **The public refs are checked in this order (author, Q18, 2026-12-06):**
+         of the public remote's refs, branches, tags and pull-request refs alike; the working tree is clean, ignored
+         paths included (author, N2; extended on 2026-12-07, see "Ignored paths" below). **The public refs are checked in this order (author, Q18, 2026-12-06):**
          1. `git ls-remote --refs <remote>` gives the first inventory (ref names and object ids). The check decides
             which public refs exist from this inventory only, never from the local copies.
          2. Every advertised ref is fetched into a separate local namespace (`refs/audit-v06/remote/`), emptied before
@@ -957,6 +956,92 @@ derived from these numbers. The binomial model assumes independent attempts with
          Pull-request refs (`refs/pull/*/head`, `refs/pull/*/merge`) are checked like every other ref: a rule against
          opening pull requests would not be sustainable, and ignoring existing refs would leave the confidentiality
          check incomplete.
+
+         **Ignored paths (author, 2026-12-07; N2 option (a) with a narrowed exemption list).** The clean-tree check is
+         not only about the files git tracks: it must also show that no hidden input is present that the confirmatory
+         run could use. For example, a compiled file whose source is missing or has changed can escape git's ordinary
+         clean-tree check. The author's normative text:
+         > The pre-run repository-state audit must include ignored paths. Only the exact run-log file is exempt from
+         > rejection. Existing `__pycache__` contents and all other ignored paths must be absent before the
+         > confirmatory process starts. Unexpected ignored paths constitute a pre-run validation failure and may be
+         > cleaned before repeating the pre-run checks with the same freeze and salt.
+         - **The command:** `git status --porcelain=v1 -z --ignored=traditional --untracked-files=all`.
+           - With `traditional` and `--untracked-files=all`, git lists the files inside ignored directories one by one.
+             `matching` could show a matching directory without its contents.
+           - `-z` keeps paths with spaces or line ends parseable.
+           - The output must be empty apart from at most one entry, the ignored run log `!! run/v06/RUN_LOG.jsonl`
+             (3a-1). Every other entry fails the check: a modified, staged, untracked or ignored path, including
+             `__pycache__` contents, `.venv/`, `build/` and `run_dev/`. Whether git ignores a path through
+             `.gitignore`, `.git/info/exclude` or `core.excludesFile` makes no difference.
+         - **Bytecode:** existing `__pycache__` contents are removed before the run, and the pre-run checks are then
+           repeated. The confirmatory process starts with bytecode writing disabled (`py -B`, or the equivalent
+           `PYTHONDONTWRITEBYTECODE`). No compiled file left before the start can become an input, and none is written
+           during the run.
+
+           *Designer's completion:* the pre-run checks require `sys.dont_write_bytecode is True` and
+           `sys.pycache_prefix is None`, since a cache prefix would read compiled files from outside the repository. A
+           failure is a pre-run failure.
+
+           **Made exact by the author (2026-12-07):** `-B` does not stop existing bytecode files from being read; it
+           only stops new `.pyc` files from being written. The condition is `is None`, not "empty": an empty string is
+           not `None`. While `pycache_prefix` is not `None`, compiled files can be read from and written to the
+           alternative cache directory. The security chain is therefore, in this order:
+           1. remove existing `__pycache__` contents;
+           2. run the ignored-path check;
+           3. start Python with `-B`;
+           4. verify `sys.dont_write_bytecode` and `sys.pycache_prefix`;
+           5. if any of these checks fails, the run does not start.
+         - **Scope:** the rule applies to `test` and to `reproduce`. Following the author's preference, `reproduce`
+           writes its own run log outside the repository, at a path the operator names (`--repro-log PATH`); a path
+           inside the working tree is refused. The repository state stays clean, and no new git ignore exception is
+           needed (designer's completion, accepted by the author).
+           - **The author's additions (2026-12-07):** the path must not merely look outside the repository as text.
+             - It is judged on its absolute, canonical form.
+             - A return into the repository through a symbolic link or a Windows junction is refused.
+             - The log must never write over an existing `RUN_LOG.jsonl`, `RECEIPT.json` or a manifest file.
+           - **The mechanics (designer):**
+             1. The parent directory must exist. It is resolved with symbolic links and junctions followed
+                (`Path.resolve(strict=True)`), and the file name is joined to it. The name must not be `.` or `..` and
+                must not contain a separator.
+             2. No ancestor of the resolved parent, the parent itself included, may be the repository root, compared
+                with `os.path.samefile` and not as text. This also catches an alias such as a `subst` drive.
+             3. If the file already exists, it must be a regular file that is not a symbolic link or a reparse point
+                and has a single hard link. It must not be the same file (`os.path.samefile`) as any file named
+                `RUN_LOG.jsonl`, `RECEIPT.json` or `RUN_MANIFEST.json` under `run/v06/`, or as `run/v06/SALT.json`.
+             4. The log is then appended to, never truncated.
+             5. Any failure is a usage refusal before anything is computed.
+         - **When it fails:** the check runs before confirmatory execution starts (step 12). The run does not start;
+           the failure is recorded in the run log; the unexpected paths may be removed and the pre-run checks repeated
+           under the same freeze and the same salt. This is not the rule for a failed confirmatory run (step 12),
+           because execution has not started.
+         - **Index flags and caches (author, 2026-12-07; option (a)).** The concern is stronger than git not showing a
+           change: a local confirmatory run could use inputs that differ from the inputs this PREREG describes. Hashing
+           the code files does not close this gap, because `run/v06/SALT.json` and `prereg/v06/FREEZE_RECORD.md` lie
+           outside the manifest and are read from the working tree. Git's documentation confirms the behaviour:
+           - assume-unchanged lets git assume that a file is unchanged and skip the check for changes; `git ls-files -v`
+             shows it;
+           - skip-worktree makes git leave a file alone and not count its absence as a change; `git ls-files -v` shows it
+             as `S`.
+
+           The rules:
+           1. **Index flags:** `git ls-files -v --full-name -z`, NUL-separated and parsed by machine, over every tracked
+              path. A lower-case tag means assume-unchanged and the tag `S` means skip-worktree; either fails the
+              pre-run check. No other unexpected index state is accepted silently. *(Designer's completion: the only
+              permitted tag is `H`.)*
+           2. **A status independent of caches:** the clean-tree status runs as `git -c core.fsmonitor=false -c
+              core.untrackedCache=false status --porcelain=v1 -z --ignored=traditional --untracked-files=all`. Git's
+              documentation says that changing `core.fsmonitor` and `core.untrackedCache` removes the corresponding
+              mechanism from the index at the next index read, so the status does not rely on these caches.
+           3. **A required test:** a file marked FSMonitor-valid beforehand (`git ls-files -f` shows the flag) is
+              changed, and the check above must be shown to catch the change.
+           4. **On a failure:** flags are never removed automatically and the run never continues. The pre-run check
+              stops; after the user has corrected the index state, the pre-run checks may be repeated under the same
+              freeze and salt.
+
+           Both checks apply to `test` and to `reproduce`. Option (b), recording the gap as a limitation, was not
+           accepted: catching the problem only at `reproduce` is weaker than guaranteeing that the local confirmatory
+           run used the right inputs. *(Decided after the evidence of part 3a; implemented after the 3a commit, see
+           Appendix A.12.)*
       6. The confirmatory run: the salt and the role seeds cannot be changed; a failure or an operational problem is
          never a reason to draw a new salt.
       7. **The run package is fixed by a hash (author's safeguard B):** the runner writes a canonical run manifest that
@@ -964,10 +1049,12 @@ derived from these numbers. The binomial model assumes independent attempts with
          failure report) together with the code commit run, the salt digest, the seed table (role, index, k, seed), the
          run configuration and the check records; the manifest is serialized as UTF-8 JSON with sorted keys, LF line
          ends, a fixed indentation of two spaces and the file entries sorted by path. Its SHA-256 goes to the
-         Independent session, which records the time of receipt, before the raw salt is published. Then the salt commit
-         and the results are published in one public push (author's OK).
-      8. `reproduce` requires the salt commit on the public `main`, recomputes the run manifest and its hash, which
-         must equal the recorded one, and repeats the run byte for byte.
+         Independent session, which records the time of receipt, before the raw salt is published; the receipt is
+         `RECEIPT.json` (step 12, 3a-2). Then the salt commit and the results, with the run log and the receipt (step 12),
+         are published in one public push (author's OK).
+      8. `reproduce` requires the salt commit on the public `main`, the same platform (step 12, 3a-3), the published
+         receipt and run log (step 12), recomputes the run manifest and its hash, which must equal the recorded one, and
+         repeats the run byte for byte.
       - **Safeguard C, the forensic record of a failed attempt (author, 2026-12-06, option (a)):** C is not a permission
         to retry; it preserves the failed attempt. The author withdrew the earlier wording "an operational retry with
         the same salt", which was inconsistent with step 12. See step 12.
@@ -990,7 +1077,7 @@ derived from these numbers. The binomial model assumes independent attempts with
     Everything is held in memory and written only at the end. Immediately after the run, before any result is read,
     the SHA-256 of the canonical run manifest (step 10.7) goes to the Independent session; the `test` command prints
     only the output paths and that digest, and a separate `report` command prints the report after the digest is
-    recorded.
+    recorded (the receipt gate of step 12, 3a-2).
 12. **Stop, crash and rerun (kept as v0.5's rule; author, 2026-12-06, option (a)).** A stop or a crash ends the run with
     no verdict; a code change after that is a new version with a new freeze and a new salt. The first complete run is
     the result, published as step 10.7 says (author's OK); a `reproduce` command in a fresh clone repeats it byte for
@@ -1018,6 +1105,149 @@ derived from these numbers. The binomial model assumes independent attempts with
       confirmatory and reads no label; if it was caused by a state of the repository that needs no code or protocol
       change (for example a working tree that is not clean, or a fetch not yet done), the checks may be run again with
       the same freeze and salt; every such failed check is still recorded in the run log.
+    - **The run log, the receipt and the platform (author, 2026-12-07; questions 3a-1, 3a-2 and 3a-3, option (a)
+      each).** The common principle (author): the validation chain is kept as closed as possible and auditable
+      afterwards. The run log keeps the history of events, the receipt keeps the delivery and integrity chain, and the
+      platform field keeps the environmental boundary of reproduction.
+      - **The run log (3a-1):** `run/v06/RUN_LOG.jsonl`, one JSON object per line, structural events only (A56).
+        1. Its path is listed in `.gitignore`, and that entry is in the freeze commit.
+        2. It is append-only: an existing log is never overwritten, truncated or cleared, under any condition.
+        3. It stays outside the run manifest, so that its time stamps never change the manifest hash.
+        4. Failed pre-run checks, the start record and the structural counters are kept in it.
+        5. The final publication of a run, successful or failed, adds the log explicitly: the log is the record of the
+           audit history, not only of successful runs.
+        6. A failure package holds a copy of the log, listed with its hash in the failure manifest.
+
+        *Designer's completions:* the pre-run checks of `test` confirm item 1 mechanically: the freeze commit's
+        `.gitignore` holds the line `run/v06/RUN_LOG.jsonl`; `.gitignore` is unchanged between the freeze commit and
+        HEAD; git reports the log path as ignored. A failure is a pre-run failure. Since the log is git-ignored, the
+        publication adds it by name. Items 3 and 6 do not conflict: item 3 protects the byte-reproducible manifest of a
+        complete run, while a failure package is preserved and never reproduced, so its manifest may cover the log's
+        time stamps. `reproduce` reads the published log without writing to it. The log must be tracked and readable,
+        with consecutive sequence numbers, exactly one `started` event for the salt digest, and a later `written` event
+        naming the recorded manifest hash. `reproduce` writes its own events to a run log outside the repository
+        (step 10.5, "Ignored paths"), and development mode never writes the run log.
+      - **The receipt (3a-2):** `RECEIPT.json` in the run directory, with exactly the three fields `manifest_sha256`,
+        `received_by` and `received_utc`. The receipt is part of the Independent session's receiving process, not a user
+        command of its own: the four commands of A56 (`test`, `report`, `reproduce`, development mode) are unchanged,
+        and there is no `receipt` command.
+        1. The receipt stays outside the manifest.
+        2. It holds exactly these three fields; a missing or an additional field is refused.
+        3. `report` recomputes the manifest hash from the package's files.
+        4. The recomputed hash must equal both the recorded manifest's hash and the receipt's value.
+        5. If the hash of any file of the package has changed, the report is refused.
+        6. If the verification fails, no report output is produced and the command ends with a failing exit status.
+
+        The receipt is thus an integrity gate before reporting, not only a note of delivery.
+
+        *Designer's completions:*
+        - "The recorded manifest's hash" is the SHA-256 of the bytes of `RUN_MANIFEST.json`, since a manifest cannot
+          hold its own hash.
+        - "Recomputed from the package's files" means three steps:
+          1. The file entries are rebuilt from the files present in the run directory, every file except
+             `RUN_MANIFEST.json` and `RECEIPT.json`, so an unlisted file also fails.
+          2. The manifest is serialized again in the canonical form (step 10.7) with its recorded non-file fields, and
+             these bytes must equal `RUN_MANIFEST.json`.
+          3. Their SHA-256 is the recomputed hash.
+        - The receipt file itself is in that canonical form, which also refuses a duplicated key. `received_by` names
+          the Independent session and its task id, and `received_utc` is an ISO 8601 UTC time stamp.
+        - `reproduce` requires the published receipt and the same equalities.
+      - **The run log at receipt (author, 2026-12-07; option (a); a new integrity guarantee).** The table of trust
+        boundaries showed that in a successful run the run log was bound to no hash between the run and the
+        publication. This closes that interval, and `RECEIPT.json` keeps its three fields.
+        1. When it receives the manifest hash, the Independent session takes the actual bytes of the run log as they
+           are at that moment.
+        2. It computes their SHA-256 itself.
+        3. It writes this hash into its own independent and durable receipt record, together with the manifest hash it
+           belongs to. The record holds `run_log_sha256` and `run_log_byte_length`. These are not fields of
+           `RECEIPT.json`; they are part of the Independent session's own audit record. The SHA-256 alone would not
+           fix the length of the prefix.
+        4. `RECEIPT.json` keeps exactly its three fields.
+        5. At publication, the first `run_log_byte_length` bytes of the published log are taken and their SHA-256
+           computed. The result must equal the recorded `run_log_sha256`, and the prefix must end on the boundary of a
+           complete JSONL record.
+        6. The part received earlier may not be changed, deleted or reordered.
+
+        The part this hash protects is the log's content at the moment of receipt; lines appended later do not enter
+        its guarantee automatically. Lines appended later are classified only as additional records and checked
+        structurally. If the whole published log is also to be protected, a final hash is recorded at publication. In
+        this way the guarantee of the first hash is not presented as larger than it is. *(Decided after the evidence
+        of part 3a. The implementation follows the 3a commit, see Appendix A.12. That includes where the Independent
+        session's record is kept, how the publication check is run, and whether a final hash is recorded.)*
+      - **The platform (3a-3):** the platform information stays in `ENVIRONMENT.json`, a file listed in the canonical
+        manifest, so the manifest hash protects it. `reproduce` compares the recorded platform information with the
+        current one exactly. If they differ, it refuses before any recomputation or comparison of results. The present
+        plan reproduces on the same machine; reproduction on another platform needs a new decision. Platform equality
+        alone does not guarantee byte-identical reproduction; it only fixes that a platform difference is not accepted
+        within the present verification. The platform information is produced deterministically, with each field
+        defined, never as a free-text description.
+
+        *Designer's definition of the fields (the author asked for an explicit definition; the source and the
+        normalization of each field, revised on 2026-12-07 after the author's review):* `ENVIRONMENT.json` holds
+        exactly these eleven fields and the object `runtime_environment` (below). Values are taken as the source
+        returns them: no change of case, no trimming, no reformatting beyond the column "Normalization". The file is
+        written in the canonical JSON form of step 10.7. The whole document is computed and validated once, among the
+        pre-run checks of `test` and `reproduce`, before the start of execution. An error in it is a pre-run failure,
+        never a crash after the start. The run package records exactly that document.
+
+        | Field | Source | Normalization | Records |
+        |---|---|---|---|
+        | `os` | `sys.platform` | none | the operating system the interpreter was built for |
+        | `os_version` | the attributes `major`, `minor`, `build` of `sys.getwindowsversion()` on Windows; `os.uname().release` elsewhere | Windows: the three integers in decimal, joined by `.`; elsewhere none | the operating-system build (not the monthly revision) |
+        | `architecture` | `sysconfig.get_platform()` | none | the interpreter's platform tag, e.g. `win-amd64` |
+        | `byteorder` | `sys.byteorder` | none | the byte order |
+        | `simd_dispatch` | the list `found` under "SIMD Extensions" in `numpy.show_config(mode="dicts")` | the list in NumPy's order | the dispatch targets compiled into this NumPy build that the running CPU supports. This is NumPy's runtime selection above its baseline, **not the CPU's capability**: on the development machine it is `["X86_V3"]`, because this NumPy build dispatches only to `X86_V3`, although the CPU also supports `X86_V4` (AVX-512) |
+        | `cpu_features` | the mapping `numpy._core._multiarray_umath.__cpu_features__` (every feature name with its boolean value) | an object of names and booleans, keys in sorted order (the canonical form); each key must be a string and each value exactly a boolean | the features detected on the running processor, as NumPy detects them at run time (a private attribute of the pinned NumPy 2.4.1, A60). It is recorded because OpenBLAS chooses its kernels by the CPU, not by NumPy's dispatch: on the development machine the OpenBLAS core is `SkylakeX` (AVX-512 kernels) while `simd_dispatch` is `["X86_V3"]` |
+        | `python_implementation` | `sys.implementation.name` | none | e.g. `cpython` |
+        | `python` | `sys.version_info` | `major`, `minor`, `micro` in decimal, joined by `.` | e.g. `3.14.2` |
+        | `python_build` | `sys.version` | none (verbatim, whitespace included) | the exact interpreter build |
+        | `numpy` | `numpy.__version__` | none | e.g. `2.4.1` |
+        | `blas` | the strings `name` and `version` under "Build Dependencies" → "blas" in `numpy.show_config(mode="dicts")` | joined by one space | e.g. `scipy-openblas 0.3.30` |
+
+        No field depends on a WMI query or an environment variable, which can return a value from another source. For
+        that reason `platform.platform()`, `platform.machine()` and `platform.processor()` are not used, nor the
+        `platform_version` attribute of `sys.getwindowsversion()`. A consequence of the strict choice: a change of the
+        operating-system build, of the CPU features or of the interpreter build between the run and `reproduce` makes
+        `reproduce` refuse.
+
+        **The author's review of `simd_dispatch` and `cpu_features` (2026-12-07; the private API accepted with the
+        exact version lock).** The two fields keep two meanings, and neither replaces the other:
+
+        | Field | Meaning |
+        |---|---|
+        | `simd_dispatch` | the dispatch features that NumPy selects at run time from the targets its build supports |
+        | `cpu_features` | the features detected on the running processor |
+
+        NumPy's own `show_runtime()` obtains the same SIMD information from `__cpu_features__`, `__cpu_baseline__` and
+        `__cpu_dispatch__`. The private attribute is accepted on three guarantees:
+        1. the NumPy version is exactly `2.4.1`, checked again before the attribute is read;
+        2. a missing attribute or a changed data structure is an error (a pre-run failure), never a silently produced
+           alternative;
+        3. the feature names and their boolean values are serialized in a deterministic order and in the canonical
+           form.
+
+        **`runtime_environment` (the author's addition, 2026-12-07; in the hash scope of the canonical manifest).**
+        The OpenBLAS runtime is recorded so that a difference can be diagnosed, and so that `reproduce` refuses a
+        different runtime before it starts. OpenBLAS's documentation states that these variables change how it runs.
+        This object deliberately records the state of environment variables as such. It does not derive the platform
+        identity from them, so the rule of the platform fields above stays intact.
+
+        | Key | Source | Value |
+        |---|---|---|
+        | `variables` | `os.environ` for `OPENBLAS_NUM_THREADS`, `OPENBLAS_DEFAULT_NUM_THREADS`, `GOTO_NUM_THREADS`, `OMP_NUM_THREADS`, `OPENBLAS_CORETYPE` | an object with exactly these five keys. Each value is the variable's string, an empty string included, or `null` if the variable is not set |
+        | `openblas_corename` | the function `scipy_openblas_get_corename64_` of the OpenBLAS library bundled with NumPy | the kernel core OpenBLAS runs with, as a string (development machine: `SkylakeX`) |
+        | `openblas_config` | `scipy_openblas_get_config64_` of the same library | the build configuration string, verbatim |
+        | `openblas_num_threads` | `scipy_openblas_get_num_threads64_` | the effective number of threads, an integer (development machine: 12) |
+        | `openblas_parallel` | `scipy_openblas_get_parallel64_` | the threading model, an integer |
+
+        *Designer's mechanics:*
+        - The library is the single file matching `libscipy_openblas64_-*` in the `numpy.libs` directory beside the
+          `numpy` package. It is the instance NumPy has already loaded, opened through `ctypes`.
+        - No match, more than one match, or a missing function is an error (a pre-run failure), never a fallback.
+        - `threadpoolctl` is not used: it is installed on the development machine, but it is not pinned in the
+          repository's dependencies.
+        - `reproduce` compares the whole of `ENVIRONMENT.json` (the eleven fields and `runtime_environment`)
+          type-exactly (N1) before any recomputation, and refuses on any difference.
 13. **Post-run recomputation and the blind post-run audit** in the Independent session (§6.1).
 14. **Report:** the verdict with its fixed wording and the blocks of §4, the descriptive analyses of §3.3, and the
     limitations block.
@@ -1027,7 +1257,8 @@ derived from these numbers. The binomial model assumes independent attempts with
 - **Files in the manifest:** this file; `SPEC.md`, `SPEC_v0.3.md`, `SPEC_v0.5.md`; `prereg/v06/PLAN_v0.6_A7b.md`;
   `tesaron/**` and `audit/**`; the `.json` files directly in `prereg/v06/` except the manifest (the development studies,
   the support audit and the plasmode outputs); `pyproject.toml` and `tests/**`.
-- **Outside the manifest:** `README.md`, `LICENSE`, `.gitattributes`, `.gitignore`, `LIMITATIONS.md` and the reports;
+- **Outside the manifest:** `README.md`, `LICENSE`, `.gitattributes`, `.gitignore` (its entry for the run log is
+  checked against the freeze commit, §8 step 12), `LIMITATIONS.md` and the reports;
   the freeze record and its salt addendum; `prereg/v06/reviews/`, published with the freeze commit; `run/`; the records
   of earlier versions.
 - **Manifest:** `prereg/v06/FREEZE_v0.6.json`, in the format and with the algorithm of v0.2's `audit/freeze.py` (by
@@ -1147,7 +1378,19 @@ the whole closure is scanned, the existing frozen accesses are pinned in a narro
 runtime tests check that the context's support degrees do not reach the estimates or the scores and that the legacy
 v0.3 evaluator is never called (§8.10). The class name "encoder context" corrects the designer-reported fact behind
 the author's "generation-side" class (the true reliabilities enter the frozen encoder's context, not the generation of
-the source data); the author approved the corrected sentence, entered in §8.10 (the truth boundary) and A15. The status of the implementation, the test evidence and its limits at the phase-1 closure are recorded in Appendix A.10. In phase 2a the author decided Q1 (a) (an F6 failure withholds the H3 block and the S-dependent H2 quantities, keeps ΔH2 and its interval, the run stays valid, with the notice of §6.1), Q2 (a) (two world-level H2 intervals, none per component) and Q3 (a) (no H2 interval in the partial-sample report). In phase 2b (2026-12-07) the author decided 2b-1 (a) (the `perm` seed role, 1,280 pairs after the first 193, 1,473 in all, the raw attempt index, the frozen v0.5 permutation function with a table seeder), 2b-2 (a) (the cross-fitted T-2 as four descriptive fold rows with the frozen v0.5 Wilson bound, never pooled, no decision), 2b-3 (a) (the pooled AUC for arm L only), 2b-4 (b) (the masks reported for the five arms L, S, E, IN and TRUE), 2b-5 (a) (no bootstrap interval on the ≥ 5/≥ 5 subset) and 2b-6 (a) (the further descriptive analyses and the interpretation section after block 9, with the no-row sentences); for the assignment-sensitive mask (A35) under 2b-4 the author then chose (a): one mask per world-fold, built from L's degrees under the S arm's 16 permutations and used unchanged in all five arms (§3.3). The phase-2 implementation status, its test evidence and its limits are recorded in Appendix A.11.
+the source data); the author approved the corrected sentence, entered in §8.10 (the truth boundary) and A15. The status of the implementation, the test evidence and its limits at the phase-1 closure are recorded in Appendix A.10. In phase 2a the author decided Q1 (a) (an F6 failure withholds the H3 block and the S-dependent H2 quantities, keeps ΔH2 and its interval, the run stays valid, with the notice of §6.1), Q2 (a) (two world-level H2 intervals, none per component) and Q3 (a) (no H2 interval in the partial-sample report). In phase 2b (2026-12-07) the author decided 2b-1 (a) (the `perm` seed role, 1,280 pairs after the first 193, 1,473 in all, the raw attempt index, the frozen v0.5 permutation function with a table seeder), 2b-2 (a) (the cross-fitted T-2 as four descriptive fold rows with the frozen v0.5 Wilson bound, never pooled, no decision), 2b-3 (a) (the pooled AUC for arm L only), 2b-4 (b) (the masks reported for the five arms L, S, E, IN and TRUE), 2b-5 (a) (no bootstrap interval on the ≥ 5/≥ 5 subset) and 2b-6 (a) (the further descriptive analyses and the interpretation section after block 9, with the no-row sentences); for the assignment-sensitive mask (A35) under 2b-4 the author then chose (a): one mask per world-fold, built from L's degrees under the S arm's 16 permutations and used unchanged in all five arms (§3.3). The phase-2 implementation status, its test evidence and its limits are recorded in Appendix A.11. In phase 3a (2026-12-07) the author decided 3a-1 (a) (the run log in `run/v06/RUN_LOG.jsonl`, git-ignored by an entry in the freeze commit, append-only, outside the manifest, added explicitly to the final publication of a successful or a failed run, a hashed copy in a failure package), 3a-2 (a) (`RECEIPT.json` with exactly three fields as an integrity gate before `report`; no separate command) and 3a-3 (a) (the platform information inside the hashed `ENVIRONMENT.json`; `reproduce` refuses on a platform difference before comparing results; another platform needs a new decision) (§8 step 12). The designer's completions are marked there: the mechanical check of the `.gitignore` entry, the reading of the published log by `reproduce`, the meaning of "recomputed from the package's files", the canonical form of the receipt and the ten defined platform fields. On the same day the author accepted these completions and extended N2 with option (a) and a narrowed exemption list (§8 step 10.5, "Ignored paths"). The clean-tree check includes ignored paths. Only the exact run-log file is exempt; the designer's proposed exemption for `__pycache__` was rejected. Compiled files are removed before the run, and the run starts with bytecode writing disabled. `reproduce` writes its own log outside the repository. A failure is a pre-run failure, repeatable under the same freeze and salt. At the author's request the platform fields were given an explicit source and normalization each. `simd` became `simd_dispatch`, which is NumPy's runtime selection and not the CPU's capability, and `cpu_features` was added (eleven fields). The author then approved the 3a design completions as a whole (2026-12-07), with five changes:
+- `sys.pycache_prefix is None` is an exact condition, and the five-step bytecode chain is fixed (since `-B` stops writing, not reading).
+- `--repro-log` is judged on the canonical path, with no return into the repository through a link or a junction, and never over a protected file.
+- The private `cpu_features` is accepted under the exact NumPy version, with no silent fallback and a canonical serialization of names and booleans.
+- `runtime_environment` was added: the five OpenBLAS and OpenMP variables with their values or unset state, the running OpenBLAS core, its configuration and its number of threads. It is in the manifest's hash scope, and `reproduce` refuses before starting on a difference.
+- No automatic cleaning of the real repository's ignored paths: they are inventoried and their contents reviewed, what is needed is archived outside the repository, the rest is removed under control, and N2 is run again (§8 step 10.5).
+
+After the designer's verification the author accepted the closure of part 3a (Appendix A.12) and decided three questions, each with option (a):
+- the index flags and caches (§8 step 10.5);
+- the run log at receipt, recording `run_log_sha256` and `run_log_byte_length` in the Independent session's own record while `RECEIPT.json` keeps three fields (§8 step 12);
+- a separate local commit for part 3a.
+
+The author also decided that the 13 files under `run_dev/` are archived raw outside the repository now, and that the `.pyc` files are cleaned at the last N2 cleaning.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
@@ -1193,7 +1436,7 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|---|---|
 | A1 | §7 | the 1,473 seeds (193 + the 1,280 `perm` pairs, 2b-1), formula, order, collision loop | `confirm.seeds.derive_all(core, salt)` (new) | core (64 hex), salt (64 hex) → list of (role, i, k, seed) in the canonical order | the exact pre-image string character by character; known seeds for fixed test values of core and salt; the range 2·10⁹ … 2,999,999,999; a forced collision (patched hash) resolved by k = 1, 2 in the fixed order; a second collision continues the loop; all 193 distinct; the bootstrap pair is (bootstrap, 0) |
 | A2 | §8.10 | the salt's integrity digest | `confirm.salt.digest(salt_hex)` (new) | 64 lower-case hex → SHA-256 hex of the decoded 32 bytes | upper-case or wrong-length input refused; a known vector; the digest differs from the SHA-256 of the hex text |
-| A3 | §8.10–§8.11 | the chain checks before the truth, with the publication order | `confirm.chain.check(repo, mode)` (new; modelled on frozen `audit.v05.runner.chain`), mode `test` or `reproduce` | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; mode `test`: after a fresh fetch, the freeze and addendum commits in `origin/main`, the addendum commit an ancestor of the salt commit, the salt commit an ancestor of HEAD, the salt commit reachable from no public remote ref (the first `git ls-remote --refs` inventory, every ref fetched into `refs/audit-v06/remote/`, each copy equal to the advertised id, each ref peeled to its commit, the inventory listed again; Q18), a clean working tree (`git status --porcelain --untracked-files=all`, N2); mode `reproduce`: the salt commit on the verified public `main`; merge commits count in the one-commit rule (Q16); the addendum's digest equals A2; each failure gives its own code, each tested on a hand-built repository: a salt commit reachable from a side branch, a lightweight or annotated tag, `refs/pull/*/head` or `refs/pull/*/merge` fails mode `test`; a changed inventory, a failed fetch, a copy differing from the advertised id and an unresolvable ref each fail with their own code; a linear history with the salt commit before the addendum commit gives exactly the order code (N3); a merge or a second commit touching SALT.json gives the one-commit code; an untracked file fails even with `status.showUntrackedFiles=no` |
+| A3 | §8.10–§8.11 | the chain checks before the truth, with the publication order | `confirm.chain.check(repo, mode)` (new; modelled on frozen `audit.v05.runner.chain`), mode `test` or `reproduce` | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; mode `test`: after a fresh fetch, the freeze and addendum commits in `origin/main`, the addendum commit an ancestor of the salt commit, the salt commit an ancestor of HEAD, the salt commit reachable from no public remote ref (the first `git ls-remote --refs` inventory, every ref fetched into `refs/audit-v06/remote/`, each copy equal to the advertised id, each ref peeled to its commit, the inventory listed again; Q18), a clean working tree, ignored paths included (`git status --porcelain=v1 -z --ignored=traditional --untracked-files=all`; the only permitted entry is the ignored run log `!! run/v06/RUN_LOG.jsonl`; N2 extended by the author on 2026-12-07; in both modes), each other entry tested to fail (an ignored `__pycache__/*.pyc`, a file hidden by `.git/info/exclude` or `core.excludesFile`, a path with a space or a line end); decided on 2026-12-07 and implemented after the 3a commit: no index flag (`git ls-files -v --full-name -z`, only the tag `H`) and the status run with `core.fsmonitor` and `core.untrackedCache` off, with an FSMonitor-valid test; mode `reproduce`: the salt commit on the verified public `main`; merge commits count in the one-commit rule (Q16); the addendum's digest equals A2; each failure gives its own code, each tested on a hand-built repository: a salt commit reachable from a side branch, a lightweight or annotated tag, `refs/pull/*/head` or `refs/pull/*/merge` fails mode `test`; a changed inventory, a failed fetch, a copy differing from the advertised id and an unresolvable ref each fail with their own code; a linear history with the salt commit before the addendum commit gives exactly the order code (N3); a merge or a second commit touching SALT.json gives the one-commit code; an untracked file fails even with `status.showUntrackedFiles=no` |
 | A3b | §8.10 | the freeze-record addendum and the ten SALT.json fields (U1, U2, Q11, Q13, Q14) | `confirm.salt.precheck(repo)` (new) | the repository, SALT.json, SALT_RECORD.json, FREEZE_RECORD.md → pass or an invalid-run code | each condition fails on its own hand-built repository or file: a missing or duplicated section or row, a row outside the section, an upper-case digest, the digest of the hex text, two commits changing the record after the freeze, a changed byte in the freeze-time prefix (CRLF vs LF included), a wrong type of each of the ten fields, a boolean `remote_main_seen_before_draw`, a freeze commit that is not an ancestor of the remote main commit (`git merge-base --is-ancestor`), a stored ancestry boolean that disagrees with git, a record hash mismatch, a record whose shared field differs (each of the eight shared fields, and `remote_main_seen` against `remote_main_seen_before_draw`; compared type-exactly and recursively, so `1` against `true` fails, N1), a draw time before the query time or the freeze commit time, a different method string, a non-SHA-1 object format |
 | A4 | §3.1 | world generation | `audit.v05.worlds.generate_world_v05(seed, 4)` (frozen) | world seed → world, or WorldGenerationError | an attempt with a failing generator counts against M (A9 test) |
 | A5 | §3.1 | encoder context at ω = 1 | `Context.from_world(world, seed)` (frozen) and `audit.v06.drawing.encode_at(world, ctx, 1.0)` (reuse) | world, encoding seed → (ctx, encoding) | sampling_ratio 1 and derive_fraction 1 in the context; `D_validate` empty; equals the development path for a development seed |
@@ -1279,7 +1522,7 @@ production function against itself, is not a verification. The boundary cases of
 
 | Id | Item | Function (status) | Verification test |
 |---|---|---|---|
-| A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path |
+| A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
 | A58 | pre-freeze check | `audit/v06/prefreeze_check.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify |
 | A59 | the manifest | `audit/freeze.py` (frozen, by import) | verified with coverage in a fresh clone |
@@ -1363,6 +1606,8 @@ Decided by the author on 2026-12-06 and written into the normative text:
   byte-identical (SHA-256) to their manifest entries. Against commit `9aa26bb` only this file and two v0.6 development
   tests (`tests/test_v06_boundary.py`, `tests/test_v06_plasmode_boundary.py`) changed; everything else is new, under
   `audit/v06/confirm/`, `audit/v06/indep/` and `tests/test_v06_confirm_*.py`, `tests/test_v06_indep_*.py`.
+- **Version trace:** committed as `789dace60b7ed67f6308dc457cd86201a180792d` and pushed to `origin/main` with the
+  author's approval (2026-12-06); local and remote `main` were identical after the push.
 
 ### A.11 Implementation status at the phase-2 closure (2026-12-07)
 
@@ -1391,3 +1636,81 @@ Decided by the author on 2026-12-06 and written into the normative text:
 - **Phase 3 remains:** A48–A60 (the post-run recomputation, the gate, the commands with the canonical run manifest and the
   failure package, the smoke test, the pre-freeze check with `PROVENANCE_v0.6.json`, the manifest, the version lock) and
   the truth-free development counts of contested atoms at F = 4 (§3.3).
+- **Version trace:** committed as `a3097901156a1c61c398a2a0cab840fb208b48cc` and pushed to `origin/main` with the
+  author's approval (2026-12-07; 41 files); local and remote `main` were identical after the push. A commit cannot carry
+  its own id, so this line enters with the next approved commit.
+
+### A.12 Implementation status at the closure of part 3a (2026-12-07)
+
+The author accepted the closure of part 3a on 2026-12-07 and approved a separate local commit containing this
+record. The approval does not cover a push, parts 3b and 3c, the freeze, the salt or the confirmatory run.
+
+- **Implemented and tested in part 3a:** A56, A57 and A60, under the author's decisions 3a-1 to 3a-3 (a) and their
+  completions (§8 steps 10.5 and 12).
+  - A56: the commands `test`, `report` and `reproduce`; the canonical run manifest; the immutable failure package;
+    the receipt as an integrity gate; the run log.
+  - A57: development mode with its allowlist.
+  - A60: the version lock.
+  - The completions: the clean-tree check over ignored paths, with only the run log exempt; the bytecode chain; the
+    reproduce log outside the repository; the eleven platform fields and `runtime_environment`, computed before the
+    start.
+- **New files:**
+  - code: `audit/v06/confirm/run_v06.py`, `runlog.py`, `package.py`, `dev_v06.py`;
+  - tests: `tests/test_v06_confirm_run.py`, `tests/test_v06_confirm_run_e2e.py`;
+  - `.gitignore` gained the line `run/v06/RUN_LOG.jsonl` (3a-1).
+- **Phase-1 files changed:**
+  - `confirm/attempts.py` and `runner.py`: the callbacks for the start, the seeds and the progress, and the hashes of
+    each world and encoding;
+  - `chain.py`: the clean-tree check over ignored paths (N2);
+  - `frozen_register.py`;
+  - tests `test_v06_confirm_boundary.py` and `test_v06_confirm_chain.py`.
+
+  The test methods of the 17 phase-1 modules rose from 401 to 417 (16 added, none removed).
+- **The closure inventory of the validation path (P1):** 148 files (143 at the phase-2 closure). No `params` access
+  and no reference to `support_degrees_from_world` lies outside the register.
+- **Test evidence:**
+  - The designer's run of 36 test modules gave 832 tests: 828 passed, 1 failed and 3 were skipped. The split by part:
+    417 in the phase-1 modules, 96 in phase 2a, 114 in phase 2b, 118 in part 3a, and 87 in the four frozen v0.5 test
+    modules.
+  - The one failure was in a test oracle, not in the code: the oracle hard-coded the module prefix `tests.` and so
+    depended on the way the tests are called. After the fix, the five modules that refer to the runner module were
+    run again and passed: `test_v06_confirm_run`, `test_v06_confirm_run_e2e` and `test_v06_confirm_boundary` in both
+    ways of calling, 152 tests; then `test_v06_confirm_chain` and `test_v06_confirm_seal`, 91 tests (one skipped).
+  - The three skips, with their reasons:
+    - a file name containing a line end cannot exist on Windows; the parser is tested on synthetic NUL-separated
+      output instead;
+    - two symbolic-link cases could not be created without the privilege, on Windows error 1314; the code path was
+      read, not executed.
+  - The Windows junction and hard-link cases ran.
+- **Limits of this evidence:**
+  - only synthetic fixtures, synthetic worlds, local repositories and stand-in truth readers were used;
+  - the real `SealedLabels`, real labels and the real behaviour of GitHub are not verified;
+  - `test` was never run on the real repository;
+  - `reproduce` was not tried on another platform.
+- **Frozen files:** the 115 files of `prereg/FREEZE_v0.2.json`, the 177 of `prereg/v03/FREEZE_v0.3.json` and the 225
+  of `prereg/v05/FREEZE_v0.5.json` are byte-identical to their manifest entries. Against commit `a309790`, only files
+  under `audit/v06/confirm/` and `tests/test_v06_*` changed among the frozen paths.
+- **Decided after the evidence of part 3a; implemented after this commit:**
+  - the index flags and caches (§8 step 10.5);
+  - the run log at receipt, with `run_log_sha256` and `run_log_byte_length` in the Independent session's own record
+    (§8 step 12).
+
+  The code in this commit does not yet implement them.
+- **The real repository's ignored paths (author's decision, 2026-12-07):**
+  - Archived: the four Truth_Gate logs and the nine development outputs under `run_dev/` were copied raw to an archive
+    directory outside the repository. The copy kept their relative paths and their time stamps, and recorded each
+    file's size and SHA-256; source and copy are equal. The archive record belongs to no git repository and to no
+    validation manifest. Nothing was deleted.
+  - To be cleaned later: the 152 `.pyc` files, at the last N2 cleaning before the real run.
+- **Open finding (designer, 2026-12-07; reported to the author):** git never lists a path with a `.git` component.
+  - `run_dev/` holds 1,150 directories `tmp*/.git/objects`, dated 2026-11-22 to 2026-12-01, with 24,296 files
+    (about 2.8 MB). The ignored-path check did not see them, and neither did the inventory that git produced.
+  - The files of `run_dev/` outside those directories number exactly 13.
+  - The author decides whether the clean-tree check is completed by a walk of the file system, and what happens to
+    these directories.
+- **Phase 3 remains:**
+  - the implementation of the two decisions above;
+  - 3b: the gate A49–A55, code and tests only; the certification of §6.3 runs after the repairs of the blind review;
+  - 3c: A48 (F3), A58 (the pre-freeze check with `PROVENANCE_v0.6.json`), A59, and the truth-free development counts
+    of §3.3.
+- **Version trace:** a commit cannot carry its own id, so the id of the 3a commit enters with the next approved commit.

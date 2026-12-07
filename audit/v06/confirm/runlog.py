@@ -1,0 +1,111 @@
+"""A56 (PREREG_v0.6 section 8 steps 11 and 12; "The run log, the receipt and the platform", author's decision 3a-1 (a)): the run log of the `test`
+command, and the started marker.
+
+The log is `run/v06/RUN_LOG.jsonl`: an append-only file of one JSON object per line, written only through `RunLog.append` (a file opened with the
+mode "ab", flushed and synced; nothing in this package unlinks, truncates, rewrites or opens the log for writing in any other way: a test scans
+the sources for it). It records STRUCTURAL events only: the pre-run checks and their outcomes, the start of confirmatory execution, the seed
+derivation, one line per attempt with its structural status, the failure location and the written package. Every event is validated against
+`audit.v06.allowlist` with the key list `LOG_KEYS` before it is written, so no AUC, t, p, correctness count or label can enter it, and an injected
+key outside the list is refused. The time stamp and the sequence number are added by the log, not by the caller.
+
+Where it lives: in the working tree, git-ignored. The path is listed in `.gitignore` and that entry is in the freeze commit (the pre-run check
+GITIGNORE of `run_v06` confirms it mechanically), so a recorded failure never makes the working tree unclean (PREREG 8.10.5 counts every untracked file)
+and the checks may be repeated (8.12); the log stays outside the run manifest, so its time stamps never change the manifest hash; the final
+publication of a run, successful or failed, adds the log by name. `reproduce` only reads the published log and writes its own events to a run log
+OUTSIDE the repository, at the path of its mandatory `--repro-log` (PREREG 8.10.5, "Ignored paths"; the clean-tree check counts ignored paths too, so
+only the run log itself may be ignored). Development mode never writes a run log.
+
+`started(salt_digest)`: whether a `started` event with that salt digest exists. PREREG 8.12: once the start is recorded for a given freeze and salt no
+later `test` is allowed; `run_v06.run_test` refuses on it. `check_published` is the reading check of `reproduce` on the published log.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from audit.v06.allowlist import validate
+
+__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "default_log_path"]
+
+LOG_NAME = "RUN_LOG.jsonl"
+LOG_REL = "run/v06/RUN_LOG.jsonl"  # tracked only by the explicit publication; listed in .gitignore
+EVENTS = ("check", "pre_run_failure", "refused", "started", "seeds", "attempt", "failure", "written", "interrupted_before_start", "reproduce")
+LOG_KEYS = frozenset({"event", "seq", "utc", "check", "passed", "code", "stage", "mode", "salt_digest", "attempt", "status", "fold",
+                      "exit_status", "n_seeds", "manifest_sha256", "outcome_kind", "location", "exception_type", "n_files"})
+
+
+class RunLogError(RuntimeError):
+    """The log cannot be read or written (a corrupt line, a missing directory, a refused event)."""
+
+
+def default_log_path(repo: Path) -> Path:
+    return Path(repo) / LOG_REL
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+class RunLog:
+    def __init__(self, path: Path, clock: Callable[[], str] = _utc_now):
+        self.path = Path(path)
+        self._clock = clock
+
+    def events(self) -> list:
+        """Every event, in order. A line that is not a JSON object is a RunLogError (never skipped)."""
+        if not self.path.exists():
+            return []
+        out = []
+        for n, raw in enumerate(self.path.read_bytes().split(b"\n"), 1):
+            if not raw:
+                continue
+            try:
+                ev = json.loads(raw.decode("utf-8"))
+            except ValueError as exc:
+                raise RunLogError(f"line {n} of the run log is not readable") from exc
+            if not isinstance(ev, dict) or "event" not in ev:
+                raise RunLogError(f"line {n} of the run log is not an event")
+            out.append(ev)
+        return out
+
+    def append(self, event: dict) -> dict:
+        """Validate and append one event; returns the written dict (with `seq` and `utc`)."""
+        if event.get("event") not in EVENTS:
+            raise RunLogError("an unknown event name")
+        if "seq" in event or "utc" in event:
+            raise RunLogError("the sequence number and the time stamp belong to the log")
+        validate(event, LOG_KEYS)  # raises OutputRefused for a key outside the list or a string that may carry an identity
+        try:
+            seq = len(self.events()) + 1
+            record = {**event, "seq": seq, "utc": self._clock()}
+            line = (json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.path, "ab") as fh:  # append only: nothing is ever rewritten
+                fh.write(line)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except OSError as exc:
+            raise RunLogError("the run log cannot be written") from exc
+        return record
+
+    def started(self, salt_digest: str) -> bool:
+        return any(ev.get("event") == "started" and ev.get("salt_digest") == salt_digest for ev in self.events())
+
+
+def check_published(log: RunLog, salt_digest: str, manifest_sha256: str) -> None:
+    """`reproduce`'s reading check of the published log (3a-1): it reads without error, its sequence numbers are 1 to n in order, it holds exactly
+    one `started` event for the salt digest and, later, a `written` event of a run package (`outcome_kind` "run") naming the recorded manifest's
+    hash. RunLogError otherwise. Nothing is written."""
+    events = log.events()
+    if [e.get("seq") for e in events] != list(range(1, len(events) + 1)):
+        raise RunLogError("the sequence numbers of the published log are not 1 to n in order")
+    starts = [e["seq"] for e in events if e["event"] == "started" and e.get("salt_digest") == salt_digest]
+    if len(starts) != 1:
+        raise RunLogError("the published log must hold exactly one started event for the salt digest")
+    if not any(e["event"] == "written" and e["seq"] > starts[0] and e.get("outcome_kind") == "run" and e.get("manifest_sha256") == manifest_sha256
+               for e in events):
+        raise RunLogError("the published log has no later written event of a run package with the recorded manifest hash")

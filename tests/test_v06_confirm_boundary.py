@@ -107,11 +107,31 @@ class StaticBoundaryTests(unittest.TestCase):
                 name = f"audit.v06.{pkg}" + ("" if path.name == "__init__.py" else "." + path.stem)
                 self.assertNotIn(SEAL, import_graph(name), name)
         for path in sorted((ROOT / "audit" / "v06" / "confirm").glob("*.py")):
-            if path.stem in ("seal", "runner"):
+            if path.stem in ("seal", "runner", "run_v06"):  # run_v06 imports the runner inside `test` and `reproduce` only (see the next tests)
                 continue
             name = f"audit.v06.confirm.{path.stem}"
             graph = import_graph(name)
             self.assertNotIn(SEAL, graph, name)
+
+    def test_the_command_module_imports_the_runner_only_inside_its_test_and_reproduce_paths_and_never_the_seal(self):
+        tree = ast.parse((ROOT / "audit" / "v06" / "confirm" / "run_v06.py").read_text(encoding="utf-8"))
+
+        def modules(node):
+            if isinstance(node, ast.Import):
+                return [a.name for a in node.names]
+            return [node.module or ""] + [f"{node.module}.{a.name}" for a in node.names]
+
+        top = [m for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom)) for m in modules(node)]
+        self.assertFalse([m for m in top if "runner" in m.split(".")[-1] and "audit.v06" in m or m.startswith(SEALED) or m == SEAL], top)
+        inside_fns = [(fn.name, m) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+                      for node in ast.walk(fn) if isinstance(node, (ast.Import, ast.ImportFrom)) for m in modules(node)]
+        self.assertEqual({f for f, m in inside_fns if m.endswith("confirm.runner")}, {"_default_runner"})
+        self.assertFalse([m for _, m in inside_fns if m == SEAL or m.startswith(SEALED)])
+        # the dev path: the development module and everything it imports reach neither the seal, the runner nor a sealed module
+        graph = import_graph("audit.v06.confirm.dev_v06")
+        self.assertNotIn(SEAL, graph)
+        self.assertNotIn("audit.v06.confirm.runner", graph)
+        self.assertEqual([m for m in graph if m.startswith(SEALED)], [])
 
     def test_the_runner_names_no_truth_reader_itself(self):
         tree = ast.parse((ROOT / "audit" / "v06" / "confirm" / "runner.py").read_text(encoding="utf-8"))
@@ -320,7 +340,7 @@ class ClosureTests(unittest.TestCase):
     def test_the_closure_is_exactly_the_recorded_inventory(self):
         self.assertEqual(self.files, list(REG.CLOSURE_FILES))
         self.assertEqual(list(REG.CLOSURE_FILES), sorted(REG.CLOSURE_FILES))
-        self.assertEqual(len(REG.CLOSURE_FILES), 143)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b
+        self.assertEqual(len(REG.CLOSURE_FILES), 148)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b + 5 of phase 3a
         outside = [f for f in self.files if not f.startswith("audit/v06/")]
         self.assertEqual(len(outside), 85)  # 81 + the four frozen v0.5 files reached by confirm/t2.py
 
@@ -332,7 +352,7 @@ class ClosureTests(unittest.TestCase):
         self.assertNotEqual(sorted(self.mods[m].relative_to(ROOT).as_posix() for m in added), list(REG.CLOSURE_FILES))
         # without the runner and the seal (the seal is imported by the runner only) modules drop out of the closure
         removed = import_closure(self.mods, [m for m in validation_starts(self.mods)
-                                             if m not in ("audit.v06.confirm.seal", "audit.v06.confirm.runner")])
+                                             if m not in ("audit.v06.confirm.seal", "audit.v06.confirm.runner", "audit.v06.confirm.run_v06")])
         self.assertLess(len(removed), len(self.closure))
         self.assertNotEqual(sorted(self.mods[m].relative_to(ROOT).as_posix() for m in removed), list(REG.CLOSURE_FILES))
 
