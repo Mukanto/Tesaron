@@ -3,8 +3,10 @@ world, a truth function or the sealed label interface."""
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from fractions import Fraction
 from types import SimpleNamespace
+from unittest import mock
 
 from tesaron.atoms import Atom
 from tesaron.enums import Channel
@@ -69,6 +71,18 @@ def make_attempts(world_aucs, n_required=None, max_attempts=64, failure=None, pa
         attempts.append(AttemptRecord(len(attempts), pad))
     invalid = () if failure is None else (failure.as_pair(),)
     return AttemptsResult(tuple(attempts), tuple(selected), invalid, n_required, max_attempts, (), failure)
+
+
+@contextmanager
+def hand_built_records():
+    """For tests that run the runner or the analysis on hand-built records (not world records): the analysis is called with
+    `descriptive=False` and the report is built without blocks 6 and 7. A run never does this (the runner passes neither)."""
+    from audit.v06.confirm import primary as PRIMARY
+    from audit.v06.confirm import report as REPORT
+
+    real_analyze, real_lines = PRIMARY.analyze, REPORT.lines
+    with mock.patch.object(PRIMARY, "analyze", lambda *a, **k: real_analyze(*a, descriptive=False, **k)),             mock.patch.object(REPORT, "lines", lambda outcome, data, **k: real_lines(outcome, data, h3_lines=(), h2_lines=(), further_lines_=(), **k)):
+        yield
 
 
 class TestHelperModule:  # keeps unittest discovery from treating the helpers as an empty test module

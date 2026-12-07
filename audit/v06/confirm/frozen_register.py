@@ -108,8 +108,13 @@ SUPPORT_REFERENCES = (
 # Never called in a v0.6 run (the dynamic test monitors these two code objects).
 LEGACY_CALL_BANNED = (("audit.v03.per_world", "evaluate_world_v03"), ("audit.v03.run_v03", "blind_input"))
 
-# The closure inventory: every module file of the static import closure, sorted (127 files: the 126 modules found before this
-# register existed plus this register itself, which is a module of confirm/ and so a start of the closure).
+# The closure inventory: every module file of the static import closure, sorted (143 files: the 126 modules found before this
+# register existed, this register itself (a module of confirm/ is a start of the closure), the phase-2a modules confirm/h2.py,
+# confirm/h3.py, confirm/h3_fixture.py and indep/h3.py, and the phase-2b modules confirm/contested.py, descriptive.py, further.py,
+# masks.py, sensitivity.py, sensitivity_arms.py, structure.py and t2.py plus the three frozen v0.5 files that confirm/t2.py reaches,
+# audit/v05/t2.py, audit/v05/runner/__init__.py and audit/v05/runner/arms.py, and audit/v05/runner/variants.py, which confirm/t2.py
+# reaches for T-2-S's frozen permutation function (all four in FREEZE_v0.5.json with equal hashes). None
+# of them adds a `.params` access or a reference to `support_degrees_from_world`.
 CLOSURE_FILES = (
     'audit/__init__.py',
     'audit/aggregate.py',
@@ -165,7 +170,11 @@ CLOSURE_FILES = (
     'audit/v04/prestudy.py',
     'audit/v05/__init__.py',
     'audit/v05/estimator.py',
+    'audit/v05/runner/__init__.py',
+    'audit/v05/runner/arms.py',
+    'audit/v05/runner/variants.py',
     'audit/v05/statements.py',
+    'audit/v05/t2.py',
     'audit/v05/worlds.py',
     'audit/v06/__init__.py',
     'audit/v06/auc.py',
@@ -175,11 +184,18 @@ CLOSURE_FILES = (
     'audit/v06/confirm/attempts.py',
     'audit/v06/confirm/bootstrap.py',
     'audit/v06/confirm/chain.py',
+    'audit/v06/confirm/contested.py',
+    'audit/v06/confirm/descriptive.py',
     'audit/v06/confirm/eligibility.py',
     'audit/v06/confirm/failure.py',
     'audit/v06/confirm/fidelity.py',
     'audit/v06/confirm/frozen_register.py',
+    'audit/v06/confirm/further.py',
     'audit/v06/confirm/h1.py',
+    'audit/v06/confirm/h2.py',
+    'audit/v06/confirm/h3.py',
+    'audit/v06/confirm/h3_fixture.py',
+    'audit/v06/confirm/masks.py',
     'audit/v06/confirm/mirror.py',
     'audit/v06/confirm/pipeline.py',
     'audit/v06/confirm/primary.py',
@@ -188,7 +204,11 @@ CLOSURE_FILES = (
     'audit/v06/confirm/salt.py',
     'audit/v06/confirm/seal.py',
     'audit/v06/confirm/seeds.py',
+    'audit/v06/confirm/sensitivity.py',
+    'audit/v06/confirm/sensitivity_arms.py',
+    'audit/v06/confirm/structure.py',
     'audit/v06/confirm/summary.py',
+    'audit/v06/confirm/t2.py',
     'audit/v06/confirm/values.py',
     'audit/v06/confirm/verdict.py',
     'audit/v06/drawing.py',
@@ -200,6 +220,7 @@ CLOSURE_FILES = (
     'audit/v06/indep/closure.py',
     'audit/v06/indep/folds.py',
     'audit/v06/indep/groups.py',
+    'audit/v06/indep/h3.py',
     'audit/v06/indep/mirror.py',
     'audit/v06/indep/s12.py',
     'audit/v06/indep/scores.py',

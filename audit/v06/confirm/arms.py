@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from audit.v06.confirm.access import require_access
 from audit.v06.estimate import equal_c, learn_support
 
-__all__ = ["CORE_ARMS", "FoldArms", "TRUE_ARM", "build_fold_arms", "true_support_of"]
+__all__ = ["CORE_ARMS", "FoldArms", "TRUE_ARM", "build_fold_arms", "summaries", "true_support_of"]
 
 CORE_ARMS = ("L", "E", "IN")
 TRUE_ARM = "TRUE"
@@ -64,3 +64,16 @@ def build_fold_arms(train_reports, eval_reports, class_units, rules, vocab, sour
     if true_support is not None:
         supports[TRUE_ARM] = _plain_support(true_support, sources)
     return FoldArms(supports, record_l, record_in, c, tuple(support_l[s] for s in sources))
+
+
+def summaries(arm: str, folds_scores, folds_groups, folds_correct) -> dict:
+    """A32: the world value and the three component AUCs of the arm `arm` (the in-sample or the true-reliability arm, descriptive) of
+    ONE world, from its four folds' scores of that arm, groups and correctness flags (exact Fractions; None where a component is undefined):
+    {"macro": M_w, "OC": ..., "OR": ..., "D": ...}. Summarized over worlds with `confirm.summary.summarize`."""
+    from audit.v06.confirm import values as V
+
+    comps = [V.component_aucs(sc, gr, lab) for sc, gr, lab in zip(folds_scores, folds_groups, folds_correct)]
+    macros = [V.fold_macro(c) for c in comps]
+    world = V.world_components(comps)
+    world["macro"] = None if any(m is None for m in macros) else V.world_value(macros)
+    return world

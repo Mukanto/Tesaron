@@ -1,4 +1,4 @@
-"""A1 and A2 (PREREG_v0.6 section 7, 8 step 10): the 193 confirmatory seeds and the salt digest.
+"""A1 and A2 (PREREG_v0.6 section 7, 8 step 10): the 1,473 confirmatory seeds (193 + the 1,280 perm pairs) and the salt digest.
 
 The expected values are tabulated from an independent tool: the pre-images were hashed with `sha256sum` and the seeds computed
 by hand from the first 16 hexadecimal characters (h mod 10^9 + 2*10^9); the salt digests with `sha256sum` over the decoded bytes.
@@ -21,6 +21,9 @@ KNOWN = [
     ("split", 17, 0, "3d267acd86e92e66", 2578922086),
     ("bootstrap", 0, 0, "55025963d2dd6b5d", 2451656541),
     ("world", 5, 1, "ab731828cd37e2e0", 2328152800),
+    ("perm", 0, 0, "60e2c9f6b59cfdf9", 2823792633),
+    ("perm", 107, 0, "01e76e7a6161a709", 2556944649),
+    ("perm", 1279, 0, "b087a3f5ca42ce90", 2586946192),
 ]
 
 
@@ -86,20 +89,44 @@ class KnownSeedTests(unittest.TestCase):
         with mock.patch.object(S.hashlib, "sha256", return_value=Last()):
             self.assertEqual(S.seed_from_text("x"), 2_000_000_001)
 
-    def test_there_are_193_distinct_seeds_in_the_range_in_the_fixed_order(self):
+    def test_there_are_1473_distinct_seeds_in_the_range_in_the_fixed_order(self):
         recs = S.derive_all(CORE, SALT_HEX)
-        self.assertEqual(len(recs), 193)
+        self.assertEqual(len(recs), 1473)
         self.assertEqual([(r.role, r.index) for r in recs],
                          [("world", i) for i in range(64)] + [("encoding", i) for i in range(64)]
-                         + [("split", i) for i in range(64)] + [("bootstrap", 0)])
-        self.assertEqual(len({r.seed for r in recs}), 193)
+                         + [("split", i) for i in range(64)] + [("bootstrap", 0)] + [("perm", j) for j in range(1280)])
+        self.assertEqual(len({r.seed for r in recs}), 1473)
         self.assertTrue(all(2_000_000_000 <= r.seed <= 2_999_999_999 for r in recs))
         for role, i, k, _, seed in KNOWN:
             if k == 0:
                 rec = next(r for r in recs if (r.role, r.index) == (role, i))
                 self.assertEqual((rec.k, rec.seed), (0, seed))
-        self.assertEqual(recs[-1].role, "bootstrap")
-        self.assertEqual(recs[-1].index, 0)
+        self.assertEqual((recs[192].role, recs[192].index), ("bootstrap", 0))  # the bootstrap pair is still the 193rd
+        self.assertEqual((recs[193].role, recs[193].index, recs[-1].role, recs[-1].index), ("perm", 0, "perm", 1279))
+
+    def test_the_first_193_entries_are_those_of_the_original_derivation(self):
+        """An independent re-implementation of the phase-1 derivation (193 pairs, the same collision loop; hashlib only) against
+        `derive_all()[:193]`: (role, index, k, seed) identical, so adding the perm pairs changed no earlier seed."""
+        import hashlib
+
+        accepted, expected = set(), []
+        for role, i in ([("world", i) for i in range(64)] + [("encoding", i) for i in range(64)] + [("split", i) for i in range(64)]
+                        + [("bootstrap", 0)]):
+            k = 0
+            while True:
+                text = f"{CORE}|{SALT_HEX}|{role}|{i}" + (f"|{k}" if k else "")
+                seed = 2_000_000_000 + int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big") % 1_000_000_000
+                if seed not in accepted:
+                    break
+                k += 1
+            accepted.add(seed)
+            expected.append((role, i, k, seed))
+        got = [(r.role, r.index, r.k, r.seed) for r in S.derive_all(CORE, SALT_HEX)[:193]]
+        self.assertEqual(got, expected)
+
+    def test_the_perm_index_is_20_i_plus_p_and_the_pre_image_is_the_same_formula(self):
+        self.assertEqual(S.preimage(CORE, SALT_HEX, "perm", 20 * 5 + 7), CORE + "|" + SALT_HEX + "|perm|107")
+        self.assertEqual((S.PERM_PER_ATTEMPT, S.N_PERM, S.N_BASE, S.N_SEEDS), (20, 1280, 193, 1473))
 
     def test_the_table_view(self):
         table = S.SeedTable.from_salt(CORE, SALT_HEX)
@@ -108,8 +135,24 @@ class KnownSeedTests(unittest.TestCase):
         self.assertEqual(table.encoding(0), 2909618924)
         self.assertEqual(table.split(17), 2578922086)
         self.assertEqual(table.bootstrap, 2451656541)
+        self.assertEqual(table.seed("perm", 107), 2556944649)
         with self.assertRaises(ValueError):
             S.SeedTable(S.derive_all(CORE, SALT_HEX)[:-1])
+        with self.assertRaises(ValueError):
+            S.SeedTable(S.derive_all(CORE, SALT_HEX)[:193])  # the old 193-pair table is no longer a seed table
+
+    def test_the_seeder_of_t2_s_serves_the_perm_seeds_and_refuses_everything_else(self):
+        table = S.SeedTable.from_salt(CORE, SALT_HEX)
+        sd = table.seeder()
+        self.assertEqual(sd("perm", 0), 2823792633)
+        self.assertEqual(sd("perm", 107), 2556944649)
+        self.assertEqual(sd("perm", 1279), 2586946192)
+        for role, index in (("world", 0), ("bootstrap", 0), ("encoding", 5), ("split", 5), ("perms", 0), ("", 0), (None, 0)):
+            with self.assertRaises(ValueError):
+                sd(role, index)
+        for index in (-1, 1280, 2000, 1.0, "3", None, True):
+            with self.assertRaises(ValueError):
+                sd("perm", index)
 
 
 class CollisionTests(unittest.TestCase):
@@ -135,7 +178,7 @@ class CollisionTests(unittest.TestCase):
         self.assertEqual((by[("world", 0)].k, by[("world", 0)].seed), (0, 2_000_000_007))
         self.assertEqual((by[("world", 1)].k, by[("world", 1)].seed), (1, 2_000_000_009))
         self.assertEqual(by[("world", 2)].k, 0)  # the next pair starts at k = 0 again
-        self.assertEqual(len({r.seed for r in recs}), 193)
+        self.assertEqual(len({r.seed for r in recs}), 1473)
 
     def test_two_consecutive_collisions_continue_the_same_loop(self):
         forced = {"|world|0": 2_000_000_007, "|world|1": 2_000_000_007, "|world|1|1": 2_000_000_007,
@@ -155,11 +198,20 @@ class CollisionTests(unittest.TestCase):
         self.assertEqual((by[("world", 3)].k, by[("world", 3)].seed), (0, 2_000_000_100))
         self.assertEqual((by[("encoding", 0)].k, by[("encoding", 0)].seed), (1, 2_000_000_101))
 
-    def test_the_bootstrap_pair_is_last_and_can_move(self):
+    def test_a_perm_pair_collides_with_an_earlier_pair_and_it_is_the_later_pair_that_moves(self):
+        forced = {"|world|9": 2_000_000_400, "|perm|3": 2_000_000_400, "|perm|3|1": 2_000_000_401}
+        with self.patched(forced):
+            recs = S.derive_all(CORE, SALT_HEX)
+        by = {(r.role, r.index): r for r in recs}
+        self.assertEqual((by[("perm", 3)].k, by[("perm", 3)].seed), (1, 2_000_000_401))
+        self.assertEqual((by[("world", 9)].k, by[("world", 9)].seed), (0, 2_000_000_400))
+
+    def test_the_bootstrap_pair_is_the_last_of_the_original_193_and_can_move(self):
         forced = {"|world|9": 2_000_000_300, "|bootstrap|0": 2_000_000_300, "|bootstrap|0|1": 2_000_000_301}
         with self.patched(forced):
             recs = S.derive_all(CORE, SALT_HEX)
-        self.assertEqual((recs[-1].role, recs[-1].index, recs[-1].k, recs[-1].seed), ("bootstrap", 0, 1, 2_000_000_301))
+        self.assertEqual((recs[192].role, recs[192].index, recs[192].k, recs[192].seed), ("bootstrap", 0, 1, 2_000_000_301))
+        self.assertEqual(recs[193].k, 0)  # the first perm pair comes after it and starts at k = 0
 
 
 class SaltDigestTests(unittest.TestCase):

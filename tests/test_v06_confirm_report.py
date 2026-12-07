@@ -57,7 +57,7 @@ CRIT3 = t_crit_95(3)  # the four-world samples of these tests are not the protoc
 
 
 def analyze(attempts, seed=SEED, failure=None):
-    return P.analyze(attempts, seed, failure, crit=CRIT3)
+    return P.analyze(attempts, seed, failure, crit=CRIT3, descriptive=False)  # hand-built records: no H3 or H2 (phase 2)
 
 
 def independent_lower_bound(values, seed):
@@ -253,7 +253,7 @@ def expected_sentence(template: str, **values) -> str:
 class ReportTests(unittest.TestCase):
     def report(self, worlds, seed=SEED, **kw):
         res = analyze(make_attempts(worlds, **kw), seed)
-        return res, R.lines(res.outcome, P.report_data(res))
+        return res, R.lines(res.outcome, P.report_data(res), h3_lines=(), h2_lines=(), further_lines_=())  # hand-built records: no phase-2 blocks
 
     def test_the_supported_report(self):
         res, lines = self.report(SUPPORTED_WORLDS)
@@ -284,8 +284,8 @@ class ReportTests(unittest.TestCase):
     def test_the_later_phase_hooks_print_nothing_unless_filled(self):
         res = analyze(make_attempts(SUPPORTED_WORLDS), SEED)
         data = P.report_data(res)
-        plain = R.lines(res.outcome, data)
-        filled = R.lines(res.outcome, data, h3_lines=["H3 block"], h2_lines=["H2 block"])
+        plain = R.lines(res.outcome, data, h3_lines=(), h2_lines=(), further_lines_=())
+        filled = R.lines(res.outcome, data, h3_lines=["H3 block"], h2_lines=["H2 block"], further_lines_=())
         self.assertEqual([x for x in filled if x not in plain and x != ""], ["H3 block", "H2 block"])
         self.assertLess(filled.index("H3 block"), filled.index("H2 block"))
         self.assertLess(filled.index(R.MIRROR_TEXT), filled.index("H3 block"))
@@ -422,7 +422,7 @@ class ReportTests(unittest.TestCase):
         data = R.ReportData(n_attempts=41, n_eligible=30, n_required=30, max_attempts=64, h1=H1Result(
             30, 29, Fr(61, 100), Fr(1, 400), 3.456, 0.00123, 1.699, True, False), lower_bound=Fr(571, 1000),
             component_summaries=sums, mirror_status="PASS")
-        lines = R.lines(VD.SUPPORTED, data)
+        lines = R.lines(VD.SUPPORTED, data, h3_lines=(), h2_lines=(), further_lines_=())  # a hand-built ReportData has no phase-2 result
         self.assertEqual(lines[0], expected_sentence(prereg_sentence("H1 is supported:"), a="0.610", N=30, t="3.46", p="p = 0.0012",
                                                      b="0.571", **{"N−1": 29}))
         self.assertIn("OC: mean 0.700, SD 0.000, median 0.700, Q1 0.700, Q3 0.700", lines)

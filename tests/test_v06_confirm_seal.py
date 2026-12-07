@@ -18,7 +18,7 @@ from audit.v06.confirm import seal as SEAL
 from audit.v06.confirm import seeds as SEEDS
 from audit.v06.confirm.access import TruthAccess
 from audit.v06.ttest import t_crit_95
-from tests.test_v06_confirm_common import build_fold, claim_key
+from tests.test_v06_confirm_common import build_fold, claim_key, hand_built_records
 from tests.test_v06_confirm_salt import SALT_HEX, PrecheckCase
 from tests.test_v06_confirm_chain import SKIP_GIT, put
 from tesaron.worlds import WorldGenerationError
@@ -183,7 +183,7 @@ class RunnerTests(PrecheckCase):
         worlds = FakeWorlds(table, labels)
         spies = Spies()
         spies.labels_for = lambda claim: labels[claim]
-        with spies:
+        with spies, hand_built_records():  # hand-built records: no H3 or H2
             out = RUNNER.confirmatory_run(self.root, entry=None, hooks=worlds.hooks, n_required=2, max_attempts=4,
                                         crit=self.crit1 if crit == "library" else crit)
         return out, spies, worlds

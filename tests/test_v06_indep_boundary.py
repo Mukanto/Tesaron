@@ -128,6 +128,18 @@ class IndepPackageTests(unittest.TestCase):
             name = "audit.v06.indep" + ("" if path.name == "__init__.py" else "." + path.stem)
             self.assertEqual(violations(reachable(name)), [], name)
 
+    def test_the_h3_module_of_f6_is_scanned_and_imports_only_independent_siblings(self):
+        """A45: audit.v06.indep.h3 is covered by every scan of this class and uses no production module of the H3 path."""
+        self.assertIn("h3.py", [p.name for p in self.files()])
+        mods = imports_of((INDEP / "h3.py").read_text(encoding="utf-8"), "audit.v06.indep")
+        self.assertEqual(violations(mods), [])
+        for m in mods:
+            self.assertTrue(m.split(".")[0] in sys.stdlib_module_names or m.startswith("audit.v06.indep"), m)
+        for production in ("audit.v06.pairs", "audit.v06.confirm", "audit.v06.scores", "audit.v06.universe", "audit.v06.groups",
+                           "audit.v06.auc", "audit.v06.estimate", "audit.v06.folds", "audit.v06.units", "audit.v06.ttest",
+                           "audit.v05.statements", "audit.v05.estimator", "audit.v04.diagnosis"):
+            self.assertFalse(any(m == production or m.startswith(production + ".") for m in reachable("audit.v06.indep.h3")), production)
+
     def test_no_dynamic_import_and_no_alias_hiding(self):
         for path in self.files():
             tree = ast.parse(path.read_text(encoding="utf-8"))

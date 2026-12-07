@@ -9,7 +9,8 @@ Order within the run, exactly as written:
      against the maximum too;
   4. the first N eligible worlds in attempt order are selected; generation stops after the N-th eligible world or after the last
      attempt; F8 then checks the eligibility and the selection.
-A failed fidelity control, a broken universe invariant or a refused encoding scope ends the loop at once (fail-fast, U6) with the
+For an eligible world the T-2 statement sets (in-sample, the 20 shuffled, the four cross-fitted; a truth-free hook, `Hooks.t2_statements`) and the
+labels of their claims, in one read, come after the labels of its folds (`confirm.t2`; secondary, descriptive); an ineligible world reads none. A failed fidelity control, a broken universe invariant or a refused encoding scope ends the loop at once (fail-fast, U6) with the
 first failure (code, stage, attempt, fold): no later control runs and no further label is read. The truth enters only through the injected `TruthAccess`; without one nothing is generated.
 
 `Hooks` holds the world construction and the truth-free steps (production by default) so that tests can drive the loop with
@@ -24,6 +25,7 @@ from typing import Callable
 from audit.v05.worlds import check_valid_v05, generate_world_v05
 from audit.v06.confirm import arms as ARMS
 from audit.v06.confirm import fidelity as FID
+from audit.v06.confirm import t2 as T2
 from audit.v06.confirm.access import require_access
 from audit.v06.confirm.eligibility import world_eligible
 from audit.v06.confirm.failure import Failure
@@ -66,10 +68,11 @@ class Hooks:
     inputs_of: Callable = inputs_of  # (world, context, encoding) -> WorldInputs
     build_record: Callable = build_world_record  # (inputs, split seed, true support) -> WorldRecord
     fidelity: Callable = FID.run_f1_f4  # record -> [FidelityResult]
+    t2_statements: Callable | None = None  # (inputs, record, raw attempt index, seeds) -> T2.WorldStatements (truth-free); None: no T-2
 
 
 def production_hooks() -> Hooks:
-    return Hooks()
+    return Hooks(t2_statements=T2.world_statements)
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,7 @@ class AttemptRecord:
     labels: tuple | None = None  # per evaluation fold {claim: correct?}, read after F1 to F4
     failures: tuple = ()  # [(fold, component)] of an ineligible world
     fidelity: tuple = ()
+    t2: object = None  # the WorldT2 of an eligible world (T-2 secondary analysis; its claims' labels were read after the folds')
 
 
 @dataclass(frozen=True)
@@ -157,8 +161,12 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
         labeler = access.labels(world)
         labels = tuple(labeler.claim_labels(list(fr.universe)) for fr in record.folds)
         ok, failures = world_eligible([fr.groups for fr in record.folds], labels)
+        t2 = None
+        if ok and hooks.t2_statements is not None:  # the labels of the in-sample statements' claims, read after the folds' labels
+            statements = hooks.t2_statements(inputs, record, i, seeds)  # i is the RAW attempt index (the perm seeds are 20 i + p)
+            t2 = T2.world_t2(statements, labeler.claim_labels(T2.claims_of_world(statements)))
         attempts.append(AttemptRecord(i, "eligible" if ok else "ineligible", record=record, labels=labels,
-                                      failures=tuple(failures), fidelity=results))
+                                      failures=tuple(failures), fidelity=results, t2=t2))
         if ok:
             selected.append(i)
         if log is not None:

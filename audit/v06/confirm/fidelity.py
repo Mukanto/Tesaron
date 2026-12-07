@@ -1,6 +1,8 @@
 """A40 to A44, A46, A47 (PREREG_v0.6 section 6.1): the glue that runs the independent fidelity controls F1 to F5, F7 and F8
 against the production records. The independent code is in `audit.v06.indep`; this module only feeds it the blind inputs and
-compares. F6 (the H3 estimator) is not here.
+compares. F6 (the H3 estimator): `f6_fixture` (the sign fixture and the 16 AUCs of the hand-built fold; needs no world) and
+`f6_world` (the key features, distances, chosen matching, 16 AUCs and aggregate of a selected world against `indep.h3`); a
+disagreement withholds the H3 block and the S-dependent quantities of the H2 block; the run stays valid (section 6.1, Q1 (a)).
 
 F1 to F4 are truth-free and run on every valid world before any label of it is read; F5 and F7 run on the selected worlds; F8 on
 the whole attempt sequence. A returned problem list is empty iff the control passes; problems are short strings without a label,
@@ -14,17 +16,22 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from audit.v06 import pairs as PAIRS
+from audit.v06.confirm import h3 as H3
+from audit.v06.confirm import h3_fixture as FX
+from audit.v06.groups import assign_groups
 from audit.v06.indep import auc as IA
 from audit.v06.indep import folds as IF
 from audit.v06.indep import groups as IG
+from audit.v06.indep import h3 as IH3
 from audit.v06.indep import mirror as IM
 from audit.v06.indep import s12 as IS
 from audit.v06.indep import selection as ISEL
 from audit.v06.indep import universe as IU
 from audit.v06.indep.closure import fact_key
+from audit.v06.universe import evaluate_pass
 
-__all__ = ["FidelityResult", "T_TOLERANCE", "f1", "f2", "f3", "f3_f4", "f4", "f5", "f7", "f8", "independent_scores", "result",
-           "run_f1_f4"]
+__all__ = ["FidelityResult", "T_TOLERANCE", "f1", "f2", "f3", "f3_f4", "f4", "f5", "f6_fixture", "f6_world", "f7", "f8",
+           "independent_scores", "result", "run_f1_f4"]
 
 T_TOLERANCE = 1e-12
 
@@ -198,3 +205,41 @@ def f8(attempts, selected, n_required: int, max_attempts: int) -> list:
         plain.append(r)
     status = [a.status for a in attempts]
     return ISEL.compare(status, selected, plain, n_required, max_attempts)
+
+
+# ------------------------------------------------------------------------------------------------------------------ F6
+def f6_fixture() -> list:
+    """F6, checks 1 and 2 on the hand-built fixture (no world): the production H3 estimator and the independent one give the same
+    16 permutation AUCs and aggregate, both equal the hand formula (1 + u) / 6 per choice, and the signs are Delta_identity > 0
+    and Delta_reverse < 0 with Delta_pi = AUC_pi - (1/16) sum_sigma AUC_sigma (equal to the hand values 1/3 and -1/3)."""
+    fx = FX.build()
+    scores = evaluate_pass(fx.class_units, fx.eval_reports, {"L": fx.degrees}, fx.rules, fx.vocab)["L"]
+    groups = assign_groups(frozenset(scores), fx.class_units, fx.eval_reports)
+    labels = {c: fx.label(c) for c in groups}
+    theirs = H3.fold_estimate(fx.train_reports, fx.eval_reports, fx.class_units, fx.rules, fx.vocab, fx.sources, fx.degrees, groups,
+                              labels, matching=fx.matching)
+    mine = IH3.fold_estimate(fx.train_reports, fx.eval_reports, fx.class_units, fx.rules, fx.vocab, fx.sources, fx.degrees,
+                             {fact_key(*c): v for c, v in labels.items()}, matching=fx.matching)
+    problems = IH3.compare_fold(mine, theirs, "fixture")
+    if list(theirs.perm_macros) != [FX.expected_macro(c) for c in range(16)]:
+        problems.append("fixture: the 16 AUCs differ from the hand formula")
+    sign = IH3.sign_check(list(mine["perm_macros"]))
+    hand = FX.expected_sign()
+    if not (sign["identity"] > 0 and sign["reverse"] < 0):
+        problems.append("fixture: the sign of Delta_identity or Delta_reverse is wrong")
+    if (sign["identity"], sign["reverse"], mine["S_macro"]) != (hand["identity"], hand["reverse"], hand["mean"]):
+        problems.append("fixture: Delta_identity, Delta_reverse or the aggregate differ from the hand values")
+    return problems
+
+
+def f6_world(world_h3, record, labels_by_fold) -> list:
+    """F6, check 1 on a selected world: the independent estimator, from the plain blind inputs and the labels, against the
+    production `confirm.h3.WorldH3` (features, distances, matching, 16 AUCs, aggregate), fold by fold."""
+    inp = record.inputs
+    problems = []
+    for fr, fold_h3, labels in zip(record.folds, world_h3.folds, labels_by_fold):
+        mine = IH3.fold_estimate(fr.train_reports, fr.eval_reports, inp.class_units, inp.rules, inp.vocab, inp.sources,
+                                 fr.arms.supports["L"], {fact_key(*c): bool(v) for c, v in labels.items()})
+        problems += IH3.compare_fold(mine, fold_h3, f"fold {fr.fold}")
+    return problems
+

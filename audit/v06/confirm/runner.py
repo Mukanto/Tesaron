@@ -2,7 +2,7 @@
 
 `confirmatory_run(repo)` opens the seal (chain check and SALT pre-check; a failure is an invalid run with every counter "not yet
 evaluated"), derives the 193 seeds (a failure is an invalid run), runs the attempt loop with the sealed truth access, analyses the
-selected worlds and returns the outcome with the report lines. The command-line commands (`test`, `report`, `reproduce`, `dev`),
+selected worlds and returns the outcome with the report lines. F6's fixture checks (they need no world) run before the generation. The command-line commands (`test`, `report`, `reproduce`, `dev`),
 the single write at the end, the digest hand-over and the version lock belong to phase 3 (A56 to A60); nothing is written here.
 """
 
@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from audit.v06.confirm import attempts as AT
+from audit.v06.confirm import fidelity as FID
 from audit.v06.confirm import primary as PRIMARY
 from audit.v06.confirm import report as REPORT
 from audit.v06.confirm import seal
@@ -47,5 +48,6 @@ def confirmatory_run(repo: Path = seal.ROOT, *, entry: Path | None = ENTRY, mode
         table = SEEDS.SeedTable.from_salt(sealed.token.core, sealed.token.salt)
     except ValueError:
         return _finish(PRIMARY.invalid_result(None, Failure("SEED_CHECK", "seeds")))
+    f6_fixture = FID.f6_fixture()  # F6's fixture checks need no world: before the confirmatory generation (a failure withholds the H3 block and the S-dependent H2 quantities)
     attempts = AT.run_attempts(table, sealed.access, n_required=n_required, max_attempts=max_attempts, hooks=hooks)
-    return _finish(PRIMARY.analyze(attempts, table.bootstrap, crit=crit))
+    return _finish(PRIMARY.analyze(attempts, table.bootstrap, crit=crit, f6_fixture_problems=f6_fixture))

@@ -15,10 +15,14 @@ from fractions import Fraction
 
 from audit.v06.confirm import bootstrap as BOOT
 from audit.v06.confirm import fidelity as FID
+from audit.v06.confirm import further as FURTHER
+from audit.v06.confirm import h2 as H2
+from audit.v06.confirm import h3 as H3
 from audit.v06.confirm import mirror as MIRROR
 from audit.v06.confirm import values as V
 from audit.v06.confirm.failure import Failure
 from audit.v06.confirm.h1 import h1_test
+from audit.v06.confirm.pipeline import WorldRecord
 from audit.v06.confirm.report import ReportData
 from audit.v06.confirm.summary import summarize
 from audit.v06.confirm.verdict import INVALID, outcome as decide
@@ -43,6 +47,10 @@ class PrimaryResult:
     world_values: tuple = ()  # M_w of the learned arm, per eligible world
     mirror: object = None
     failure: Failure | None = None
+    h3: object = None  # a confirm.h3.H3Result: the descriptive H3 comparison (None: not computed)
+    h2: object = None  # a confirm.h2.H2Result
+    further: object = None  # a confirm.further.Further: the descriptive analyses of phase 2b (None: not computed)
+    f6: object = None  # the F6 FidelityResult (a failure withholds the H3 block and the S-dependent H2 quantities; the run stays valid)
 
 
 def learned_world_data(attempt, arm: str = ARM_L) -> list:
@@ -62,9 +70,60 @@ def invalid_result(attempts_result, failure: Failure) -> PrimaryResult:
     return PrimaryResult(INVALID, (failure.as_pair(),), attempts_result, failure=failure)
 
 
-def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None, *, crit: float | None = None) -> PrimaryResult:
+def _f6_production(world_h3s, attempts) -> list:
+    """F6 on the selected worlds: the independent estimator against the production one, world by world (the fixture checks of F6
+    run before the generation, `runner.confirmatory_run`; a caller that did not run them gets them in `analyze`)."""
+    problems = []
+    for wh3, attempt in zip(world_h3s, attempts):
+        problems += FID.f6_world(wh3, attempt.record, attempt.labels)
+    return problems
+
+
+class _IdentityFailure(Exception):
+    """The H2 identity broke: carries the `Failure` of the invalid run (code H2_IDENTITY, where it broke)."""
+
+    def __init__(self, failure: Failure):
+        super().__init__(failure.code)
+        self.failure = failure
+
+
+def _descriptive(attempts_result, index, f6_check, fixture_problems, world_components) -> tuple:
+    """(H3Result, H2Result, F6 result, Further) of the selected worlds, computed from their truth-free records and the labels read earlier.
+    Every selected record must be a `WorldRecord`: anything else is a programming error (TypeError), never a silent skip of the
+    H3 and H2 blocks."""
+    attempts = attempts_result.selected_attempts
+    for a in attempts:
+        if not isinstance(a.record, WorldRecord):
+            raise TypeError("the descriptive analyses need a WorldRecord for every selected world")
+    world_h3s = [H3.world_h3(a.record, a.labels) for a in attempts]
+    f6 = FID.result("F6", list(fixture_problems) + list(f6_check(world_h3s, attempts)))
+    h2_worlds = []
+    for wh3, a in zip(world_h3s, attempts):
+        m_e, comp_e = H2.e_world_values(a.record, a.labels)
+        if f6.ok:
+            try:
+                h2_worlds.append(H2.world_h2(wh3, m_e, comp_e))
+            except H2.IdentityBroken as exc:
+                raise _IdentityFailure(Failure("H2_IDENTITY", f"selected worlds, level {exc.level}", a.attempt, None)) from exc
+        else:  # F6 checks the S arm: only dH2 = L - E survives (Q1 (a)); no S-dependent number is kept
+            h2_worlds.append(H2.world_h2_without_s(wh3.m_l, wh3.comp_l, m_e, comp_e))
+    h2 = H2.analyze(h2_worlds, index)
+    if h2.mean_identity is not None:
+        for level, holds in h2.mean_identity.items():
+            if holds is False:  # the identity of the means broke
+                raise _IdentityFailure(Failure("H2_IDENTITY", f"selected worlds (means), level {level}", None, None))
+    further = FURTHER.analyze(attempts_result, world_h3s if f6.ok else None, h2_worlds, world_components)
+    return (H3.analyze(world_h3s) if f6.ok else None), h2, f6, further
+
+
+def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None, *, crit: float | None = None,
+            f6_check=_f6_production, f6_fixture_problems=None, descriptive: bool = True) -> PrimaryResult:
     """The outcome of a run. `failure`: a failed check of the steps before the loop (the chain, the seal, the seed check), with
-    `attempts_result` None if no attempt was made. `crit`: the critical value of the decision, None for the pinned one."""
+    `attempts_result` None if no attempt was made. `crit`: the critical value of the decision, None for the pinned one.
+    `f6_check(world_h3s, attempts)`: the F6 problems of the selected worlds (production: the independent estimator world by
+    world); `f6_fixture_problems`: the problems of F6's fixture checks, run before the generation (None: run here).
+    `descriptive`: True (the runner never passes anything else) computes H3, H2 and F6 and requires a `WorldRecord` for every
+    selected world (TypeError otherwise); False skips them and is for unit tests that feed hand-built records to the H1 path only."""
     if failure is None and attempts_result is not None:
         failure = attempts_result.failure
     if failure is not None:
@@ -91,12 +150,21 @@ def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None
         means = {g: summaries[g].mean for g in GROUPS}
     lower = None
     discordant = False
+    index = BOOT.resamples(bootstrap_seed, n_eligible) if full else None  # the one index array of the role bootstrap
     if full:
-        lower = BOOT.lower_bound(prod["values"], BOOT.resamples(bootstrap_seed, n_eligible))
+        lower = BOOT.lower_bound(prod["values"], index)
         discordant = (lower > Fraction(1, 2)) != h1.reject
     out = decide((), n_eligible, attempts_result.n_attempts, h1, n_required, attempts_result.max_attempts)
+    if descriptive:
+        fixture = FID.f6_fixture() if f6_fixture_problems is None else f6_fixture_problems
+        try:
+            h3, h2, f6, further = _descriptive(attempts_result, index, f6_check, fixture, world_components)
+        except _IdentityFailure as exc:  # a broken mathematical invariant: an invalid run, no number kept
+            return invalid_result(attempts_result, exc.failure)
+    else:
+        h3 = h2 = f6 = further = None
     return PrimaryResult(out, (), attempts_result, h1, lower, discordant, means, summaries, world_components,
-                         tuple(prod["values"]), mirror)
+                         tuple(prod["values"]), mirror, None, h3, h2, further, f6)
 
 
 def report_data(result: PrimaryResult) -> ReportData:
@@ -121,4 +189,5 @@ def report_data(result: PrimaryResult) -> ReportData:
         counts={} if ar is None else ar.counts(), validity_reasons=reasons, ineligible_components=components,
         invalid=result.invalid, failure=result.failure, counters=counters, h1=result.h1, lower_bound=result.lower_bound,
         discordant=result.discordant, component_means=result.component_means, component_summaries=result.component_summaries,
-        mirror_status=None if result.mirror is None else result.mirror.status)
+        mirror_status=None if result.mirror is None else result.mirror.status, h3=result.h3, h2=result.h2,
+        f6_ok=None if result.f6 is None else result.f6.ok, further=result.further)

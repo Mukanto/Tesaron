@@ -320,9 +320,9 @@ class ClosureTests(unittest.TestCase):
     def test_the_closure_is_exactly_the_recorded_inventory(self):
         self.assertEqual(self.files, list(REG.CLOSURE_FILES))
         self.assertEqual(list(REG.CLOSURE_FILES), sorted(REG.CLOSURE_FILES))
-        self.assertEqual(len(REG.CLOSURE_FILES), 127)  # the 126 modules of the first inventory plus the register itself
+        self.assertEqual(len(REG.CLOSURE_FILES), 143)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b
         outside = [f for f in self.files if not f.startswith("audit/v06/")]
-        self.assertEqual(len(outside), 81)
+        self.assertEqual(len(outside), 85)  # 81 + the four frozen v0.5 files reached by confirm/t2.py
 
     def test_a_new_or_a_removed_module_fails_the_inventory_comparison(self):
         self.assertNotIn("audit.v06.dev_runner", self.closure)
@@ -541,6 +541,13 @@ class SyntheticLabeler:
 
 
 class SyntheticSeeds:
+    """Development seeds for the worlds; the perm seeder of T-2-S from a seed table of a test salt (the production hooks need it)."""
+
+    def seeder(self):
+        from audit.v06.confirm.seeds import SeedTable
+
+        return SeedTable.from_salt("0123456789abcdef" * 4, "fedcba9876543210" * 4).seeder()
+
     def world(self, i):
         return dev_seeds(i)[0]
 
