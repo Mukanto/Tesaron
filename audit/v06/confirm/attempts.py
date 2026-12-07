@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from audit.hashing import encoding_hash
-from audit.v05.worlds import check_valid_v05, generate_world_v05
+from audit.v05.worlds import check_valid_v05
 from audit.v06.confirm import arms as ARMS
 from audit.v06.confirm import fidelity as FID
 from audit.v06.confirm import t2 as T2
@@ -31,10 +31,9 @@ from audit.v06.confirm.access import require_access
 from audit.v06.confirm.eligibility import world_eligible
 from audit.v06.confirm.failure import Failure
 from audit.v06.confirm.pipeline import build_world_record
-from audit.v06.drawing import WORLD_M, encode_at
+from audit.v06.confirm.worldpath import EncodingScopeError, _encode, _generate  # the one implementation of the world path (worldpath.py); old names kept
 from audit.v06.outer import inputs_of
 from audit.v06.universe import InvariantViolation
-from tesaron.encoder import Context
 from tesaron.serialize import canonical_hash
 from tesaron.worlds import WorldGenerationError
 
@@ -44,22 +43,6 @@ __all__ = ["AttemptRecord", "AttemptsResult", "EncodingScopeError", "Hooks", "N_
 N_REQUIRED = 30
 MAX_ATTEMPTS = 64
 STATUSES = ("generation_failed", "invalid", "ineligible", "eligible", "run_invalid")
-
-
-class EncodingScopeError(RuntimeError):
-    """The encoding is not the omega = 1.00 scope of the protocol (every row in D_derive, none in D_validate)."""
-
-
-def _generate(seed: int):
-    return generate_world_v05(seed, WORLD_M)
-
-
-def _encode(world, enc_seed: int):
-    ctx = Context.from_world(world, enc_seed)
-    ctx_w, enc_w = encode_at(world, ctx, 1.0)
-    if ctx_w.sampling_ratio != 1.0 or ctx_w.derive_fraction != 1.0 or tuple(enc_w.validate_ids) != ():
-        raise EncodingScopeError("the encoding is not the omega = 1.00 scope")
-    return ctx_w, enc_w
 
 
 @dataclass(frozen=True)

@@ -636,7 +636,9 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
   component-fold with a score below x and E the size of its tie group, itself included (an exact fraction; all claims of
   a tie group share one u; a low score gives a low u).
 - **Synthetic labels, per sample:** Truth_Gate calls the study's world functions once per sample with its own rng for
-  that sample, derived from the base seed 20261105 and the sample index, so the 100 samples are independent label
+  that stream and sample, derived from the base seed 20261105, the stream's name and the sample index
+  (`truth_gate/sampling.py`, `stream_rng`: `numpy.random.SeedSequence([20261105, CRC-32 of the stream name, i])`;
+  T-b, author, 2026-12-07), so the 100 samples are independent label
   draws on the same 30 fixed worlds (the structures and scores do not change between samples). Claims are visited in
   canonical claim order.
   - `plus`: each claim is wrong with probability w(u) = 0.4 (1 − u), independently;
@@ -651,8 +653,11 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
   input (a score outside [0, 1], a label not 0 or 1, a component-fold without both classes), as v0.5's judge treated
   malformed data. Truth_Gate counts the HOLDS of each stream over the 100 samples and returns a certificate verdict; the
   gate "passes" or "fails" by that verdict.
-- **Version lock (author, 2026-12-06):** Truth_Gate v0.5.1 is the kapi-oss tag `v0.5.1`, commit
-  `f45d5c6078e93f895f2488497ede110f5b506709`. The gate may run from a kapi-oss checkout only if its `truth_gate/` tree
+- **Version lock (author, 2026-12-06; corrected 2026-12-07, §10):** Truth_Gate v0.5.1 is the kapi-oss annotated tag
+  `v0.5.1`, with two identities that are recorded and checked separately: the tag object
+  `f45d5c6078e93f895f2488497ede110f5b506709` and the commit it points to (the peeled commit)
+  `0aed4249f9023a449ee7efc86d17c090777f5eac`. The text of 2026-12-06 called the tag object "commit"; that was wrong.
+  The gate may run from a kapi-oss checkout only if its `truth_gate/` tree
   is byte-identical to the tag's (`git diff --quiet v0.5.1 -- truth_gate/`; on 2026-12-06 the local checkout at
   `41967f5`, which v0.5's GATE_TOOL.json records, is identical); GATE_TOOL.json records the checkout commit and the tag
   commit. The moving main branch and its documents are never an implicit reference.
@@ -673,10 +678,30 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
   | Stream | Construction | Expected (design expectation, not the pass rule) | What the certificate requires |
   |---|---|---|---|
   | world `plus` | the L scores with `plus` labels | H1 rejected in almost every sample (a component AUC of about 0.71 for distinct scores) | Wilson upper bound ≥ 0.80, that is at least 70 HOLDS |
-  | world `minus` | derived from each plus sample: every score replaced by 1 − s, labels unchanged (declared change: the score key) | H1 never rejected (component AUCs about 0.29) | at most 10 HOLDS and SL(minus, plus) |
+  | world `minus` | the plus procedure run with the minus stream's own generator for sample i, then every score replaced by 1 − s, labels unchanged (declared change: the score key; T-a) | H1 never rejected (component AUCs about 0.29) | at most 10 HOLDS and SL(minus, plus) |
   | world `null` | the L scores with `null` labels | H1 rejected at about the t-test's size | at most 10 HOLDS and SL(null, plus) |
   | control `two_components_reversed` | derived from each plus sample: the scores of OR and D replaced by 1 − s | H1 not rejected (macro about (0.71 + 0.29 + 0.29)/3 ≈ 0.43) | at most 10 HOLDS and SL(control, plus) |
   | probes `noise`, `zeros` | Truth_Gate's generic probes | the judge returns FAILS (malformed or degenerate input) | at most 10 HOLDS and SL(probe, plus) |
+
+  **How the streams are paired (T-a, author, 2026-12-07; checked in the Truth_Gate v0.5.1 source).**
+  - In an ordinary run, `world:minus` receives its own generator, built from its own stream name and the same sample
+    index; so minus sample i is not a copy of plus sample i with the scores reversed.
+  - The exception is Truth_Gate's identical-minus check. In stochastic mode it calls the minus generator once more for
+    index 0, this time with the generator of `world:plus`. That paired sample serves the identity check only and is
+    never counted.
+  - `derived_from="plus"` stays in the declaration: it states that minus follows the plus procedure. It does not mean
+    a sample-by-sample pairing.
+  - The control and the probes, by contrast, work on a copy of the very plus sample i. The outside report
+    `one_component_reversed` is derived from the same plus samples too, since it regenerates them with the generator
+    of `world:plus`.
+
+  **What the control guarantees (author's methodological note, 2026-12-07).** The control reverses the OR and D scores
+  and keeps OC. Under an ideal complementary reversal its macro-AUC is (A_OC + (1 − A_OR) + (1 − A_D)) / 3, which need
+  not be below 0.50 in every case. For example, if OC separates very strongly and the other two components sit near the
+  boundary, the control can reject H1 as well. The control is therefore not a mathematical check that must fail
+  automatically. The value 0.43 in the table is a design expectation. The control's behaviour is tested on fixtures, in
+  both a balanced and an OC-dominant scenario. Whether the real control behaves acceptably is decided by Truth_Gate's
+  K4 separation.
 
 - **What the rules show, and what they do not:**
   - plus's Wilson upper bound ≥ 0.80 does not show that the rejection probability is at least 0.80; it shows only that
@@ -707,6 +732,164 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
 - **Pass:** the certificate is FALSIFIABLE with `verify_exit` 0 (100 samples, base seed 20261105, Truth_Gate's default
   and v0.5's). Any other verdict (WEAK, UNTESTED, NOT_FALSIFIABLE, UNDEFINED) fails the gate and blocks the freeze until
   the author decides.
+- **The design of part 3b (author's review, 2026-12-07).** The architecture of A49–A55 is accepted. Part 3b is limited
+  to the gate's code and tests: no certification run, no freeze, nothing of part 3c. The designer's completions D1–D7
+  are accepted with the author's refinements below; D1, D2, D3 and D5 are fixed here before implementation.
+  - **D1, the sample's data:**
+    - **Keys:** exactly five keys, inserted in the order `score`, `label`, `world`, `fold`, `component`. The order is
+      fixed because Truth_Gate's noise probe walks the dictionary in insertion order, and that order decides which
+      array receives which random numbers.
+    - **Types:** `score` is float64 (the L-arm score); `label` is int8 (0 wrong, 1 correct); `world` is int16 (0–29);
+      `fold` is int8 (0–3); `component` is int8 (0 OC, 1 OR, 2 D).
+    - **Why all arrays are numeric:** the probes replace every numeric array, so the structure is destroyed as well.
+      Noise draws N(0, 1) values and zeros writes float64 zeros; only boolean arrays are treated specially.
+  - **D2, the order in which random numbers are used:**
+    - **Generators:** every sample of every stream uses its own generator, the one Truth_Gate passes for that stream
+      and sample (`world:plus`, `world:minus`, `world:null`, sample i). No global generator is used.
+    - **The order of the label draws:** world 0–29; in each world fold 0–3; in each fold OC, then OR, then D; in each
+      component the canonical claim order, which is the sorted order of the claims, as in `values.component_aucs`.
+    - **One draw per claim:** each claim takes one `rng.random()`. The claim is wrong iff `Fraction(draw) < w(u)`,
+      compared exactly, with w(u) = 2/5 · (1 − u) for plus and minus and 3/10 for null.
+    - **The repair:** it runs only after every label has been drawn, and its algorithm is normative:
+
+      ```
+      for each world-fold-component in canonical order:
+          if no wrong label exists:   choose one claim uniformly; set its label to wrong
+          elif no correct label exists: choose one claim uniformly; set its label to correct
+      ```
+
+      The choice is `rng.integers(n)` over that component-fold's claim list in canonical order. The `if`/`elif` keeps
+      a two-claim group from swinging back and forth. Independence from the scores is tested in two ways: a
+      distribution test, and an invariance test showing that the chosen claim does not change when the scores change
+      and the generator state is the same.
+  - **D3, the judge:**
+    - **The order of work:** `judge_h1` validates the schema, then calls `confirm.values`, then `confirm.h1.h1_test`,
+      and returns its `reject` as a boolean.
+    - **What the validation requires:**
+      1. the key set is exactly the five keys of D1, with exactly their types;
+      2. the arrays are one-dimensional and of equal length;
+      3. the set of worlds is exactly 0–29;
+      4. every world has the four folds;
+      5. every world-fold has all three components;
+      6. every component-fold holds at least two claims and, after the repair, both label classes;
+      7. scores are finite and in [0, 1], and labels are exactly 0 or 1.
+    - **What the judge returns:** an expected structural validation failure returns `False` (FAILS), which is the
+      intended result on probe data. An unexpected implementation or computation exception is not turned into
+      `False`: it reaches Truth_Gate, which records it as a hard UNDEFINED. On plus, minus and null this makes the
+      verdict UNDEFINED through K1, so a programming error is never confused with an ordinary H1 decision. `judge_h1`
+      never returns `None`, under any condition.
+  - **D4, reversing the scores:** `1 − s` in IEEE double. Reversal keeps the order reversed (s₁ < s₂ implies
+    1 − s₁ ≥ 1 − s₂) and keeps scores in [0, 1], but rounding can make two very close scores equal. Tests check these
+    three properties separately. It is not claimed that the floating-point AUC always equals the mathematical
+    complement exactly.
+  - **D5, the stored structures:**
+    - **When they are built:** the 30 worlds' structures are built at the first call, with the guard armed. A
+      component-fold of fewer than two claims raises an error; Truth_Gate records a generation failure, and the
+      certificate cannot pass.
+    - **Immutability:** the stored structures are never modified; they are held in immutable containers, with
+      read-only arrays. Each generation call creates independent output arrays. Drawing labels never changes the
+      outputs of earlier samples held in memory.
+    - **Tests:** the same generator state gives the same output, and the stored scores, groups and canonical order
+      are unchanged after many samples.
+  - **D6, `GATE_TOOL.json`:**
+    - **What it records:** the kapi-oss commit and the tag's commit; the certificate's verdict, body hash, flags and
+      verify exit status; the SHA-256 of every file in `audit/` and `tesaron/`; and the outside report.
+    - **The outside report:** it is an additional reporting decision, recorded as the reversed component (OC), the
+      number of samples (100), the number of H1 rejections, and the statement that the branch is outside the
+      certificate. It never changes the certificate's verdict.
+    - **The file hashes:** they come from the existing definition `audit.prefreeze_check.gate_file_hashes`. That
+      definition leaves out `GATE_TOOL.json`, quick certificates and caches, so no self-referential hash is produced.
+  - **D7, the version lock (corrected 2026-12-07, author's option (a); §10):** both guarantees are required:
+    1. the frozen check: `truth_gate/`, `kapi/` and `protocol/` identical to the tag and clean;
+    2. the tag's identity, by three normative checks in the kapi-oss checkout, each compared exactly:
+       - `git cat-file -t refs/tags/v0.5.1` prints `tag` (a lightweight tag is refused);
+       - `git rev-parse --verify refs/tags/v0.5.1` prints `f45d5c6078e93f895f2488497ede110f5b506709`, the tag object;
+       - `git rev-parse --verify "refs/tags/v0.5.1^{commit}"` prints `0aed4249f9023a449ee7efc86d17c090777f5eac`, the
+         peeled commit.
+
+       If any of the three fails, the lock stays closed. The two SHAs protect different things. The commit check alone
+       would accept a tag created again on the same commit. The tag object's SHA identifies the tag's content and target,
+       and so the frozen v0.5.1 release itself. The peeled commit pins the source version explicitly. The correct
+       v0.5.1 matches both and is accepted. A tag re-created on the same commit matches only the commit and is refused.
+       A tag moved to another commit matches neither and is refused. D7 as written before this correction compared the
+       peeled commit with the tag object's SHA, so it would have refused a correct checkout.
+  - **The structural dry run before the certificate (question 1, option (a)).** The dry run tests the import and
+    generation behaviour of the real study path, and produces no H1 result. It does not use Truth_Gate's certification
+    path (`run_gate`), which loads the study, evaluates the criteria and runs the evaluation twice. Its scope:
+    1. check the version lock;
+    2. load the study under the leak guard;
+    3. generate one plus sample;
+    4. build one minus, null, control, noise and zeros sample each;
+    5. check Truth_Gate's general data contract (`dict[str, ndarray]`);
+    6. generate the paired minus sample of the identity check and check it as well;
+    7. never call `Criterion.fn`, `judge_h1`, `confirm.values` or `h1_test`.
+
+    The noise and zeros samples are not expected to pass the H1-specific validation of D3, and must not. The dry run
+    checks only the general sample form; the domain validation is tested on fixtures. The dry run produces no HOLDS,
+    no FAILS and no H1 decision, writes no certificate and no `GATE_TOOL.json`, and runs in a fresh Python process, so
+    that the `sys.modules` check of A50 is not affected by modules loaded by earlier tests. A quick run of 20 samples is
+    not used: no H1 result is needed before the repairs of the blind review.
+  - **A54's place (question 3, option (a)):** the version lock and the checks of the certificate and `GATE_TOOL.json`
+    fields are written and tested in part 3b in `audit/v06/gate/lock.py`. In part 3c, `audit/v06/prefreeze_check.py`
+    calls them. `lock.py` must not depend on `audit/v06/prefreeze_check.py`, so no cycle arises. The frozen v0.2
+    function `audit.prefreeze_check.gate_file_hashes` is a different module.
+  - **The P1 scope (question 4, option (a)):** `audit/v06/gate/` enters the closure scan of the validation path and
+    the frozen-dependency register. The scan covers every runtime dependency reachable from `h1_study.py` and
+    `certify.py`: the development path, the frozen encoder, the confirm modules, the helpers that build the world
+    structures, and the judge. Nowhere in this chain may `seal`, `sealed_labels`, `sealed_eligibility`, `runner` or
+    the plasmode be reached. `truth_gate`, outside the repository, is covered by the version lock instead. The
+    register thus becomes the gate's real dependency boundary, not only a file list.
+  - **Completions of the implementation specification (designer; accepted by the author, 2026-12-07).** Where the
+    author's sample specification and this text differed, this text was followed:
+    - **Both label classes:** D3 item 6 keeps "both label classes after the repair".
+    - **Key order:** the judge does not check the insertion order of the keys (D3 item 1 is the key set and the types).
+      The order is a property of the generator and is tested on the output of every stream: plus, minus, null, the
+      control and the outside branch. An order check in the judge could make a control FAIL for its structure rather
+      than by H1, and so pass it by construction.
+    - **The dry run:** it keeps the seven steps above, the lock first, in a fresh process. It is coded and tested on
+      fixtures in part 3b. Its run on the 30 real development worlds needs a separate approval.
+    - **"runner":** the word covers both `audit.v06.confirm.runner` and the frozen `audit.v05.runner` package. The gate
+      therefore does not import `audit.v06.confirm.attempts`, whose closure reaches `audit.v05.runner` through
+      `audit.v06.confirm.t2`.
+    - **The canonical functions:** the gate uses the existing canonical functions: `audit.v06.seeds.dev_seeds`,
+      `audit.v05.worlds.generate_world_v05`, `tesaron.encoder.Context.from_world`, `audit.v06.drawing.encode_at`,
+      `audit.v05.worlds.check_valid_v05`, `audit.v06.outer.inputs_of`, and
+      `audit.v06.confirm.pipeline.build_world_record` with `true_support` None. Their semantics are not rewritten or
+      imitated (author's safeguard 2).
+    - **One implementation of the world path (author, 2026-12-07, option 2(a)):**
+      - **What moves:** the new module `audit/v06/confirm/worldpath.py` holds the only implementation of `_generate`,
+        `_encode` (with the ω = 1.00 scope check) and `EncodingScopeError`.
+      - **Old names:** `audit/v06/confirm/attempts.py` keeps the names `_generate`, `_encode` and
+        `EncodingScopeError`, but defines nothing of its own: it re-exports the canonical objects. The refactor is
+        mechanical. The old interface keeps its behaviour. 3a's commits are not amended; the refactor is a new working-tree
+        change.
+      - **The gate:** it takes these objects from `worldpath.py`.
+      - **What `worldpath.py` may import:** it imports neither `attempts.py` nor a gate module, so no cycle can arise.
+        It reads no correctness label, no reliability result and no sealed data. It goes on using `generate_world_v05`,
+        `Context.from_world` and `encode_at`. The scope check and `EncodingScopeError` are implemented there only.
+      - **The test:** equal results are not enough. A test shows that `attempts._generate`, `attempts._encode` and
+        `attempts.EncodingScopeError` are the same objects (`is`) as the canonical ones in `worldpath.py`, and that the
+        gate uses those same objects. This keeps a second implementation from coming back by accident.
+      - **Why:** keeping one implementation is a stronger architectural guarantee than tying two implementations
+        together with equivalence tests forever. Duplicated code in the validation chain can become a source of
+        methodological ambiguity over time.
+    - **The access module:** `audit.v06.confirm.access`, which the closure reaches through `confirm.arms` and which
+      itself imports `confirm.chain`, stays in the closure. It holds the reader functions only and reads no truth. A
+      test must show that the gate never builds or requests a truth access and never reaches truth data.
+    - **The driver's imports:** `certify.py` does not import the frozen v0.2 driver `audit.gate.certify`, which would
+      bring 58 v0.2 modules into the closure. It imports `truth_gate` the same way: installed, else `TRUTH_GATE_DIR`,
+      else the kapi-oss checkout.
+    - **The authorised file boundary (author, 2026-12-07):** `audit/v06/gate/` (new gate code), `tests/test_v06_gate_*`
+      (new gate tests), `audit/v06/confirm/frozen_register.py` and `tests/test_v06_confirm_boundary.py` (the P1
+      register and its boundary tests), `audit/v06/confirm/worldpath.py` (the shared module) and
+      `audit/v06/confirm/attempts.py` (the mechanical refactor). No other file changes.
+      - `attempts.py` is not in the v0.2, v0.3 or v0.5 freeze manifests; it is checked again before it is changed, and a
+        frozen file stops the work.
+      - The approval does not lift the ban on frozen files.
+      - The coder does not edit this document.
+    - **The size of the closure:** the designer's scan before implementation found 109 modules. The implementation
+      report records the observed closure as a result. The acceptance criterion is not this number, but that the
+      real import closure agrees with the register and contains no forbidden module (author's safeguard 1).
 - **Zero variance in the gate:** the rule of §3.2 applies through the same H1 function; the random labels give finite t
   in practice, and the degenerate paths are covered by F7 and the test function's unit tests.
 - **The driver** as in v0.5 (`certify`, `--verify`), from the `kapi-oss` checkout at `v0.5.1`. GATE_TOOL.json records
@@ -1498,6 +1681,46 @@ After the 3a commit the author decided three more questions, each with option (a
 
 The order of work: one implementation specification, then the designer's independent review, then a separate approval for a follow-up commit. The 3a commit is never amended. Part 3b needs its own design and methodological approval.
 
+The design of part 3b (the gate, A49–A55) was reviewed by the author on 2026-12-07 and its architecture accepted (§6.3, "The design of part 3b"). The author's decisions:
+- the structural dry run before the certificate (question 1, option (a)), not a quick run;
+- the text corrections T-a (how the minus stream is paired) and T-b (the stream name in the seed);
+- A54 in `audit/v06/gate/lock.py` (question 3, option (a));
+- the gate in the P1 closure scan and register (question 4, option (a)).
+
+The designer's completions D1–D7 were accepted, with the author's refinements:
+- the exact keys, types, insertion order and group coverage (D1);
+- the generator of each stream and sample, the draw order and the normative `if`/`elif` repair with an invariance test (D2);
+- structural FAILS kept apart from an unexpected exception (D3);
+- the tests of the score reversal (D4);
+- immutable stored structures (D5);
+- the outside report recorded with its meaning (D6);
+- the full 40-character tag commit (D7).
+
+The author added a methodological note: the two-component control need not fail by construction, and K4 decides. These are methodological decisions only; they do not authorize implementing part 3b, a commit, a push, part 3c, the freeze, the salt or the run.
+
+**Corrected afterwards (2026-12-07): the identity of Truth_Gate v0.5.1.** The version lock of 2026-12-06 (§6.3; in the committed text since `a45f581`, draft 3), A54 and D7 called `f45d5c6078e93f895f2488497ede110f5b506709` the tag's commit. It is the SHA of the annotated tag object: `git cat-file -t v0.5.1` prints `tag`. The tag points to the commit `0aed4249f9023a449ee7efc86d17c090777f5eac`, which is the 0.5.1 release commit, as the README states. D7 as written would have compared the peeled commit with the tag object's SHA, and so would have refused a correct checkout: the error blocked, it did not pass anything silently. No code had used the value. v0.5's `GATE_TOOL.json` records the tag name and the checkout commit, so it is not affected. The designer found the error while writing the implementation specification. The author chose option (a): both identities are recorded and checked separately, by three normative checks (§6.3 D7, A54): the object type `tag`, which refuses a lightweight tag; the tag object's SHA; and the peeled commit. If any check fails, the lock stays closed. On 2026-12-07, in the local kapi-oss checkout (HEAD `41967f5`), `truth_gate/`, `kapi/` and `protocol/` are identical to the tag and clean. The committed text keeps the old wording in history. It is corrected here, never rewritten in a commit.
+
+**The completions of the 3b implementation specification (author, 2026-12-07)** are accepted as recorded in §6.3 ("Completions of the implementation specification"), with the author's two safeguards: the closure is accepted by its agreement with the register, not by a module count; and the direct calls use the existing canonical functions without rewriting or imitating their semantics. A test must show that `confirm.access` is never used to reach truth data. The author also corrected the record of the approvals: the earlier marking of the 3b implementation as approved was an error. The decision on the tag identity and the completions does not authorize coding, a commit or a push. The order of review is: the corrected PREREG decisions recorded; the coder's implementation report with the start and end Git state; the designer's independent review; the run of the 36 test modules and its review; a separate commit decision.
+
+**The 3b implementation approved (author, 2026-12-07).**
+
+*Coding.* After the correction above, the author explicitly authorized the 3b implementation, under the corrected PREREG (option 1(a)).
+
+*The coder's earlier work.* The coder had been working under the earlier marking. The designer stopped it when the correction was read. Its work in progress stays in place: 14 new files and the two register files. It has not been reviewed, tested or accepted. The coder first records the working tree as the starting state and inventories it, then continues.
+
+*The world path.* It gets one implementation, `audit/v06/confirm/worldpath.py`, with `attempts.py` re-exporting its objects (option 2(a); §6.3, "One implementation of the world path").
+
+*The file boundary.* It is widened to six paths: §6.3, "The authorised file boundary".
+
+*The dependency boundary.* The decisions of A50 are confirmed. The gate does not import `confirm.attempts`. The "runner" class covers both packages. `confirm.access` may stay in the closure, but must not read truth, and a test shows this. `certify.py` does not import the v0.2 base. The 109 modules are an observed result, not a threshold. The closure is judged by the agreement of the real import and run-time dependencies with the register.
+
+*What is and is not approved.*
+- **Approved:** the seven-step dry run is coded and its behaviour tested on fixtures, as is the probe contract.
+- **Not approved:** the dry run on the 30 real development worlds. Testing the mechanism and running the real worlds through it are different operations.
+- **Planned:** the 36-module regression run, after the designer's review.
+- **Need a separate approval:** a commit.
+- **Remain unapproved:** a push, part 3c, the freeze, the salt and the real certification run.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -1616,12 +1839,12 @@ production function against itself, is not a verification. The boundary cases of
 
 | Id | Item | Function (status) | Verification test |
 |---|---|---|---|
-| A49 | the study file and its helper | `audit/v06/gate/h1_study.py`, `audit/v06/gate/common.py`, `audit/v06/gate/certify.py` (new; v0.5's pattern) | worlds = development draw indices 0–29; structures memoised; per sample only labels vary |
-| A50 | the truth-free path | — | the gate modules cannot import `audit.v06.sealed_labels` or reach a world's truth (static and runtime test); Truth_Gate's leak guard armed |
-| A51 | midrank u, the label rules, the repair | `gate.common.midrank`, `gate.common.plus_labels`, `gate.common.null_labels`, `gate.common.repair` (new) | u = (2L + E)/(2n) per component-fold on hand-built ties; w(u) = 0.4 (1 − u); 0.3; the repair chooses uniformly without regard to the score (a distribution test); a component-fold with fewer than two claims is refused |
-| A52 | the judge | `gate.common.judge_h1` (new; calls A22) | HOLDS iff H1 rejected; FAILS for malformed input |
-| A53 | streams | plus, minus (derived; changed key: scores), null, control `two_components_reversed`, outside report `one_component_reversed` | minus changes only the scores; the control reverses OR and D only; the outside branch is not declared to Truth_Gate |
-| A54 | version lock and certificate fields | `audit/v06/prefreeze_check.py` (new) | `git diff --quiet v0.5.1 -- truth_gate/` in the kapi-oss checkout; tag commit f45d5c6…; `m_comparisons` 5, `alpha_per_bound` 0.005, samples 100, base seed 20261105, power 0.80, size 0.05, tool version 0.5.1 |
+| A49 | the study file and its helper | `audit/v06/gate/h1_study.py`, `audit/v06/gate/common.py`, `audit/v06/gate/certify.py` (new; v0.5's pattern) | worlds = development draw indices 0–29; structures memoised, immutable and unchanged after many samples (D5); per sample only labels vary; the five keys in their order and types (D1); the structural dry run in a fresh process: one sample of each stream and the paired minus sample, Truth_Gate's data contract checked, no criterion called, no certificate written (§6.3, question 1) |
+| A50 | the truth-free path | — | the gate modules cannot import `audit.v06.sealed_labels` or reach a world's truth (static and runtime test); Truth_Gate's leak guard armed; `audit/v06/gate/` in the P1 closure scan and register: nothing reachable from `h1_study.py` and `certify.py` reaches `seal`, `sealed_labels`, `sealed_eligibility`, `runner` (both `audit.v06.confirm.runner` and the frozen `audit.v05.runner`) or the plasmode (question 4); `audit.v06.confirm.attempts` not imported; `confirm.access` in the closure but never used to build or request a truth access (test); acceptance by the agreement of the real closure with the register, not by a module count (§6.3, "Completions of the implementation specification") |
+| A51 | midrank u, the label rules, the repair | `gate.common.midrank`, `gate.common.plus_labels`, `gate.common.null_labels`, `gate.common.repair` (new) | u = (2L + E)/(2n) per component-fold on hand-built ties; w(u) = 2/5 (1 − u) and 3/10 compared exactly (`Fraction(draw) < w(u)`); the draw order world, fold, OC/OR/D, canonical claim order, then the repair with `if`/`elif` (D2); the repair chooses uniformly without regard to the score (a distribution test and an invariance test: other scores, the same generator state, the same claim chosen); a component-fold with fewer than two claims is refused |
+| A52 | the judge | `gate.common.judge_h1` (new; calls A22) | HOLDS iff H1 rejected; FAILS for malformed input, by the validation list of D3; an unexpected exception reaches Truth_Gate as a hard UNDEFINED, never `False`; never `None` |
+| A53 | streams | plus, minus (derived; changed key: scores), null, control `two_components_reversed`, outside report `one_component_reversed` | minus changes only the scores; the control reverses OR and D only; the outside branch is not declared to Truth_Gate; the control on fixtures in a balanced and an OC-dominant scenario (it need not fail by construction; K4 decides); `1 − s` keeps the reversed order and [0, 1], and a new tie can arise (D4) |
+| A54 | version lock and certificate fields | `audit/v06/gate/lock.py` (new, part 3b; called by `audit/v06/prefreeze_check.py` in part 3c, never the reverse) | `git diff --quiet v0.5.1 -- truth_gate/` in the kapi-oss checkout; `m_comparisons` 5, `alpha_per_bound` 0.005, samples 100, base seed 20261105, power 0.80, size 0.05, tool version 0.5.1; with the frozen check of `truth_gate/`, `kapi/` and `protocol/`, and the tag's two identities checked separately (D7, corrected 2026-12-07): `git cat-file -t refs/tags/v0.5.1` = `tag` (no lightweight tag), the tag object `git rev-parse --verify refs/tags/v0.5.1` = `f45d5c6078e93f895f2488497ede110f5b506709`, and the peeled commit `git rev-parse --verify "refs/tags/v0.5.1^{commit}"` = `0aed4249f9023a449ee7efc86d17c090777f5eac`; any failure keeps the lock closed (a test for each of the three, on a lightweight, a re-created and a moved tag) |
 | A55 | thresholds | `tests/test_v06_gate_thresholds.py` (new) | with the tag's `wilson_bounds` at a = 0.005: upper(69) < 0.80 ≤ upper(70); lower(10) ≤ 0.05 < lower(11) |
 
 ### A.7 Run, freeze and redaction (§8, §9)
@@ -1876,3 +2099,102 @@ unchanged.
     about 2.46 MB.
 - **Remaining:** parts 3b and 3c, each needing the author's approval.
 - **Version trace:** the id of this follow-up commit enters with the next approved commit.
+  - **Recorded afterwards:** the follow-up was committed locally as `51cca0fbf547abc75236fec378f68bd195b8e783` with
+    the author's approval (2026-12-07; exactly 8 files; parent `097ef23`). It was not pushed: `origin/main` remained
+    `a309790`. This line enters with the next approved commit.
+
+### A.14 Implementation status of part 3b, the gate (2026-12-08)
+
+This record covers the gate's code and tests (A49–A55) as approved by the author on 2026-12-07 (§6.3, "The design of
+part 3b" and "Completions of the implementation specification"; §10). No certification run, no dry run on the real
+worlds, no freeze and nothing of part 3c took place.
+
+- **Implemented and tested:**
+  - `audit/v06/gate/common.py`:
+    - the midrank u, the plus and null labels and the repair (D2);
+    - the five-key samples (D1), the minus sample, the control and the outside branch (A53, D4);
+    - the immutable stored structures (D5);
+    - the judge with the seven-point validation (D3).
+  - `audit/v06/gate/h1_study.py`: one criterion, the plus, minus and null worlds, the control, 100 samples and base
+    seed 20261105.
+  - `audit/v06/gate/certify.py`: `h1` and `h1 --verify`, and the GATE_TOOL.json writer (D6). It does not import the
+    v0.2 base driver.
+  - `audit/v06/gate/lock.py` (A54, D7):
+    - the frozen check of `truth_gate/`, `kapi/` and `protocol/`;
+    - the three identity checks of the tag;
+    - the certificate fields;
+    - every GATE_TOOL.json field, one problem per field.
+  - `audit/v06/gate/dryrun.py`: the seven steps of the structural dry run, then the `sys.modules` check of A50.
+  - `audit/v06/confirm/worldpath.py`: the one implementation of `_generate`, `_encode` and `EncodingScopeError`.
+    `attempts.py` re-exports these objects.
+- **Files:** 16 new and 4 changed.
+  - New: `audit/v06/confirm/worldpath.py`; the six files of `audit/v06/gate/` (`__init__.py`, `certify.py`,
+    `common.py`, `dryrun.py`, `h1_study.py`, `lock.py`); nine test modules `tests/test_v06_gate_{boundary,common,dryrun,judge,lock,streams,thresholds,tool,worldpath}.py`.
+  - Changed:
+    - `audit/v06/confirm/attempts.py`: the mechanical refactor;
+    - `audit/v06/confirm/frozen_register.py` and `tests/test_v06_confirm_boundary.py`: the register;
+    - this file.
+  - `attempts.py` is in none of the freeze manifests; this was checked before it was changed.
+- **P1 and A50:**
+  - The closure inventory of the validation path grew from 148 to 154 files: five files of the gate and
+    `worldpath.py`.
+  - The closure of the gate's two roots is recorded file by file in the register (`GATE_CLOSURE_FILES`). The test
+    requires the real closure to equal that list: the acceptance is this agreement, not a count. The observed size
+    was 107 files.
+  - The closure reaches no forbidden module: neither `seal`, `sealed_labels` nor `sealed_eligibility`, neither
+    `confirm/runner.py` nor the `audit/v05/runner/` package, and not the plasmode. It does not contain
+    `confirm.attempts` or `confirm.t2`.
+  - No `.params` access and no reference to `support_degrees_from_world` were added.
+  - `dryrun.py` is a command outside the closure. A test shows it adds only itself.
+  - `confirm.access` is in the closure. No gate module names it. With its functions replaced by functions that raise,
+    the gate builds its structures and draws every sample without a call.
+  - A fresh process loads no forbidden module.
+- **The one implementation of the world path:** the test is object identity, not equal results.
+  - `attempts._generate`, `attempts._encode` and `attempts.EncodingScopeError` are (`is`) the objects of
+    `worldpath.py`, and the default hooks and the gate use the same objects.
+  - An AST scan of `confirm/` and `gate/` finds one definition of each.
+  - `worldpath.py` imports neither `attempts.py` nor a gate module.
+- **The tag identity:** in the local kapi-oss checkout (HEAD `41967f5`), `git cat-file -t refs/tags/v0.5.1` printed
+  `tag`, the tag object was `f45d5c6078e93f895f2488497ede110f5b506709` and the peeled commit was
+  `0aed4249f9023a449ee7efc86d17c090777f5eac`. The trees were identical to the tag and clean, and the full lock passed.
+  The tests also cover a lightweight tag, a tag re-created on the same commit and a moved tag, each refused.
+- **The judge's two outcomes (D3), kept apart as the author required:**
+  - Through Truth_Gate v0.5.1's real `evaluate_detailed`, a malformed sample and the noise and zeros probes give FAILS
+    with no error.
+  - An exception injected into `h1_test` or into `component_aucs` gives a hard UNDEFINED, not FAILS.
+  - The judge returns a plain `bool` on every fixture path, never `None`.
+- **The designer's review:** it found the code consistent with this text and asked for two repairs, both made:
+  - R1: the version lock checks every GATE_TOOL.json field of D6, one problem per field: the flags, the verdict
+    against the certificate, the outside report, the file table, `tag_check` and `python`;
+  - R2: the count of the gate's closure was replaced by the recorded file list.
+- **Test evidence:**
+  - The designer's run of the 36 modules of A.13 and the nine gate modules gave 1075 tests: all passed, 4 skipped.
+  - The gate modules hold 194 tests and none is skipped: common 39, judge 23, streams 13, lock 48, tool 13,
+    dryrun 17, boundary 19, thresholds 6, worldpath 16.
+  - The four skips are those of A.13: a file name with a line end, and three symbolic-link cases without the
+    privilege.
+  - The counts of the other modules are unchanged.
+- **Limits of this evidence:**
+  - The real study path was not run. The thirty development worlds were not built in any test, the dry run was
+    tested on a fixture study only, and `real_structures()` has not run under the leak guard. Whether it opens a
+    file or imports late under the guard will first be seen in the approved dry run.
+  - The driver's `cli.main` path was tried only with a fixture study. The fixture certificate need not be
+    FALSIFIABLE.
+  - One platform only.
+- **A disclosure:** before the author's explicit approval, in the window that the author later corrected (§10), the
+  coder followed the designer's first specification. That specification asked for an equivalence test against
+  `attempts` and so implied generating a world. Under it, the coder built development draw 0 once under the leak
+  guard in a scratch script outside the repository: the guard log was empty and the build took about 4 s. An early
+  test also generated draw 0 twice. Both were truth-free: no label was read. Both were removed, and the object
+  identity test replaced the equivalence test.
+- **Byte code:** some earlier tests start a Python subprocess without `-B`. These are
+  `test_v06_confirm_boundary.py` and `test_v06_confirm_run.py` (both from before part 3b). They write `.pyc` files for
+  changed modules into the git-ignored `__pycache__` directories; after the full run these were `attempts` and
+  `worldpath` under `audit/v06/confirm/`. The last N2 cleaning removes them, on the author's word.
+- **Frozen files:** 115, 177 and 225 entries, byte-identical. No frozen path differs from `51cca0f`.
+- **Remaining:** each of these needs the author's approval:
+  - the commit of part 3b;
+  - the dry run on the 30 real development worlds;
+  - part 3c;
+  - then the smoke test, the blind review and its repairs, the certification, the freeze, the salt and the run.
+- **Version trace:** the id of the 3b commit enters with the next approved commit.

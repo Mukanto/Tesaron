@@ -24,6 +24,7 @@ from audit.v06.confirm import attempts as AT
 from audit.v06.confirm import frozen_register as REG
 from audit.v06.confirm import primary as PRIMARY
 from audit.v06.confirm import report as REPORT
+from audit.v06.confirm import worldpath as WP
 from audit.v06.confirm.pipeline import build_world_record
 from audit.v06.drawing import encode_at
 from audit.v06.estimate import learn_support
@@ -217,8 +218,11 @@ def import_closure(mods: dict, starts, sources: dict | None = None) -> set:
     return seen
 
 
+GATE_ROOTS = ("audit.v06.gate.h1_study", "audit.v06.gate.certify")  # part 3b: the gate enters the validation path through its two roots (PREREG 6.3, question 4)
+
+
 def validation_starts(mods: dict) -> list:
-    return sorted(m for m in mods if m.startswith(("audit.v06.confirm", "audit.v06.indep")))
+    return sorted(m for m in mods if m.startswith(("audit.v06.confirm", "audit.v06.indep")) or m in GATE_ROOTS)
 
 
 def qualnames_of(tree) -> dict:
@@ -340,7 +344,7 @@ class ClosureTests(unittest.TestCase):
     def test_the_closure_is_exactly_the_recorded_inventory(self):
         self.assertEqual(self.files, list(REG.CLOSURE_FILES))
         self.assertEqual(list(REG.CLOSURE_FILES), sorted(REG.CLOSURE_FILES))
-        self.assertEqual(len(REG.CLOSURE_FILES), 148)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b + 5 of phase 3a
+        self.assertEqual(len(REG.CLOSURE_FILES), 154)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b + 5 of phase 3a + 5 of the gate + worldpath.py (3b)
         outside = [f for f in self.files if not f.startswith("audit/v06/")]
         self.assertEqual(len(outside), 85)  # 81 + the four frozen v0.5 files reached by confirm/t2.py
 
@@ -667,7 +671,7 @@ class WorldPathTests(unittest.TestCase):
         from unittest import mock
 
         _, world, ctx, enc, _ = dev_worlds(1, 0.72)[0]
-        with mock.patch.object(AT, "encode_at", return_value=(ctx, enc)):
+        with mock.patch.object(WP, "encode_at", return_value=(ctx, enc)):  # the one implementation of the world path lives in worldpath.py (attempts re-exports it)
             with self.assertRaises(AT.EncodingScopeError):
                 AT._encode(world, 710000)
         self.assertEqual(replace(ctx).derive_fraction, 0.72)

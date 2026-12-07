@@ -1,6 +1,7 @@
 """The frozen-dependency exception register of the v0.6 validation path (author decision on P1, option (b)).
 
-The validation path is the static import closure of `audit/v06/confirm/` and `audit/v06/indep/`. Inside it the world is read
+The validation path is the static import closure of `audit/v06/confirm/` and `audit/v06/indep/` and, from part 3b, of the gate's two roots
+`audit/v06/gate/h1_study.py` and `audit/v06/gate/certify.py` (PREREG 6.3, question 4). Inside it the world is read
 through `.params` attribute accesses and one function, `support_degrees_from_world`, only at the places listed here. Every other
 file of the closure outside `audit/v06/` is a frozen v0.5 file (its SHA-256 is pinned in `prereg/v05/FREEZE_v0.5.json`), so a
 listed access cannot change without the pinned hash changing. `tests/test_v06_confirm_boundary.py` compares the closure, the
@@ -29,7 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-__all__ = ["CATEGORIES", "CLOSURE_FILES", "FREEZE_MANIFEST", "LEGACY_CALL_BANNED", "PARAMS_ACCESSES", "ParamsAccess",
+__all__ = ["CATEGORIES", "CLOSURE_FILES", "FREEZE_MANIFEST", "GATE_CLOSURE_FILES", "LEGACY_CALL_BANNED", "PARAMS_ACCESSES", "ParamsAccess",
            "SUPPORT_REFERENCES", "SupportReference"]
 
 FREEZE_MANIFEST = "prereg/v05/FREEZE_v0.5.json"  # the keys are paths relative to prereg/v05
@@ -108,14 +109,20 @@ SUPPORT_REFERENCES = (
 # Never called in a v0.6 run (the dynamic test monitors these two code objects).
 LEGACY_CALL_BANNED = (("audit.v03.per_world", "evaluate_world_v03"), ("audit.v03.run_v03", "blind_input"))
 
-# The closure inventory: every module file of the static import closure, sorted (148 files: the 126 modules found before this
+# The closure inventory: every module file of the static import closure, sorted (154 files: the 148 of part 3a, which were the 126 modules found before this
 # register existed, this register itself (a module of confirm/ is a start of the closure), the phase-2a modules confirm/h2.py,
 # confirm/h3.py, confirm/h3_fixture.py and indep/h3.py, and the phase-2b modules confirm/contested.py, descriptive.py, further.py,
 # masks.py, sensitivity.py, sensitivity_arms.py, structure.py and t2.py plus the three frozen v0.5 files that confirm/t2.py reaches,
 # audit/v05/t2.py, audit/v05/runner/__init__.py and audit/v05/runner/arms.py, and audit/v05/runner/variants.py, which confirm/t2.py
 # reaches for T-2-S's frozen permutation function (all four in FREEZE_v0.5.json with equal hashes), and the phase-3a modules confirm/run_v06.py,
 # runlog.py, package.py and dev_v06.py with audit/v06/allowlist.py (the dev mode's output allowlist). None
-# of them adds a `.params` access or a reference to `support_degrees_from_world`.
+# of them adds a `.params` access or a reference to `support_degrees_from_world`. Part 3b adds the five files of `audit/v06/gate/` (`__init__.py`,
+# certify.py, common.py, h1_study.py, lock.py), reached from the two roots: the closure of the roots adds no other file, no `.params` access and no reference to
+# `support_degrees_from_world`, and reaches none of seal, sealed_labels, sealed_eligibility, the runners (confirm/runner.py, audit/v05/runner/) or the plasmode
+# (`tests/test_v06_gate_boundary.py`). The dry run `gate/dryrun.py` is a command outside the closure: nothing imports it. Part 3b also adds `confirm/worldpath.py`,
+# the one implementation of the world path (`_generate`, `_encode`, `EncodingScopeError`) that `attempts.py` re-exports and the gate uses: 154 files in all. It
+# imports only `audit/v05/worlds.py`, `audit/v06/drawing.py` and `tesaron.encoder`, all already in the closure, and adds no `.params` access and no reference to
+# `support_degrees_from_world`.
 CLOSURE_FILES = (
     'audit/__init__.py',
     'audit/aggregate.py',
@@ -217,9 +224,15 @@ CLOSURE_FILES = (
     'audit/v06/confirm/t2.py',
     'audit/v06/confirm/values.py',
     'audit/v06/confirm/verdict.py',
+    'audit/v06/confirm/worldpath.py',
     'audit/v06/drawing.py',
     'audit/v06/estimate.py',
     'audit/v06/folds.py',
+    'audit/v06/gate/__init__.py',
+    'audit/v06/gate/certify.py',
+    'audit/v06/gate/common.py',
+    'audit/v06/gate/h1_study.py',
+    'audit/v06/gate/lock.py',
     'audit/v06/groups.py',
     'audit/v06/indep/__init__.py',
     'audit/v06/indep/auc.py',
@@ -236,6 +249,119 @@ CLOSURE_FILES = (
     'audit/v06/pairs.py',
     'audit/v06/scores.py',
     'audit/v06/sealed_labels.py',
+    'audit/v06/seeds.py',
+    'audit/v06/ttest.py',
+    'audit/v06/units.py',
+    'audit/v06/universe.py',
+    'audit/worldset.py',
+    'tesaron/__init__.py',
+    'tesaron/atoms.py',
+    'tesaron/belnap/__init__.py',
+    'tesaron/belnap/interface.py',
+    'tesaron/criterion/__init__.py',
+    'tesaron/criterion/baselines.py',
+    'tesaron/criterion/metrics.py',
+    'tesaron/criterion/wisdom.py',
+    'tesaron/decoder/__init__.py',
+    'tesaron/decoder/abduction.py',
+    'tesaron/decoder/connectives.py',
+    'tesaron/decoder/datalog.py',
+    'tesaron/decoder/decode.py',
+    'tesaron/degrees.py',
+    'tesaron/encoder/__init__.py',
+    'tesaron/encoder/context.py',
+    'tesaron/encoder/core.py',
+    'tesaron/encoder/pcm.py',
+    'tesaron/enums.py',
+    'tesaron/meaning/__init__.py',
+    'tesaron/meaning/unit.py',
+    'tesaron/serialize.py',
+    'tesaron/worlds/__init__.py',
+    'tesaron/worlds/generator.py',
+)
+
+# The gate's own closure (part 3b): the module files of the static import closure of its two roots, `audit/v06/gate/h1_study.py` and `audit/v06/gate/certify.py`,
+# sorted. An inventory, not a threshold: the closure of the roots must equal it exactly, and every file in it is in CLOSURE_FILES. A new import of the gate, even of a
+# module that is in the closure already, changes this tuple on purpose (`tests/test_v06_gate_boundary.py`).
+GATE_CLOSURE_FILES = (
+    'audit/__init__.py',
+    'audit/aggregate.py',
+    'audit/cache.py',
+    'audit/checks.py',
+    'audit/descriptive.py',
+    'audit/design/__init__.py',
+    'audit/design/draw_study.py',
+    'audit/design/v03_tau_rule_study.py',
+    'audit/exact.py',
+    'audit/fidelity.py',
+    'audit/freeze.py',
+    'audit/hashing.py',
+    'audit/indep/__init__.py',
+    'audit/indep/abduction.py',
+    'audit/indep/h_closure.py',
+    'audit/indep/pcm_loop.py',
+    'audit/indep/units.py',
+    'audit/oracle.py',
+    'audit/per_world.py',
+    'audit/prefreeze_check.py',
+    'audit/run_v02.py',
+    'audit/seeds.py',
+    'audit/subproc.py',
+    'audit/system.py',
+    'audit/tau.py',
+    'audit/twins/__init__.py',
+    'audit/twins/_decode_variant.py',
+    'audit/twins/_source.py',
+    'audit/twins/n1.py',
+    'audit/twins/n2.py',
+    'audit/twins/n3.py',
+    'audit/twins/n4.py',
+    'audit/twins/n5.py',
+    'audit/twins/n6.py',
+    'audit/twins/n7.py',
+    'audit/twins/n8.py',
+    'audit/twins/nt.py',
+    'audit/v03/__init__.py',
+    'audit/v03/aggregate.py',
+    'audit/v03/checks.py',
+    'audit/v03/controls.py',
+    'audit/v03/per_world.py',
+    'audit/v03/redact.py',
+    'audit/v03/run_v03.py',
+    'audit/v03/seeds.py',
+    'audit/v03/subproc.py',
+    'audit/v03/tau.py',
+    'audit/v03/worlds.py',
+    'audit/v03/worldset.py',
+    'audit/v04/__init__.py',
+    'audit/v04/diagnosis.py',
+    'audit/v04/prestudy.py',
+    'audit/v05/__init__.py',
+    'audit/v05/estimator.py',
+    'audit/v05/statements.py',
+    'audit/v05/worlds.py',
+    'audit/v06/__init__.py',
+    'audit/v06/auc.py',
+    'audit/v06/confirm/__init__.py',
+    'audit/v06/confirm/access.py',
+    'audit/v06/confirm/arms.py',
+    'audit/v06/confirm/chain.py',
+    'audit/v06/confirm/h1.py',
+    'audit/v06/confirm/pipeline.py',
+    'audit/v06/confirm/salt.py',
+    'audit/v06/confirm/values.py',
+    'audit/v06/confirm/worldpath.py',
+    'audit/v06/drawing.py',
+    'audit/v06/estimate.py',
+    'audit/v06/folds.py',
+    'audit/v06/gate/__init__.py',
+    'audit/v06/gate/certify.py',
+    'audit/v06/gate/common.py',
+    'audit/v06/gate/h1_study.py',
+    'audit/v06/gate/lock.py',
+    'audit/v06/groups.py',
+    'audit/v06/outer.py',
+    'audit/v06/scores.py',
     'audit/v06/seeds.py',
     'audit/v06/ttest.py',
     'audit/v06/units.py',
