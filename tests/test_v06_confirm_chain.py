@@ -487,7 +487,7 @@ class ChainTests(ChainBase):
         real = subprocess.run
 
         def failing(cmd, *a, **kw):
-            if list(cmd[:2]) == ["git", "status"] and "--untracked-files=all" in cmd:  # the chain's own status call
+            if "status" in cmd and "--untracked-files=all" in cmd:  # the chain's own status call
                 return subprocess.CompletedProcess(cmd, 128, "", "fatal")
             return real(cmd, *a, **kw)
 
@@ -769,7 +769,8 @@ class TreeCleanTests(ChainBase):
     """PREREG 8.10.5, "Ignored paths" (author, N2 extended on 2026-12-07): the clean tree counts ignored paths, file by file, in both modes; the only
     permitted entry is `!! run/v06/RUN_LOG.jsonl`. Every case runs on a hand-built temporary repository."""
 
-    STATUS = ["git", "status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=all"]
+    STATUS = ["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "status", "--porcelain=v1", "-z", "--ignored=traditional",
+              "--untracked-files=all"]
 
     def ignore(self, *lines):
         gi = self.root / ".gitignore"
@@ -824,7 +825,7 @@ class TreeCleanTests(ChainBase):
             put(self.root, rel)
             self.assertIn(("!!", rel), self.status())  # the file itself is listed, not only its directory
             self.dirty()
-            (self.root / rel).unlink()
+            rmtree(self.root / rel.split("/")[0])  # the whole directory: an emptied directory is refused by the file-system audit
             self.check()
 
     def test_a_file_hidden_by_the_git_info_exclude_file_is_refused(self):
@@ -940,6 +941,334 @@ class TreeCleanTests(ChainBase):
         for bad in (b"?? a", b"??a" + nul, b"?" + nul, b"R  only" + nul, b"?? a" + nul + b"x" + nul):
             with self.assertRaises(ValueError):
                 CH.parse_status_z(bad)
+
+
+class IndexFlagTests(ChainBase):
+    """PREREG 8.10.5, "Index flags and caches" (author, 2026-12-07): every tracked path carries the tag `H` in `git ls-files -v`, read with the
+    file-system monitor and the untracked cache switched off; any other tag is a pre-run failure (CHAIN_INDEX_FLAGS), in both modes. Flags are not removed."""
+
+    COMMAND = ["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "ls-files", "-v", "--full-name", "-z"]
+
+    def tags(self):
+        res = subprocess.run(self.COMMAND, cwd=self.root, capture_output=True)
+        self.assertEqual(res.returncode, 0)
+        return CH.parse_index_flags(res.stdout)
+
+    def test_the_command_is_exactly_the_one_of_the_prereg_and_the_code_is_registered(self):
+        self.assertEqual(list(CH.INDEX_COMMAND), self.COMMAND)
+        self.assertIn("CHAIN_INDEX_FLAGS", CH.CODES)
+        self.assertIn("CHAIN_FS_AUDIT", CH.CODES)
+
+    def staged(self, mode):
+        """A fresh repository staged for `mode` (reproduce needs the salt commit public, test needs it local)."""
+        self.fresh_repo()
+        self.stage(push_salt=(mode == "reproduce"))
+
+    def test_a_clean_index_passes_in_both_modes(self):
+        for mode in ("test", "reproduce"):
+            self.staged(mode)
+            self.assertEqual({tag for tag, _ in self.tags()}, {"H"})
+            self.check(mode=mode)
+
+    def test_the_order_is_index_flags_then_clean_tree_then_file_system(self):
+        self.stage()
+        self.git("update-index", "--assume-unchanged", "README.md")
+        put(self.root, "scratch.txt")  # untracked too: the earlier check names the failure
+        self.refused("CHAIN_INDEX_FLAGS")
+
+    def test_assume_unchanged_is_refused_naming_the_first_path_and_the_tag_in_both_modes(self):
+        for mode in ("test", "reproduce"):
+            self.staged(mode)
+            self.git("update-index", "--assume-unchanged", "README.md")
+            self.assertIn(("h", "README.md"), self.tags())
+            with self.assertRaises(CH.ChainFailure) as cm:
+                self.check(mode=mode)
+            self.assertEqual(cm.exception.code, "CHAIN_INDEX_FLAGS")
+            self.assertIn("README.md", str(cm.exception))
+            self.assertIn("`h`", str(cm.exception))
+            self.assertIn(("h", "README.md"), self.tags())  # the flag is never removed automatically
+
+    def test_assume_unchanged_hides_a_change_from_the_default_status_and_is_still_refused(self):
+        self.stage()
+        self.git("update-index", "--assume-unchanged", "README.md")
+        (self.root / "README.md").write_bytes(b"changed" + chr(10).encode())
+        self.assertEqual(self.git("status", "--porcelain"), "")  # the hidden change
+        self.refused("CHAIN_INDEX_FLAGS")
+
+    def test_skip_worktree_is_refused(self):
+        self.stage()
+        self.git("update-index", "--skip-worktree", "LICENSE")
+        self.assertIn(("S", "LICENSE"), self.tags())
+        with self.assertRaises(CH.ChainFailure) as cm:
+            self.check()
+        self.assertEqual(cm.exception.code, "CHAIN_INDEX_FLAGS")
+        self.assertIn("`S`", str(cm.exception))
+        self.assertIn("LICENSE", str(cm.exception))
+
+    def test_an_unmerged_entry_from_a_conflicting_merge_is_refused(self):
+        self.stage()
+        self.git("checkout", "-q", "-b", "side")
+        put(self.root, "README.md", "side" + chr(10))
+        self.commit("side")
+        self.git("checkout", "-q", "main")
+        put(self.root, "README.md", "main" + chr(10))
+        self.commit("main")
+        merge = subprocess.run(["git", "merge", "side"], cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)  # a conflict
+        self.assertIn(("M", "README.md"), self.tags())
+        with self.assertRaises(CH.Refused) as only:
+            CH._index_flags(self.root)
+        self.assertIn("`M`", str(only.exception))
+        self.assertIn("README.md", str(only.exception))
+        self.refused("CHAIN_INDEX_FLAGS")
+
+    def test_a_failing_or_unreadable_listing_is_refused_fail_closed(self):
+        self.stage()
+        real = subprocess.run
+
+        def fake(stdout, code=0):
+            def run(cmd, *a, **kw):
+                if list(cmd) == self.COMMAND:
+                    return subprocess.CompletedProcess(cmd, code, stdout, b"")
+                return real(cmd, *a, **kw)
+
+            return run
+
+        nul = bytes(1)
+        for stdout, code in ((b"", 128), (b"H a" + nul, 1), (b"H a", 0), (b"Ha" + nul, 0), (b"H" + nul, 0), (b"H a" + nul + b"h b" + nul, 0)):
+            with mock.patch.object(CH.subprocess, "run", fake(stdout, code)):
+                self.refused("CHAIN_INDEX_FLAGS")
+        with mock.patch.object(CH.subprocess, "run", fake(b"H a" + nul + b"H b c" + nul)):  # every tag H: the step passes (a later step may still refuse)
+            CH._index_flags(self.root)
+
+    def test_the_parser_reads_tag_space_path_entries(self):
+        nul = bytes(1)
+        self.assertEqual(CH.parse_index_flags(b"H a b.txt" + nul + b"h x" + nul + b"S y/z" + nul), [("H", "a b.txt"), ("h", "x"), ("S", "y/z")])
+        self.assertEqual(CH.parse_index_flags(b""), [])
+        for bad in (b"H a", b"Ha" + nul, b"H " + nul, b"" + nul, b"H a" + nul + b"junk"):
+            with self.assertRaises(ValueError):
+                CH.parse_index_flags(bad)
+
+
+class FsMonitorTests(ChainBase):
+    """The author's mandatory test (2026-12-07, "Index flags and caches"): a file-system monitor that reports no changes marks the tracked files
+    "valid" in the index; a plain `git status` then misses a real change, while the chain's status (monitor and untracked cache switched off) sees it."""
+
+    def hook_repo(self, mode="test"):
+        self.stage(push_salt=(mode == "reproduce"))
+        hook = Path(self.tmp) / "fsmonitor-hook.sh"  # outside the repository; protocol version 2: a token, no path (nothing changed)
+        hook.write_bytes(b"#!/bin/sh" + chr(10).encode() + b"printf 'tok1\\0'" + chr(10).encode())
+        self.git("config", "core.fsmonitor", hook.as_posix())
+        self.git("status", "--porcelain")  # fills the index with the monitor's token and the valid bits
+        self.git("status", "--porcelain")
+        listing = self.git("ls-files", "-f")
+        self.assertTrue(any(line.startswith("h ") for line in listing.splitlines()), listing)  # the precondition: lower-case tags (fsmonitor-valid)
+
+    def test_a_change_hidden_by_a_monitor_is_missed_by_the_default_status_and_caught_by_the_chain(self):
+        self.hook_repo()
+        (self.root / "README.md").write_bytes(b"a real change, longer than the original" + chr(10).encode())
+        self.assertEqual(self.git("status", "--porcelain"), "")  # the default status is blind: for documentation
+        res = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "status", "--porcelain"], cwd=self.root,
+                             capture_output=True, text=True)
+        self.assertEqual(res.stdout, " M README.md" + chr(10))  # without the monitor the change is there
+        with self.assertRaises(CH.Refused):
+            CH._tree_clean(self.root)
+        self.refused("CHAIN_TREE_DIRTY")
+
+    def test_the_same_change_is_caught_in_mode_reproduce(self):
+        self.fresh_repo()
+        self.hook_repo("reproduce")
+        (self.root / "README.md").write_bytes(b"a real change, longer than the original" + chr(10).encode())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.refused("CHAIN_TREE_DIRTY", mode="reproduce")
+
+    def test_the_flags_listing_with_the_monitor_off_shows_the_tag_h_so_the_status_is_what_finds_the_change(self):
+        self.hook_repo()
+        CH._index_flags(self.root)  # the monitor is switched off for the listing: the tags are `H` again
+
+
+class FsAuditTests(ChainBase):
+    """PREREG 8.10.5, "The file-system audit" (author, 2026-12-07): the working tree is walked on the file system itself, links never followed.
+    Every case runs on a temporary repository; no test scans the real repository (it is deliberately not clean)."""
+
+    def ignore(self, *lines):
+        gi = self.root / ".gitignore"
+        gi.write_bytes(gi.read_bytes() + "".join(line + chr(10) for line in lines).encode("utf-8"))
+        self.commit("ignore")
+
+    def refuses(self, *parts, root=None):
+        with self.assertRaises(CH.Refused) as cm:
+            CH.fs_audit(self.root if root is None else root)
+        for part in parts:
+            self.assertIn(part, str(cm.exception))
+
+    def junction(self, link: Path, target: Path):
+        if os.name != "nt":
+            self.skipTest("a junction exists on Windows only (a symbolic link is tested separately)")
+        res = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.addCleanup(lambda: os.path.lexists(link) and os.rmdir(link))  # removes the link only; runs before the temporary tree is deleted
+
+    def test_the_command_is_the_one_of_the_prereg(self):
+        self.assertEqual(list(CH.TRACKED_COMMAND), ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--full-name"])
+
+    def test_a_clean_repository_passes_in_both_modes_and_through_the_chain(self):
+        self.stage()
+        CH.fs_audit(self.root)
+        self.check()
+        self.fresh_repo()
+        self.stage(push_salt=True)
+        self.check(mode="reproduce")
+
+    def test_the_ignored_run_log_alone_passes_and_another_untracked_file_does_not(self):
+        self.stage()
+        put(self.root, "run/v06/RUN_LOG.jsonl", "{}" + chr(10))
+        CH.fs_audit(self.root)
+        self.check()
+        put(self.root, "run/v06/RUN_LOG.jsonl.bak")
+        self.refuses("unexpected file", "RUN_LOG.jsonl.bak")
+
+    def test_an_untracked_file_is_refused_naming_it_and_its_kind(self):
+        self.stage()
+        put(self.root, "scratch.txt")
+        self.refuses("unexpected file", "scratch.txt")
+
+    def test_a_tracked_file_in_another_case_is_not_the_tracked_path(self):
+        self.stage()
+        os.rename(self.root / "README.md", self.root / "readme.md")  # a case-only rename: exact path comparison, on a case-insensitive file system too
+        self.refuses("readme.md")
+
+    def test_a_nested_git_directory_in_an_ignored_directory_is_refused_although_the_git_status_is_clean(self):
+        self.stage()
+        self.ignore("run_dev/")
+        put(self.root, "run_dev/tmpX/.git/objects/ab/cdef", "blob")
+        status = subprocess.run(list(CH.STATUS_COMMAND), cwd=self.root, capture_output=True)
+        self.assertEqual((status.returncode, CH.parse_status_z(status.stdout)), (0, []))  # git never lists a path that has a `.git` component
+        CH._tree_clean(self.root)  # the clean-tree check passes
+        self.refuses("unexpected directory", "run_dev")  # the ignored directory is no ancestor of a permitted file: it is refused as it is met
+        self.refused("CHAIN_FS_AUDIT")
+        self.fresh_repo()
+        self.stage(push_salt=True)
+        self.ignore("run_dev/")
+        put(self.root, "run_dev/tmpX/.git/objects/ab/cdef", "blob")
+        self.refused("CHAIN_FS_AUDIT", mode="reproduce")
+
+    def test_a_git_file_in_a_subdirectory_is_refused(self):
+        self.stage()
+        put(self.root, "audit/v06/.git", "gitdir: ../elsewhere" + chr(10))
+        status = subprocess.run(list(CH.STATUS_COMMAND), cwd=self.root, capture_output=True)
+        self.assertEqual(CH.parse_status_z(status.stdout), [])  # git never lists it: the status is clean
+        self.refuses("unexpected entry named `.git` below the root", "audit/v06/.git")
+
+    def test_a_git_directory_below_the_root_is_refused_and_not_entered(self):
+        self.stage()
+        put(self.root, "audit/.git/objects/ab/cdef", "blob")
+        seen = []
+        real = os.scandir
+
+        def spy(path="."):
+            seen.append(os.path.normcase(os.fspath(path)))
+            return real(path)
+
+        with mock.patch.object(CH.os, "scandir", spy):
+            self.refuses("unexpected entry named `.git` below the root", "audit/.git")
+        self.assertFalse(any(entry.endswith(os.path.normcase(os.path.join("audit", ".git"))) for entry in seen))
+
+    def test_a_git_file_at_the_root_of_a_worktree_is_refused(self):
+        self.stage()
+        wt = Path(self.tmp) / "worktree"
+        self.git("worktree", "add", "-q", "-b", "wt", wt.as_posix())
+        self.assertTrue((wt / ".git").is_file())
+        self.refuses("unexpected `.git` at the root", root=wt)
+
+    def test_a_missing_root_git_is_refused(self):
+        self.stage()
+        bare_dir = Path(self.tmp) / "nogit"
+        bare_dir.mkdir()
+        put(bare_dir, "a.txt")
+        with mock.patch.object(CH, "tracked_paths", lambda repo: {"a.txt"}):
+            self.refuses("root `.git`", root=bare_dir)
+
+    def test_an_empty_untracked_directory_is_refused_although_git_does_not_list_it(self):
+        self.stage()
+        (self.root / "emptydir").mkdir()
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all", "--ignored=traditional"), "")
+        self.refuses("emptydir")
+
+    def test_an_empty_pycache_directory_is_refused(self):
+        self.stage()
+        (self.root / "audit" / "__pycache__").mkdir()
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all", "--ignored=traditional"), "")
+        self.refuses("__pycache__")
+
+    def test_a_directory_that_is_not_the_ancestor_of_a_permitted_file_is_refused(self):
+        self.stage()
+        put(self.root, "newdir/deeper/scratch.txt")
+        self.refuses("newdir")
+
+    def test_a_junction_to_the_outside_is_refused_and_its_target_is_never_scanned(self):
+        self.stage()
+        outside = Path(self.tmp) / "outside"
+        put(outside, "secret.txt", "secret" + chr(10))
+        self.junction(self.root / "link", outside)
+        seen = []
+        real = os.scandir
+
+        def spy(path="."):
+            seen.append(os.path.normcase(os.fspath(path)))
+            return real(path)
+
+        with mock.patch.object(CH.os, "scandir", spy):
+            self.refuses("link")
+        self.assertNotIn(os.path.normcase(str(outside)), seen)
+        self.assertFalse(any(entry.endswith("link") for entry in seen))  # the link itself was not entered
+
+    def test_a_symbolic_link_is_refused(self):
+        self.stage()
+        target = Path(self.tmp) / "linktarget"
+        target.mkdir()
+        try:
+            os.symlink(target, self.root / "symlink", target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"this account cannot create a symbolic link ({type(exc).__name__}: no privilege on this Windows machine)")
+        self.refuses("symlink")
+
+    def test_an_oserror_of_the_walk_and_a_failing_git_are_a_failure_of_the_audit(self):
+        self.stage()
+        with mock.patch.object(CH.os, "scandir", side_effect=PermissionError("denied")):
+            self.refuses("cannot be audited")
+        real = subprocess.run
+
+        def failing(cmd, *a, **kw):
+            if list(cmd) == list(CH.TRACKED_COMMAND):
+                return subprocess.CompletedProcess(cmd, 128, b"", b"fatal")
+            return real(cmd, *a, **kw)
+
+        with mock.patch.object(CH.subprocess, "run", failing):
+            self.refuses("tracked paths")
+
+    def test_a_tracked_path_that_is_not_utf8_or_not_nul_terminated_is_refused(self):
+        self.stage()
+        real = subprocess.run
+
+        def fake(stdout):
+            def run(cmd, *a, **kw):
+                if list(cmd) == list(CH.TRACKED_COMMAND):
+                    return subprocess.CompletedProcess(cmd, 0, stdout, b"")
+                return real(cmd, *a, **kw)
+
+            return run
+
+        for stdout in (b"\xff\xfe" + bytes(1), b"a.txt"):
+            with mock.patch.object(CH.subprocess, "run", fake(stdout)):
+                self.refuses("tracked path")
+
+    def test_the_repository_tracks_no_symbolic_link_entry(self):
+        res = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=ROOT, capture_output=True)  # the index only: nothing on the file system is scanned
+        self.assertEqual(res.returncode, 0)
+        modes = [entry.split(b" ", 1)[0] for entry in res.stdout.split(bytes(1)) if entry]
+        self.assertTrue(modes)
+        self.assertNotIn(b"120000", modes)
 
 
 class ProofTests(GitRepoCase):

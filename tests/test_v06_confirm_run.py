@@ -88,6 +88,34 @@ def writable(path):
     return bool(stat.S_IMODE(os.stat(path).st_mode) & stat.S_IWRITE)
 
 
+RECEIVER = "Independent session, task 42"
+RECEIVED_UTC = "2026-12-08T10:00:00Z"
+
+
+def record_bytes(run_dir, digest=None, by=RECEIVER, utc=RECEIVED_UTC):
+    """The five-field receipt record of a run directory for the run log beside it AS IT IS now (PREREG 8.12, "The run log at receipt"): the manifest
+    hash (recomputed unless given), the SHA-256 and byte length of the whole log, the receiver and the time. Test code standing in for the receiving process."""
+    run_dir = Path(run_dir)
+    data = (run_dir.parent / RUNLOG.LOG_NAME).read_bytes()
+    return PKG.canonical_bytes({"manifest_sha256": PKG.recompute_manifest(run_dir)[2] if digest is None else digest, "run_log_sha256": PKG.sha256_hex(data),
+                                "run_log_byte_length": len(data), "received_by": by, "received_utc": utc})
+
+
+def receive(run_dir, by=RECEIVER, utc=RECEIVED_UTC):
+    """The helper of the receiving process (`package.write_receipt_files`): RECEIPT.json and RECEIPT_RECORD.json for the package as it is."""
+    return PKG.write_receipt_files(run_dir, record_bytes(run_dir, by=by, utc=utc))
+
+
+def put_record(run_dir, raw=None, **kw):
+    """The record file written directly (read-only again), replacing any: for the cases where the helper would refuse."""
+    target = Path(run_dir).parent / PKG.RECORD_NAME
+    if target.exists():
+        os.chmod(target, stat.S_IWRITE)
+        target.unlink()
+    target.write_bytes(record_bytes(run_dir, **kw) if raw is None else raw)
+    return target
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -590,7 +618,7 @@ class BytecodeTests(Case):
 
     def test_the_same_check_stops_reproduce_before_any_recomputation(self):
         out = self.go()
-        PKG.write_receipt(out.run_dir, out.manifest_sha256, "Independent", "2026-12-08T10:00:00Z")
+        receive(out.run_dir)
         for bad in self.BAD:
             called = []
             res = self.repro(runner_for_marker(called), bytecode=bad)
@@ -652,10 +680,13 @@ def failure_script(on_start, on_seeds, progress):
 class ReportTests(Case):
     def finished(self, script=standard):
         out = self.go(script)
+        put_record(out.run_dir, digest=out.manifest_sha256)  # the record exists from the start; RECEIPT.json is what a case adds or alters
         return out.run_dir, out.manifest_sha256
 
     def receipt(self, d, digest):
-        return PKG.write_receipt(d, digest, "Independent session, task 42", "2026-12-08T10:00:00Z")
+        receipt = PKG.write_receipt(d, digest, RECEIVER, RECEIVED_UTC)  # a receipt for `digest`, which a test may choose freely, and its record
+        put_record(d, digest=digest)
+        return receipt
 
     def put_receipt(self, d, raw):
         target = d / "RECEIPT.json"
@@ -707,7 +738,7 @@ class ReportTests(Case):
 
     def test_report_refuses_a_receipt_with_a_duplicated_key_or_a_non_canonical_form(self):
         d, digest = self.finished()
-        good = PKG.canonical_bytes({"manifest_sha256": digest, "received_by": "Independent", "received_utc": "2026-12-08T10:00:00Z"})
+        good = PKG.canonical_bytes({"manifest_sha256": digest, "received_by": RECEIVER, "received_utc": RECEIVED_UTC})
         duplicated = good.replace(b"{\n", b'{\n  "received_by": "someone else",\n', 1)  # the later value wins in json.loads: the fields look right
         self.assertEqual(len(json.loads(duplicated)), 3)
         self.put_receipt(d, duplicated)
@@ -810,7 +841,7 @@ class ReportTests(Case):
 class ReproduceTests(Case):
     def finished(self, script=standard):
         out = self.go(script)
-        PKG.write_receipt(out.run_dir, out.manifest_sha256, "Independent session, task 42", "2026-12-08T10:00:00Z")
+        receive(out.run_dir)
         return out.run_dir
 
     def published(self):
@@ -928,6 +959,8 @@ class ReproduceTests(Case):
             self.assertEqual((res.exit_status, called), (3, []))
         os.chmod(out.run_dir / "RECEIPT.json", stat.S_IWRITE)
         (out.run_dir / "RECEIPT.json").write_bytes(good)
+        self.assertEqual(self.repro(runner_for_marker(called)).exit_status, 3)  # no record yet
+        put_record(out.run_dir, by="I")
         self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
 
     def test_a_different_platform_is_refused_before_any_recomputation_naming_the_fields_and_both_values(self):
@@ -967,14 +1000,20 @@ class ReproduceTests(Case):
         d = self.finished()
         called = []
         other = dict(RUN.environment(), blas="elsewhere 1")
+        genuine = self.published()
         os.chmod(d / "RECEIPT.json", stat.S_IWRITE)  # a missing receipt is found before the platform difference
         (d / "RECEIPT.json").unlink()
         out = self.repro(runner_for_marker(called), current_environment=lambda: other)
         self.assertIn("receipt", out.messages[0])
-        PKG.write_receipt(d, PKG.sha256_hex((d / "RUN_MANIFEST.json").read_bytes()), "Independent", "2026-12-08T10:00:00Z")
-        self.log.path.write_bytes(b"garbage" + chr(10).encode())  # the platform difference is found before a broken published log
+        PKG.write_receipt(d, PKG.sha256_hex((d / "RUN_MANIFEST.json").read_bytes()), RECEIVER, RECEIVED_UTC)
+        self.log.path.write_bytes(b"garbage" + chr(10).encode())  # a run log that differs from the record's prefix is found before the platform difference
         out = self.repro(runner_for_marker(called), current_environment=lambda: other)
+        self.assertTrue(any("RECEIPT_RECORD" in line for line in out.lines))
+        self.log.path.write_bytes(genuine)
+        out = self.repro(runner_for_marker(called), current_environment=lambda: other)  # the record passes: now the platform difference
         self.assertTrue(any("PLATFORM" in line for line in out.lines))
+        n = len(self.log.events())  # a well-formed addition after the prefix (a second start): the record passes, the published log does not
+        self.log.path.write_bytes(genuine + json.dumps({"event": "started", "seq": n + 1, "salt_digest": DIGEST}, sort_keys=True).encode() + chr(10).encode())
         out = self.repro(runner_for_marker(called))
         self.assertTrue(any("RUN_LOG_PUBLISHED" in line for line in out.lines))
         self.assertEqual(called, [])
@@ -984,12 +1023,13 @@ class ReproduceTests(Case):
         self.log.path.write_bytes(b"".join(json.dumps(e, sort_keys=True, separators=(",", ":")).encode() + b"\n" for e in events))
 
     def test_the_published_log_must_be_tracked_readable_consecutive_started_once_and_written_with_the_recorded_hash(self):
-        self.finished()
+        d = self.finished()
         events = self.log.events()
         written = next(i for i, e in enumerate(events) if e["event"] == "written")
         started = next(i for i, e in enumerate(events) if e["event"] == "started")
         self.assertLess(started, written)
         renumber = lambda evs: [{**e, "seq": i + 1} for i, e in enumerate(evs)]
+        record_codes = {"not tracked", "a sequence gap"}  # found by the receipt record check (tracked files, sequence of the prefix) before the published log
         cases = {
             "not tracked": (events, {"is_tracked": lambda r, rel: False}),
             "a sequence gap": ([e for i, e in enumerate(events) if i != 1], {}),
@@ -1003,16 +1043,19 @@ class ReproduceTests(Case):
         }
         for name, (evs, kw) in cases.items():
             self.rewrite_log(evs)
+            put_record(d)  # the record of the log as rewritten: its prefix is the whole file
             called = []
             before = self.published()
             out = self.repro(runner_for_marker(called), **kw)
             self.assertEqual((out.exit_status, called), (3, []), name)
-            self.assertTrue(any("RUN_LOG_PUBLISHED" in line for line in out.lines), name)
+            code = "RECEIPT_RECORD" if name in record_codes else "RUN_LOG_PUBLISHED"
+            self.assertTrue(any(code in line for line in out.lines), name)
             self.assertEqual(self.published(), before)  # read only
         self.log.path.write_bytes(b"garbage" + chr(10).encode())
         called = []
         self.assertEqual(self.repro(runner_for_marker(called)).exit_status, 3)
         self.rewrite_log(events)  # the genuine log passes
+        put_record(d)
         self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
 
     def test_no_recorded_package_is_a_refusal(self):
@@ -1332,7 +1375,7 @@ class EnvironmentPreRunTests(Case):
 
     def test_reproduce_computes_the_document_once_and_refuses_a_failure_before_any_recomputation(self):
         out = self.go()
-        PKG.write_receipt(out.run_dir, out.manifest_sha256, "Independent", "2026-12-08T10:00:00Z")
+        receive(out.run_dir)
         called = []
 
         def boom():
@@ -1347,7 +1390,7 @@ class EnvironmentPreRunTests(Case):
 
     def test_a_difference_in_one_environment_variable_alone_refuses_reproduce_before_the_runner_is_called(self):
         out = self.go()
-        PKG.write_receipt(out.run_dir, out.manifest_sha256, "Independent", "2026-12-08T10:00:00Z")
+        receive(out.run_dir)
         base = RUN.environment()
         other = {**base, "runtime_environment": {**base["runtime_environment"],
                                                   "variables": {**base["runtime_environment"]["variables"], "OMP_NUM_THREADS": "1"}}}
@@ -1380,7 +1423,7 @@ class ReproLogPathTests(Case):
 
     def finished(self):
         out = self.go()
-        PKG.write_receipt(out.run_dir, out.manifest_sha256, "Independent", "2026-12-08T10:00:00Z")
+        receive(out.run_dir)
         return out
 
     def problem(self, path):
@@ -1534,6 +1577,278 @@ class ReproLogPathTests(Case):
         self.assertTrue(old.read_bytes().startswith(before) and len(old.read_bytes()) > len(before))
         self.assertEqual((tree(self.repo), (self.repo / "run" / "v06" / "RUN_LOG.jsonl").read_bytes()), (tree_before, published))
         self.assertEqual(list(self.repo.rglob("*.jsonl")), [self.repo / "run" / "v06" / "RUN_LOG.jsonl"])
+
+
+# ======================================================================================================== 3a follow-up: the receipt record and the run log at receipt
+class ReceiptRecordTests(Case):
+    """PREREG 8.12, "The run log at receipt" and "The mechanics" (author, 2026-12-07). The record `RECEIPT_RECORD.json` (exactly five fields) lies beside
+    the run directories; RECEIPT.json keeps its three. `report` and `reproduce` check the record and the run log prefix and additions; the helper of the
+    receiving process is `package.write_receipt_files` (a library function). Every case runs in temporary folders; the log is written by the runner itself."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = self.go()
+        self.d = self.out.run_dir
+        self.log_path = self.d.parent / RUNLOG.LOG_NAME
+        self.record_path = self.d.parent / PKG.RECORD_NAME
+        self.genuine = self.log_path.read_bytes()
+
+    def assert_refused(self, message=None):
+        status, out, err = report_main(self.d)
+        self.assertEqual((status, out), (3, ""))  # nothing at all on stdout, a failing exit status
+        self.assertTrue(err.startswith("refusing: "), err)
+        if message:
+            self.assertIn(message, err)
+
+    def raw_record(self, **changes):
+        base = json.loads(record_bytes(self.d).decode("utf-8"))
+        base.update(changes)
+        return PKG.canonical_bytes(base)
+
+    def line(self, **event):
+        return json.dumps(event, sort_keys=True, separators=(",", ":")).encode() + chr(10).encode()
+
+    def next_seq(self):
+        return len(self.genuine.splitlines()) + 1
+
+    # ---------------------------------------------------------------------------------------------- the helper of the receiving process
+    def test_the_helper_writes_both_files_read_only_the_record_byte_for_byte(self):
+        raw = record_bytes(self.d)
+        receipt_path, record_path = PKG.write_receipt_files(self.d, raw)
+        self.assertEqual((receipt_path, record_path), (self.d / "RECEIPT.json", self.record_path))
+        self.assertEqual(self.record_path.read_bytes(), raw)  # byte for byte
+        doc = json.loads(raw)
+        self.assertEqual(self.d.joinpath("RECEIPT.json").read_bytes(), PKG.canonical_bytes(
+            {"manifest_sha256": doc["manifest_sha256"], "received_by": RECEIVER, "received_utc": RECEIVED_UTC}))  # exactly its three fields
+        self.assertEqual(sorted(doc), sorted(PKG.RECORD_FIELDS))
+        self.assertFalse(writable(self.record_path))
+        self.assertFalse(writable(self.d / "RECEIPT.json"))
+        self.assertEqual(self.record_path.parent, self.d.parent)  # beside the run directories, not inside the package
+        status, out, err = report_main(self.d)
+        self.assertEqual((status, out.splitlines(), err), (0, VALID_LINES, ""))
+
+    def test_the_helper_refuses_when_either_file_exists_already_and_writes_nothing(self):
+        raw = record_bytes(self.d)
+        PKG.write_receipt_files(self.d, raw)
+        with self.assertRaises(PKG.PackageProblem):
+            PKG.write_receipt_files(self.d, raw)  # both exist
+        os.chmod(self.d / "RECEIPT.json", stat.S_IWRITE)
+        (self.d / "RECEIPT.json").unlink()
+        with self.assertRaises(PKG.PackageProblem):
+            PKG.write_receipt_files(self.d, raw)  # the record only
+        self.assertFalse((self.d / "RECEIPT.json").exists())  # the receipt was not written beside an existing record
+        os.chmod(self.record_path, stat.S_IWRITE)
+        self.record_path.unlink()
+        PKG.write_receipt(self.d, json.loads(raw)["manifest_sha256"], RECEIVER, RECEIVED_UTC)
+        with self.assertRaises(PKG.PackageProblem):
+            PKG.write_receipt_files(self.d, raw)  # the receipt only
+        self.assertFalse(self.record_path.exists())
+
+    def test_the_helper_refuses_a_record_whose_manifest_hash_is_not_the_recomputed_one(self):
+        with self.assertRaises(PKG.PackageProblem) as cm:
+            PKG.write_receipt_files(self.d, self.raw_record(manifest_sha256="0" * 64))
+        self.assertIn("manifest", str(cm.exception))
+        self.assertFalse((self.d / "RECEIPT.json").exists() or self.record_path.exists())
+
+    def test_the_helper_refuses_every_invalid_record_and_writes_nothing(self):
+        good = json.loads(record_bytes(self.d))
+        cases = {"not JSON": b"not json", "not an object": PKG.canonical_bytes([1]),
+                 "a different spacing": record_bytes(self.d).replace(b'": "', b'":  "', 1),
+                 "no final line feed": record_bytes(self.d).rstrip(b"\n"), "crlf": record_bytes(self.d).replace(b"\n", b"\r\n")}
+        for name in good:
+            cases[f"missing {name}"] = PKG.canonical_bytes({k: v for k, v in good.items() if k != name})
+        cases["an additional field"] = PKG.canonical_bytes({**good, "note": "x"})
+        for value in (True, False, 0, -5, "7", 7.0, None):
+            cases[f"run_log_byte_length {value!r}"] = PKG.canonical_bytes({**good, "run_log_byte_length": value})
+        for key in ("manifest_sha256", "run_log_sha256"):
+            for bad in (good[key].upper(), good[key][:-1], good[key] + "0", "g" * 64, 7, None):
+                cases[f"{key} {bad!r}"] = PKG.canonical_bytes({**good, key: bad})
+        for bad in ("", "  ", 5, None):
+            cases[f"received_by {bad!r}"] = PKG.canonical_bytes({**good, "received_by": bad})
+        for bad in ("8 December", "2026-12-08 10:00:00", "2026-12-08T10:00:00+01:00", 5, None):
+            cases[f"received_utc {bad!r}"] = PKG.canonical_bytes({**good, "received_utc": bad})
+        duplicated = record_bytes(self.d).replace(b"{\n", b'{\n  "received_by": "someone else",\n', 1)
+        self.assertEqual(len(json.loads(duplicated)), 5)  # a duplicated key: the later value wins in json.loads, the bytes are not canonical
+        cases["a duplicated key"] = duplicated
+        for name, raw in cases.items():
+            with self.assertRaises(PKG.PackageProblem, msg=name):
+                PKG.write_receipt_files(self.d, raw)
+            self.assertFalse((self.d / "RECEIPT.json").exists() or self.record_path.exists(), name)
+
+    # ---------------------------------------------------------------------------------------------- report
+    def test_report_prints_after_a_valid_record_and_a_valid_log_and_accepts_complete_additions(self):
+        receive(self.d)
+        self.assertEqual(report_main(self.d)[0], 0)
+        n = self.next_seq()
+        with open(self.log_path, "ab") as fh:  # additional records after the prefix: complete lines of known events with the sequence continuing
+            fh.write(self.line(event="reproduce", seq=n, mode="reproduce"))
+            fh.write(self.line(event="check", seq=n + 1, check="chain", passed=True, mode="reproduce"))
+        self.assertEqual(RUNLOG.check_receipt_prefix(self.log_path, PKG.sha256_hex(self.genuine), len(self.genuine)), [n, n + 1])
+        status, out, err = report_main(self.d)
+        self.assertEqual((status, out.splitlines(), err), (0, VALID_LINES, ""))
+
+    def test_report_refuses_a_missing_record_and_the_receipt_is_checked_first(self):
+        PKG.write_receipt(self.d, self.out.manifest_sha256, RECEIVER, RECEIVED_UTC)
+        self.assert_refused("receipt record")
+        os.chmod(self.d / "RECEIPT.json", stat.S_IWRITE)
+        (self.d / "RECEIPT.json").unlink()
+        self.assert_refused("receipt")  # neither exists: the receipt is the first thing missing
+        self.assertNotIn("receipt record", report_main(self.d)[2])
+
+    def test_report_refuses_a_record_that_is_not_canonical_or_not_valid(self):
+        receive(self.d)
+        good = self.record_path.read_bytes()
+        bad = {"a different spacing": good.replace(b'": "', b'":  "', 1), "no final line feed": good.rstrip(b"\n"),
+               "crlf": good.replace(b"\n", b"\r\n"), "not JSON": b"{", "an additional field": self.raw_record(note="x"),
+               "length is a bool": self.raw_record(run_log_byte_length=True), "length is zero": self.raw_record(run_log_byte_length=0),
+               "length is text": self.raw_record(run_log_byte_length=str(len(self.genuine))), "hex in capitals": self.raw_record(run_log_sha256=PKG.sha256_hex(self.genuine).upper()),
+               "a short hex": self.raw_record(run_log_sha256="ab" * 31)}
+        for name, raw in bad.items():
+            put_record(self.d, raw)
+            self.assert_refused()
+            self.assertEqual(report_main(self.d)[1], "", name)
+        put_record(self.d, good)
+        self.assertEqual(report_main(self.d)[0], 0)
+
+    def test_report_refuses_a_record_that_differs_from_the_receipt_in_a_shared_field(self):
+        receive(self.d)
+        good = self.record_path.read_bytes()
+        for change in ({"received_by": "someone else"}, {"received_utc": "2026-12-09T10:00:00Z"}, {"manifest_sha256": "0" * 64}):
+            put_record(self.d, self.raw_record(**change))
+            self.assert_refused("differ")
+        put_record(self.d, good)
+        self.assertEqual(report_main(self.d)[0], 0)
+
+    def test_report_refuses_a_log_whose_prefix_hash_differs_or_that_is_shorter(self):
+        receive(self.d)
+        for name, data in (("one byte changed in the prefix", self.genuine.replace(b'"event"', b'"evenT"', 1)),
+                           ("the log is shorter than the prefix", self.genuine[:-3]), ("no log at all", None)):
+            if data is None:
+                self.log_path.unlink()
+            else:
+                self.log_path.write_bytes(data)
+            self.assert_refused()
+            self.assertEqual(report_main(self.d)[1], "", name)
+        self.log_path.write_bytes(self.genuine)
+        self.assertEqual(report_main(self.d)[0], 0)
+
+    def test_report_refuses_a_prefix_that_does_not_end_at_a_line_end_even_with_the_right_hash(self):
+        cut = self.genuine.index(b"\n") - 3  # inside the first line
+        raw = PKG.canonical_bytes({"manifest_sha256": self.out.manifest_sha256, "run_log_sha256": PKG.sha256_hex(self.genuine[:cut]), "run_log_byte_length": cut,
+                                   "received_by": RECEIVER, "received_utc": RECEIVED_UTC})
+        PKG.write_receipt_files(self.d, raw)
+        self.assert_refused("complete line")
+
+    def test_report_refuses_a_prefix_whose_events_are_unreadable_or_not_numbered_one_to_n(self):
+        receive(self.d)
+        events = self.log_path.read_bytes().split(b"\n")[:-1]
+        variants = {"not JSON": [b"garbage"] + events[1:], "not an object": [b"[1]"] + events[1:],
+                    "an unknown event": [self.line(event="mystery", seq=1).rstrip(b"\n")] + events[1:], "a key outside the list": [events[0][:-1] + b',"extra":1}'] + events[1:],
+                    "a sequence gap": events[:1] + events[2:], "the wrong order": [events[1], events[0]] + events[2:],
+                    "an empty line": events[:1] + [b""] + events[1:]}
+        for name, lines in variants.items():
+            data = b"\n".join(lines) + b"\n"
+            self.log_path.write_bytes(data)
+            put_record(self.d)  # the record of this very file: hash and length match, the content does not
+            self.assert_refused()
+            self.assertEqual(report_main(self.d)[1], "", name)
+
+    def test_report_refuses_bad_additions_after_the_prefix(self):
+        receive(self.d)
+        n = self.next_seq()
+        bad = {"an unknown event": self.line(event="mystery", seq=n), "a sequence gap": self.line(event="reproduce", seq=n + 1),
+               "a repeated number": self.line(event="reproduce", seq=n - 1), "a key outside the list": self.line(event="reproduce", seq=n, mode="x", stray=1),
+               "not JSON": b"garbage" + chr(10).encode(), "not an object": b"[1]" + chr(10).encode(),
+               "a half last line": self.line(event="reproduce", seq=n)[:-1], "text without a line end": b"x",
+               "a seq that is a bool": self.line(event="reproduce", seq=True), "a seq as text": self.line(event="reproduce", seq=str(n)),
+               "a good line then a half line": self.line(event="reproduce", seq=n) + self.line(event="reproduce", seq=n + 1)[:-1],
+               "a good line then an unknown event": self.line(event="reproduce", seq=n) + self.line(event="mystery", seq=n + 1)}
+        for name, add in bad.items():
+            self.log_path.write_bytes(self.genuine + add)
+            self.assert_refused()
+            self.assertEqual(report_main(self.d)[1], "", name)
+        self.log_path.write_bytes(self.genuine + self.line(event="reproduce", seq=n))
+        self.assertEqual(report_main(self.d)[0], 0)
+
+    def test_the_log_may_be_longer_but_the_prefix_is_not_the_whole_file_for_a_record_of_a_shorter_length(self):
+        first = self.genuine.index(b"\n") + 1  # a record for the first complete line only: everything after it is an addition and is checked as one
+        raw = PKG.canonical_bytes({"manifest_sha256": self.out.manifest_sha256, "run_log_sha256": PKG.sha256_hex(self.genuine[:first]),
+                                   "run_log_byte_length": first, "received_by": RECEIVER, "received_utc": RECEIVED_UTC})
+        PKG.write_receipt_files(self.d, raw)
+        self.assertEqual(report_main(self.d)[0], 0)  # the rest are the genuine lines 2 to n of the same log
+        self.log_path.write_bytes(self.genuine[:first] + self.line(event="mystery", seq=2))
+        self.assert_refused()
+
+    def test_the_record_and_the_receipt_are_outside_the_manifest(self):
+        receive(self.d)
+        names = [e["path"] for e in json.loads((self.d / "RUN_MANIFEST.json").read_text(encoding="utf-8"))["files"]]
+        self.assertNotIn(PKG.RECORD_NAME, names)
+        self.assertNotIn("RECEIPT.json", names)
+        self.assertEqual(PKG.RECORD_NAME, "RECEIPT_RECORD.json")
+
+    # ---------------------------------------------------------------------------------------------- reproduce
+    def refused_by_reproduce(self, message_code="RECEIPT_RECORD", **kw):
+        called = []
+        out = self.repro(runner_for_marker(called), **kw)
+        self.assertEqual((out.exit_status, called), (3, []))  # before any recomputation
+        self.assertTrue(any(message_code in line for line in out.lines), out.lines)
+        self.assertEqual(self.repro_events()[-1]["code"], message_code)
+        return out
+
+    def test_reproduce_accepts_a_valid_record_a_valid_log_and_complete_additions(self):
+        receive(self.d)
+        self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
+        n = self.next_seq()
+        with open(self.log_path, "ab") as fh:
+            fh.write(self.line(event="reproduce", seq=n, mode="reproduce"))
+        self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
+
+    def test_reproduce_refuses_a_missing_or_invalid_record_with_the_code_receipt_record(self):
+        PKG.write_receipt(self.d, self.out.manifest_sha256, RECEIVER, RECEIVED_UTC)
+        self.refused_by_reproduce()  # no record
+        put_record(self.d, self.raw_record(received_by="someone else"))
+        self.refused_by_reproduce()  # a shared field differs
+        put_record(self.d, self.raw_record(run_log_byte_length=True))
+        self.refused_by_reproduce()
+        put_record(self.d)
+        self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
+
+    def test_reproduce_refuses_a_log_that_differs_from_the_records_prefix_or_has_bad_additions(self):
+        receive(self.d)
+        n = self.next_seq()
+        for data in (self.genuine.replace(b'"event"', b'"evenT"', 1), self.genuine[:-3], self.genuine + self.line(event="mystery", seq=n),
+                     self.genuine + self.line(event="reproduce", seq=n + 2), self.genuine + self.line(event="reproduce", seq=n)[:-1]):
+            self.log_path.write_bytes(data)
+            self.refused_by_reproduce()
+        self.log_path.write_bytes(self.genuine)
+        self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
+
+    def test_reproduce_requires_the_record_and_the_log_to_be_tracked_by_git(self):
+        receive(self.d)
+        asked = []
+
+        def tracked_except(missing):
+            def is_tracked(repo, rel):
+                asked.append(rel)
+                return rel != missing
+
+            return is_tracked
+
+        self.refused_by_reproduce(is_tracked=tracked_except("run/v06/RECEIPT_RECORD.json"))
+        self.assertIn("run/v06/RECEIPT_RECORD.json", asked)
+        self.refused_by_reproduce(is_tracked=tracked_except("run/v06/RUN_LOG.jsonl"))
+        self.assertIn("run/v06/RUN_LOG.jsonl", asked)
+        self.assertEqual(self.repro(runner_for(standard)).exit_status, 0)
+
+    def test_reproduce_orders_the_record_before_the_platform_and_the_published_log(self):
+        receive(self.d)
+        os.chmod(self.record_path, stat.S_IWRITE)
+        self.record_path.unlink()
+        other = dict(RUN.environment(), blas="elsewhere 1")
+        called = []
+        out = self.repro(runner_for_marker(called), current_environment=lambda: other)
+        self.assertTrue(any("RECEIPT_RECORD" in line for line in out.lines))  # not PLATFORM
+        self.assertEqual(called, [])
 
 
 class RealRepositoryTests(unittest.TestCase):

@@ -35,18 +35,26 @@ the log, listed with its hash in the failure manifest.
 Layout: `run/v06/run-<first 16 hex of the salt digest>/` holds REPORT.txt (the report lines), RUN_STATUS.json (outcome, structural counters,
 the failure location and exit status), WORLDS.json (per attempt: status, seeds, canonical hashes of the world and of the encoding),
 ENVIRONMENT.json (the eleven platform fields and the object `runtime_environment` of `environment`), in a failure package also RUN_LOG.jsonl, and RUN_MANIFEST.json (not listed in itself);
-RECEIPT.json (3a-2: exactly manifest_sha256, received_by, received_utc, in canonical form) is added later and stays outside the manifest.
+RECEIPT.json (3a-2: exactly manifest_sha256, received_by, received_utc, in canonical form) is added later and stays outside the manifest. Beside the
+run directories (`run/v06/`) the receiving process also leaves `RECEIPT_RECORD.json` (PREREG 8.12, "The run log at receipt": exactly manifest_sha256,
+run_log_sha256, run_log_byte_length, received_by, received_utc, canonical) and the run log `RUN_LOG.jsonl` is there too (the helper of the receiving
+process is `package.write_receipt_files`, a library function, not a command).
 
 `report` (3a-2) recomputes the manifest from the files present (`package.recompute_manifest`: every file but the manifest and the receipt, the
 manifest serialized again in the canonical form, equal to RUN_MANIFEST.json), then checks the receipt (present, canonical, three fields, digest equal
-to the recomputed hash) and only then prints REPORT.txt; on any failure stdout stays empty, the message goes to stderr and the exit status is 3.
+to the recomputed hash), then the receipt record `RECEIPT_RECORD.json` in the folder above the run directory (`package.check_record`: present,
+canonical, exactly five fields of the right types, its three shared fields type-exactly equal to RECEIPT.json's), then the run log `RUN_LOG.jsonl` of
+that folder (`runlog.check_receipt_prefix`, PREREG 8.12 "The mechanics" steps 5 to 7: the first `run_log_byte_length` bytes hash to `run_log_sha256`,
+end with a line feed and are the events 1 to n; whatever follows is complete lines of known events whose sequence continues without a gap) and only
+then prints REPORT.txt; on any failure stdout stays empty, the message goes to stderr and the exit status is 3.
 
 `reproduce` takes a mandatory `--repro-log PATH`: the run log of its own events, a path OUTSIDE the repository, judged on its canonical form
 (`repro_log_problem`: the parent folder exists and is resolved with links and junctions followed; no ancestor of it is the repository root by
 `os.path.samefile`; an existing file is a regular file with one hard link and is none of the run's own files; the file is only appended to). A path
 that fails, or no path, is a usage error, exit status 2: an invalid argument and not a state of the repository, so there is nothing to record in a log
 yet. `reproduce` runs its checks in this order, each before any recomputation: the versions, BYTECODE and ENVIRONMENT (computed once); the recorded
-package and its receipt (both required, the same equalities as `report`); the platform (3a-3: the WHOLE recorded ENVIRONMENT.json equals the current
+package and its receipt (both required, the same equalities as `report`); the receipt record and the run log prefix (the same checks as `report`, and
+both files must also be tracked by git, `git ls-files --error-unmatch`; code RECEIPT_RECORD, exit status 3); the platform (3a-3: the WHOLE recorded ENVIRONMENT.json equals the current
 document, type-exactly, `runtime_environment` included; a difference refuses with the code PLATFORM before any run and names the differing key paths); the published run log (it is tracked, readable, with the sequence numbers 1 to n, exactly one
 `started` event for the salt digest and a later `written` event of the recorded manifest hash; code RUN_LOG_PUBLISHED); then the chain check (mode
 "reproduce", with the GITIGNORE conditions (i) and (ii)) inside the runner; then the recomputation, whose manifest bytes must equal the recorded
@@ -97,7 +105,7 @@ REQUIRED_PYTHON = (3, 14, 2)
 REQUIRED_NUMPY = "2.4.1"
 EXIT_OK, EXIT_INVALID, EXIT_CRASH, EXIT_INTERRUPT = 0, 5, 8, 130
 REFUSAL_STAGE = {"started": "start marker", "versions": "versions"}
-CHECK_STAGES = ("chain", "salt pre-check", "versions", "bytecode", "environment", "start marker", "platform", "published log", "receipt")
+CHECK_STAGES = ("chain", "salt pre-check", "versions", "bytecode", "environment", "start marker", "platform", "published log", "receipt", "receipt record")
 
 
 # ===================================================================================================== the pre-run version check (A60)
@@ -621,10 +629,15 @@ def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUI
         doc, _, recorded_sha = PKG.recompute_manifest(recorded)
         if doc["package"] != "run":
             raise PKG.PackageProblem("the recorded package is a failure package: a failed attempt is preserved, never reproduced")
-        PKG.check_receipt(recorded, recorded_sha)  # required here, not only in `report`
+        receipt_doc = PKG.check_receipt(recorded, recorded_sha)  # required here, not only in `report`
         env_recorded = json.loads((recorded / "ENVIRONMENT.json").read_bytes().decode("utf-8"))
     except (PKG.PackageProblem, RUNLOG.RunLogError, OSError, ValueError, KeyError) as exc:
         return Outcome(EXIT_REFUSED, [], [f"refusing: {exc}"])
+    try:
+        check_receipt_record(recorded, receipt_doc, repo=repo, is_tracked=is_tracked)
+    except (PKG.PackageProblem, RUNLOG.RunLogError, OSError, ValueError) as exc:
+        out = _pre_run_failure(log, "reproduce", Failure("RECEIPT_RECORD", "receipt record"))
+        return Outcome(EXIT_REFUSED, out.lines, [f"refusing: {exc}"])
     differences = _platform_differences(env_recorded, environment_doc)
     if differences:
         out = _pre_run_failure(log, "reproduce", Failure("PLATFORM", "platform"))
@@ -662,11 +675,34 @@ def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUI
 
 
 # ===================================================================================================== report
+def check_receipt_record(run_dir: Path, receipt: dict, *, repo: Path | None = None, is_tracked=None) -> dict:
+    """The receipt record and the run log beside the run directory (PREREG 8.12, "The run log at receipt"; both in `run_dir.parent`): the record is valid
+    and agrees with `receipt` in its shared fields (`package.check_record`), the log has the recorded prefix and well-formed additions
+    (`runlog.check_receipt_prefix`). With `repo` (reproduce) both files must also be tracked by git. PackageProblem or RunLogError otherwise."""
+    run_dir = Path(run_dir)
+    record_path = run_dir.parent / PKG.RECORD_NAME
+    log_path = run_dir.parent / RUNLOG.LOG_NAME
+    record = PKG.check_record(record_path, receipt)
+    RUNLOG.check_receipt_prefix(log_path, record["run_log_sha256"], record["run_log_byte_length"])
+    if repo is not None:
+        for path in (record_path, log_path):
+            try:
+                rel = path.resolve().relative_to(Path(repo).resolve()).as_posix()
+            except (ValueError, OSError) as exc:
+                raise PKG.PackageProblem(f"{path.name} is not inside the repository") from exc
+            if not (is_tracked or _git_tracks)(Path(repo), rel):
+                raise PKG.PackageProblem(f"{path.name} is not tracked by git")
+    return record
+
+
 def report_lines(run_dir: Path) -> list:
-    """The lines of REPORT.txt of a verified package with a matching receipt. PackageProblem otherwise; the report is never printed on a mismatch."""
+    """The lines of REPORT.txt of a verified package with a matching receipt, receipt record and run log (PREREG 8.12, "The mechanics"). In this order:
+    the package recomputed, RECEIPT.json, the record, the run log prefix and additions. PackageProblem or RunLogError otherwise; the report is never
+    printed on a mismatch."""
     run_dir = Path(run_dir)
     _, digest = PKG.verify_package(run_dir)
-    PKG.check_receipt(run_dir, digest)
+    receipt = PKG.check_receipt(run_dir, digest)
+    check_receipt_record(run_dir, receipt)
     text = (run_dir / "REPORT.txt").read_bytes().decode("utf-8")
     return text.rstrip("\n").split("\n")
 
@@ -674,7 +710,7 @@ def report_lines(run_dir: Path) -> list:
 def run_report(repo: Path = ROOT, *, run_dir: Path | None = None, run_root: str = PKG.RUN_ROOT) -> Outcome:
     try:
         return Outcome(EXIT_OK, report_lines(_recorded_dir(repo, run_dir, run_root)))
-    except (PKG.PackageProblem, OSError, ValueError) as exc:
+    except (PKG.PackageProblem, RUNLOG.RunLogError, OSError, ValueError) as exc:
         return Outcome(EXIT_REFUSED, [], [f"refusing: {exc}"])
 
 

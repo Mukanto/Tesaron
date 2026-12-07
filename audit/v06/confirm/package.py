@@ -25,8 +25,8 @@ import re
 import stat
 from pathlib import Path
 
-__all__ = ["MANIFEST_NAME", "PackageProblem", "RECEIPT_NAME", "RUN_ROOT", "SCHEMA", "build_manifest", "canonical_bytes", "check_receipt",
-           "file_entries", "recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt"]
+__all__ = ["MANIFEST_NAME", "PackageProblem", "RECEIPT_NAME", "RECORD_FIELDS", "RECORD_NAME", "RUN_ROOT", "SCHEMA", "build_manifest", "canonical_bytes", "check_receipt", "check_record",
+           "file_entries", "recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt", "write_receipt_files"]
 
 SCHEMA = "tesaron-v06-run-manifest/1"
 MANIFEST_NAME = "RUN_MANIFEST.json"
@@ -35,6 +35,8 @@ RUN_ROOT = "run/v06"
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)")
 RECEIPT_FIELDS = ("manifest_sha256", "received_by", "received_utc")
+RECORD_NAME = "RECEIPT_RECORD.json"  # the Independent session's five-field record, beside the run directories (run/v06/), copied byte for byte
+RECORD_FIELDS = ("manifest_sha256", "run_log_sha256", "run_log_byte_length", "received_by", "received_utc")
 
 
 class PackageProblem(Exception):
@@ -198,3 +200,67 @@ def check_receipt(run_dir: Path, manifest_sha256: str) -> dict:
     if doc["manifest_sha256"] != manifest_sha256:
         raise PackageProblem("the receipt's digest differs from the recomputed hash of the manifest")
     return doc
+
+
+def _check_record_doc(doc) -> None:
+    """The five-field record (PREREG 8.12, "The run log at receipt", "The mechanics" and the designer's completions): exactly its five fields;
+    `manifest_sha256` and `run_log_sha256` 64 lower-case hexadecimal characters; `run_log_byte_length` an int (not a bool) greater than zero;
+    `received_by` non-empty text; `received_utc` an ISO 8601 UTC time stamp."""
+    if not isinstance(doc, dict) or sorted(doc) != sorted(RECORD_FIELDS):
+        raise PackageProblem("the receipt record must hold exactly manifest_sha256, run_log_sha256, run_log_byte_length, received_by and received_utc")
+    for key in ("manifest_sha256", "run_log_sha256"):
+        if not isinstance(doc[key], str) or not _HEX64.fullmatch(doc[key]):
+            raise PackageProblem(f"the receipt record's {key} is not 64 lower-case hexadecimal characters")
+    if type(doc["run_log_byte_length"]) is not int or doc["run_log_byte_length"] <= 0:
+        raise PackageProblem("the receipt record's run_log_byte_length is not an integer greater than zero")
+    if not isinstance(doc["received_by"], str) or not doc["received_by"].strip() or not isinstance(doc["received_utc"], str) \
+            or not _UTC.fullmatch(doc["received_utc"]):
+        raise PackageProblem("the receipt record names no receiver or has no ISO 8601 UTC time of receipt")
+
+
+def check_record(record_path: Path, receipt: dict) -> dict:
+    """The receipt record at `record_path`: it exists, its bytes equal the canonical form of its content, it is valid (`_check_record_doc`), and its
+    three fields shared with RECEIPT.json (`manifest_sha256`, `received_by`, `received_utc`) are `salt.strict_equal` to the receipt's (type-exact, N1).
+    PackageProblem otherwise. Returns the record."""
+    from audit.v06.confirm.salt import strict_equal
+
+    path = Path(record_path)
+    if not path.is_file():
+        raise PackageProblem("the receipt record is missing")
+    raw = path.read_bytes()
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError as exc:
+        raise PackageProblem("the receipt record is not readable JSON") from exc
+    _check_record_doc(doc)
+    if canonical_bytes(doc) != raw:
+        raise PackageProblem("the receipt record is not in canonical form")
+    if not all(strict_equal(doc[k], receipt.get(k)) for k in RECEIPT_FIELDS):
+        raise PackageProblem("the receipt record and RECEIPT.json differ in a shared field")
+    return doc
+
+
+def write_receipt_files(run_dir: Path, record_bytes: bytes) -> tuple:
+    """The helper of the receiving process (a library function, not a command; PREREG 8.12, "The run log at receipt"). It validates the five-field record
+    (canonical form, types), requires its `manifest_sha256` to equal the recomputed hash of the package at `run_dir`, then creates, with exclusive
+    creation and read-only, `RECEIPT.json` (the three shared fields, canonical) in the run directory and the record, byte for byte, in the folder above it
+    (`RECEIPT_RECORD.json`). Either file existing already is a refusal and nothing is written. It calls `write_receipt` for RECEIPT.json. Returns the two paths."""
+    run_dir = Path(run_dir)
+    try:
+        doc = json.loads(record_bytes.decode("utf-8"))
+    except ValueError as exc:
+        raise PackageProblem("the receipt record is not readable JSON") from exc
+    _check_record_doc(doc)
+    if canonical_bytes(doc) != record_bytes:
+        raise PackageProblem("the receipt record is not in canonical form")
+    _, _, digest = recompute_manifest(run_dir)
+    if doc["manifest_sha256"] != digest:
+        raise PackageProblem("the receipt record's manifest hash differs from the recomputed hash of the package")
+    record_path = run_dir.parent / RECORD_NAME
+    if (run_dir / RECEIPT_NAME).exists() or record_path.exists():
+        raise PackageProblem("the receipt or its record exists already")
+    receipt = write_receipt(run_dir, doc["manifest_sha256"], doc["received_by"], doc["received_utc"])
+    with open(record_path, "xb") as fh:
+        fh.write(record_bytes)
+    _read_only(record_path)
+    return receipt, record_path

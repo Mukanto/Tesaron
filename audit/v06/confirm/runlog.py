@@ -21,6 +21,7 @@ later `test` is allowed; `run_v06.run_test` refuses on it. `check_published` is 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import datetime, timezone
@@ -29,7 +30,7 @@ from typing import Callable
 
 from audit.v06.allowlist import validate
 
-__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "default_log_path"]
+__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "check_receipt_prefix", "default_log_path"]
 
 LOG_NAME = "RUN_LOG.jsonl"
 LOG_REL = "run/v06/RUN_LOG.jsonl"  # tracked only by the explicit publication; listed in .gitignore
@@ -109,3 +110,43 @@ def check_published(log: RunLog, salt_digest: str, manifest_sha256: str) -> None
     if not any(e["event"] == "written" and e["seq"] > starts[0] and e.get("outcome_kind") == "run" and e.get("manifest_sha256") == manifest_sha256
                for e in events):
         raise RunLogError("the published log has no later written event of a run package with the recorded manifest hash")
+
+
+def check_receipt_prefix(path, sha256_hex: str, length: int) -> list:
+    """The run log at receipt (PREREG 8.12, "The run log at receipt", 3a follow-up, "The mechanics" steps 5 to 7). The first `length` bytes of the file
+    at `path` hash to `sha256_hex`; the prefix ends at the end of a complete JSONL line (its last byte is a line feed) and its lines are JSON objects of
+    the event list with the sequence numbers 1 to n. Everything after the prefix is a list of additional records: each is a complete line (ends with a
+    line feed; a half last line fails), a JSON object whose `event` is in `EVENTS`, whose keys are a subset of `LOG_KEYS`, and whose `seq` continues the
+    previous one without a gap. Returns the sequence numbers of the additional records. RunLogError otherwise. Nothing is written."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        raise RunLogError("the run log cannot be read") from exc
+    if type(length) is not int or length <= 0 or len(data) < length:
+        raise RunLogError("the run log is shorter than the recorded prefix")
+    if hashlib.sha256(data[:length]).hexdigest() != sha256_hex:
+        raise RunLogError("the prefix of the run log differs from the recorded hash")
+    if data[length - 1:length] != b"\n":
+        raise RunLogError("the recorded prefix does not end at the end of a complete line")
+
+    def lines_of(chunk: bytes, what: str) -> list:
+        if chunk and not chunk.endswith(b"\n"):
+            raise RunLogError(f"the {what} ends with a half line")
+        out = []
+        for raw in chunk.split(b"\n")[:-1]:
+            try:
+                event = json.loads(raw.decode("utf-8"))
+            except ValueError as exc:
+                raise RunLogError(f"a line of the {what} is not JSON") from exc
+            if not isinstance(event, dict) or event.get("event") not in EVENTS or not set(event) <= LOG_KEYS or type(event.get("seq")) is not int:
+                raise RunLogError(f"a line of the {what} is not an event of the run log")
+            out.append(event["seq"])
+        return out
+
+    prefix = lines_of(data[:length], "recorded prefix")
+    if prefix != list(range(1, len(prefix) + 1)):
+        raise RunLogError("the sequence numbers of the recorded prefix are not 1 to n in order")
+    added = lines_of(data[length:], "part after the recorded prefix")
+    if added != list(range(len(prefix) + 1, len(prefix) + 1 + len(added))):
+        raise RunLogError("the records after the prefix do not continue its sequence numbers without a gap")
+    return added

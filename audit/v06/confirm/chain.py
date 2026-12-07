@@ -21,6 +21,11 @@
   - the working tree is clean, every untracked AND every ignored file counted (`git status --porcelain=v1 -z --ignored=traditional
     --untracked-files=all`, NUL-parsed; the author's N2 extended on 2026-12-07, in both modes): the only permitted entry is the ignored run log
     `!! run/v06/RUN_LOG.jsonl`, and there is no exemption for `__pycache__`; a failing or unparseable status is a failure;
+  - the index flags (PREREG 8.10.5, "Index flags and caches"; `CHAIN_INDEX_FLAGS`, both modes): `git ls-files -v --full-name -z` with the file-system
+    monitor and the untracked cache switched off lists every tracked path with the tag `H` and nothing else: a lower-case tag (assume-unchanged),
+    `S` (skip-worktree), `M` or any other tag fails, naming the first path and its tag; a flag is never removed here;
+  - the file-system audit (PREREG 8.10.5, "The file-system audit"; `CHAIN_FS_AUDIT`, both modes, after the clean tree): the working tree is walked on
+    the file system itself (`fs_audit`), because git never lists a path that has a `.git` component;
   - the salt's digest (`confirm.salt.digest`) equals the digest recorded in the freeze record's addendum
     (`confirm.salt.addendum_digest`, the reader of U1; a different reader may be injected by tests). The ten fields of SALT.json,
     the record and the addendum's commit are checked by the separate `confirm.salt.precheck`.
@@ -30,7 +35,9 @@ Every failure raises `ChainFailure` with a code of its own.
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,7 +49,7 @@ from audit.run_v02 import (
 from audit.v06.confirm import salt as SALT
 
 __all__ = ["CODES", "MODES", "ChainFailure", "ChainResult", "FROZEN_PATHS", "MANIFEST_REL", "SALT_REL", "check", "check_coverage",
-           "is_study_json", "parse_status_z", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files"]
+           "fs_audit", "is_study_json", "parse_index_flags", "parse_status_z", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files", "tracked_paths"]
 
 MANIFEST_REL = "prereg/v06/FREEZE_v0.6.json"
 SALT_REL = "run/v06/SALT.json"
@@ -59,7 +66,7 @@ CODES = ("CHAIN_MANIFEST", "CHAIN_ENTRY", "CHAIN_MANIFEST_COMMIT", "CHAIN_REMOTE
          "CHAIN_REMOTE_UNRESOLVED", "CHAIN_REMOTE_CHANGED", "CHAIN_FREEZE_NOT_PUSHED", "CHAIN_FROZEN_TREE",
          "CHAIN_COVERAGE", "CHAIN_CORE_MISMATCH", "CHAIN_SALT_FILE", "CHAIN_SALT_COMMIT", "CHAIN_ADDENDUM_COMMIT",
          "CHAIN_ADDENDUM_NOT_PUBLIC", "CHAIN_SALT_ORDER", "CHAIN_SALT_NOT_IN_HEAD", "CHAIN_SALT_PUBLIC", "CHAIN_SALT_NOT_PUBLIC",
-         "CHAIN_REMOTE_REFS", "CHAIN_TREE_DIRTY", "CHAIN_SALT_CONTENT", "CHAIN_ADDENDUM_UNREADABLE", "CHAIN_ADDENDUM_MISMATCH")
+         "CHAIN_REMOTE_REFS", "CHAIN_INDEX_FLAGS", "CHAIN_TREE_DIRTY", "CHAIN_FS_AUDIT", "CHAIN_SALT_CONTENT", "CHAIN_ADDENDUM_UNREADABLE", "CHAIN_ADDENDUM_MISMATCH")
 
 _SEAL = object()
 
@@ -257,7 +264,11 @@ def _step(code: str, fn, *args, **kwargs):
         raise ChainFailure(code, f"{type(exc).__name__} in {getattr(fn, '__name__', 'step')}: {exc}") from exc
 
 
-STATUS_COMMAND = ("git", "status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=all")
+NO_CACHES = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")  # a status that does not rely on the caches git can keep in the index
+STATUS_COMMAND = ("git", *NO_CACHES, "status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=all")
+INDEX_COMMAND = ("git", *NO_CACHES, "ls-files", "-v", "--full-name", "-z")
+TRACKED_COMMAND = ("git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--full-name")
+LOG_PATH = "run/v06/RUN_LOG.jsonl"  # the only permitted untracked file
 ALLOWED_ENTRY = ("!!", "run/v06/RUN_LOG.jsonl")  # the only entry a clean tree may show: the ignored run log (PREREG 8.10.5 "Ignored paths", 3a-1)
 
 
@@ -306,6 +317,114 @@ def _tree_clean(repo: Path) -> None:
         raise Refused(f"the working tree is not clean: {len(unexpected)} unexpected path(s), the first is `{xy} {path}`")
 
 
+def parse_index_flags(out: bytes) -> list:
+    """[(tag, path)] of `git ls-files -v -z` output: NUL-terminated `TAG PATH` entries. ValueError for output that does not parse."""
+    if isinstance(out, str):
+        out = out.encode("utf-8", "surrogateescape")
+    if not out:
+        return []
+    if not out.endswith(b"\0"):
+        raise ValueError("the index listing does not end with a NUL")
+    entries = []
+    for field in out[:-1].split(b"\0"):
+        if len(field) < 3 or field[1:2] != b" ":
+            raise ValueError("an unreadable index entry")
+        entries.append((field[:1].decode("ascii", "replace"), field[2:].decode("utf-8", "surrogateescape")))
+    return entries
+
+
+def _index_flags(repo: Path) -> None:
+    """PREREG 8.10.5, "Index flags and caches", rule 1 (both modes): every tracked path carries the tag `H`. A lower-case tag (assume-unchanged, or a
+    file-system-monitor mark), `S` (skip-worktree), `M` (unmerged) or any other tag fails with the first offending path and its tag. A nonzero exit status
+    or output that does not parse fails (fail-closed). Flags are never removed automatically."""
+    res = subprocess.run(list(INDEX_COMMAND), cwd=repo, capture_output=True)
+    if res.returncode != 0:
+        raise Refused("the index flags cannot be read")
+    try:
+        entries = parse_index_flags(res.stdout)
+    except ValueError as exc:
+        raise Refused(f"the index flags cannot be read: {exc}") from exc
+    for tag, path in entries:
+        if tag != "H":
+            raise Refused(f"the index entry `{path}` has the tag `{tag}` (only `H` is permitted)")
+
+
+def _is_reparse(info) -> bool:
+    return bool(getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def tracked_paths(repo: Path) -> set:
+    """The canonical inventory of tracked paths (`git ls-files -z --full-name`), decoded as strict UTF-8, in the POSIX form git prints."""
+    res = subprocess.run(list(TRACKED_COMMAND), cwd=repo, capture_output=True)
+    if res.returncode != 0:
+        raise Refused("the tracked paths cannot be listed")
+    out = res.stdout
+    if out and not out.endswith(b"\0"):
+        raise Refused("the tracked path listing does not end with a NUL")
+    try:
+        return {field.decode("utf-8", "strict") for field in out.split(b"\0")[:-1]}
+    except UnicodeDecodeError as exc:
+        raise Refused("a tracked path is not UTF-8") from exc
+
+
+def fs_audit(repo: Path, tracked: set | None = None, permitted_untracked: tuple = (LOG_PATH,)) -> None:
+    """PREREG 8.10.5, "The file-system audit" (both modes): the working tree is walked on the file system itself with `os.scandir`, links never followed
+    (`lstat`, and on Windows the reparse-point attribute). The root `.git` must be a directory that is neither a link nor a reparse point and is not
+    walked (a `.git` FILE at the root fails); any other entry named `.git` below the root fails, file or directory, and is not entered. A symbolic link,
+    a junction or any other reparse point fails (the repository tracks no mode 120000 entry). A regular file must be a tracked path (exact, case
+    included) or the run log. A directory is permitted only as an ancestor of a permitted file and must contain one; an empty directory (an emptied
+    `__pycache__` too) fails. Any other kind of entry fails. The error names the first unexpected entry and its kind. Fail-closed: an OSError is a
+    failure."""
+    root = Path(repo)
+    allowed = set(tracked_paths(root) if tracked is None else tracked) | set(permitted_untracked)
+    ancestors = {parent for path in allowed for parent in _ancestors(path)}
+    try:
+        top = os.lstat(root / ".git")
+    except OSError as exc:
+        raise Refused("the root `.git` cannot be examined") from exc
+    if _is_reparse(top) or not stat.S_ISDIR(top.st_mode):
+        raise Refused("unexpected `.git` at the root: not a plain directory (a file, a link or a reparse point)")
+
+    def walk(rel: str) -> int:
+        """The number of permitted files at and below the directory `rel` ('' is the root)."""
+        found = 0
+        with os.scandir(root / rel if rel else root) as it:
+            entries = sorted(it, key=lambda e: e.name)
+        for entry in entries:
+            path = f"{rel}/{entry.name}" if rel else entry.name
+            if entry.name == ".git":
+                if rel:
+                    raise Refused(f"unexpected entry named `.git` below the root: {path}")
+                continue  # the root metadata directory, validated above and not walked
+            info = os.lstat(entry.path)
+            if stat.S_ISLNK(info.st_mode) or _is_reparse(info):
+                raise Refused(f"unexpected link or reparse point: {path}")
+            if stat.S_ISDIR(info.st_mode):
+                if path not in ancestors:
+                    raise Refused(f"unexpected directory (not the ancestor of a permitted file): {path}")
+                count = walk(path)
+                if count == 0:
+                    raise Refused(f"unexpected directory (it holds no permitted file): {path}")
+                found += count
+            elif stat.S_ISREG(info.st_mode):
+                if path not in allowed:
+                    raise Refused(f"unexpected file: {path}")
+                found += 1
+            else:
+                raise Refused(f"unexpected entry of another kind: {path}")
+        return found
+
+    try:
+        walk("")
+    except OSError as exc:
+        raise Refused(f"the file system cannot be audited: {type(exc).__name__}") from exc
+
+
+def _ancestors(path: str) -> list:
+    parts = path.split("/")
+    return ["/".join(parts[:i]) for i in range(1, len(parts))]
+
+
 def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: str = "origin", list_refs=remote_refs,
           after_fetch=None, read_addendum_digest=SALT.addendum_digest, entry: Path | None = None,
           manifest_rel: str = MANIFEST_REL, salt_rel: str = SALT_REL) -> ChainResult:
@@ -333,7 +452,9 @@ def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: st
     addendum_commit = _step("CHAIN_ADDENDUM_COMMIT", SALT.addendum_commit_of, repo, freeze_commit)
     _step("CHAIN_ADDENDUM_NOT_PUBLIC", check_pushed, repo, addendum_commit, "the addendum commit", public)
     salt_commit_location_rule(repo, freeze_commit, addendum_commit, salt_commit, mode, remote, salt_rel, snapshot, list_refs)
+    _step("CHAIN_INDEX_FLAGS", _index_flags, repo)
     _step("CHAIN_TREE_DIRTY", _tree_clean, repo)
+    _step("CHAIN_FS_AUDIT", fs_audit, repo)
     try:
         doc = json.loads((repo / salt_rel).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:

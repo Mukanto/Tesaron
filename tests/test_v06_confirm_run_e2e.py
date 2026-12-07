@@ -116,7 +116,10 @@ class RealChainRunTests(PrecheckCase):
         self.assertEqual(before, 2)
         # report: refused without a receipt, printed with it
         self.assertEqual(RUN.run_report(self.root).exit_status, 3)
-        PKG.write_receipt(d, out.manifest_sha256, "Independent session, task 7", RECEIVED)
+        log_bytes = (d.parent / RUNLOG.LOG_NAME).read_bytes()  # the receiving process: the five-field record of the log as it is, then both files
+        PKG.write_receipt_files(d, PKG.canonical_bytes({
+            "manifest_sha256": out.manifest_sha256, "run_log_sha256": hashlib.sha256(log_bytes).hexdigest(), "run_log_byte_length": len(log_bytes),
+            "received_by": "Independent session, task 7", "received_utc": RECEIVED}))
         report = RUN.run_report(self.root)
         self.assertEqual(report.exit_status, 0)
         self.assertEqual(report.lines[0].split(":")[0], "H1 is supported")

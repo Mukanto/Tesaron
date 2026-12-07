@@ -1042,6 +1042,53 @@ derived from these numbers. The binomial model assumes independent attempts with
            accepted: catching the problem only at `reproduce` is weaker than guaranteeing that the local confirmatory
            run used the right inputs. *(Decided after the evidence of part 3a; implemented after the 3a commit, see
            Appendix A.12.)*
+         - **The file-system audit (author, 2026-12-07; option (a)).** Git never lists a path that has a `.git`
+           component. The designer found 1,150 directories `run_dev/tmp*/.git/objects` that neither the ignored-path
+           check nor the inventory produced by git had seen (Appendix A.12). Part of the check must therefore run on the
+           file system directly, and not on the repository state that git reports. The author's normative text:
+           > The pre-run filesystem audit must reject every filesystem entry outside the root Git metadata directory
+           > that is not an explicitly permitted run artifact or a tracked repository entry.
+
+           The binding conditions:
+           1. The canonical inventory of tracked paths is taken with `git ls-files -z`.
+           2. The repository root is walked recursively on the file system.
+           3. The root `.git` metadata directory is left out of the walk.
+           4. The only permitted untracked file is `run/v06/RUN_LOG.jsonl`.
+           5. An unexpected file or symbolic link fails the pre-run check.
+           6. A file or directory named `.git` anywhere below the root is an error in itself. A `.git` file, used as
+              the pointer of a nested repository or worktree, is rejected as well as a `.git` directory.
+           7. Junctions and other reparse points are not followed; an unexpected link is rejected.
+
+           The three checks complement one another; none replaces another:
+
+           | Check | Blind spot it closes |
+           |---|---|
+           | `git status` (without the caches) | ordinary changes of the working tree |
+           | `git ls-files -v` | assume-unchanged, skip-worktree |
+           | the file-system audit | hidden objects that git does not list, and nested `.git` structures |
+
+           *Designer's completions:*
+           - **The root `.git`:** it must be a directory that is neither a link nor a reparse point; a `.git` file at the
+             root (a linked worktree or a separate git directory) fails.
+           - **Directories:** a directory is permitted only as an ancestor of a permitted file. An empty directory, or a
+             directory that holds no permitted file, fails; this includes a `__pycache__` directory left empty after
+             cleaning.
+           - **Links:** the repository tracks no symbolic link (no entry of mode `120000`), so every symbolic link,
+             junction and other reparse point in the walk fails.
+           - **Other entries:** any other kind of entry fails.
+           - **Path matching:** paths are compared exactly as the POSIX form of `git ls-files`.
+           - **Scope:** the audit applies to `test` and to `reproduce`; a failure is a pre-run failure that may be
+             corrected and repeated under the same freeze and salt.
+
+           *(Decided after the 3a commit; implemented in the follow-up to Appendix A.12.)*
+         - **Archives before the last cleaning (author, 2026-12-07).** Each archive of the real repository's
+           unexpected paths is a separate operation with its own record (`ARCHIVE_MANIFEST.json`). Each record keeps:
+           - the original relative paths and time stamps;
+           - each file's size and SHA-256;
+           - the comparison of source and copy.
+
+           The archive stays outside the repository and outside every validation manifest. The source paths are removed
+           only after the archive is verified, at the last N2 cleaning, and N2 is then run again in full.
       6. The confirmatory run: the salt and the role seeds cannot be changed; a failure or an operational problem is
          never a reason to draw a new salt.
       7. **The run package is fixed by a hash (author's safeguard B):** the runner writes a canonical run manifest that
@@ -1174,6 +1221,58 @@ derived from these numbers. The binomial model assumes independent attempts with
         this way the guarantee of the first hash is not presented as larger than it is. *(Decided after the evidence
         of part 3a. The implementation follows the 3a commit, see Appendix A.12. That includes where the Independent
         session's record is kept, how the publication check is run, and whether a final hash is recorded.)*
+
+        **The mechanics (author, 2026-12-07; option (a)).** The Independent session's receipt record has exactly five
+        fields:
+
+        | Field | Source and meaning |
+        |---|---|
+        | `manifest_sha256` | the hash of the canonical manifest received |
+        | `run_log_sha256` | the hash of the run log's prefix at receipt |
+        | `run_log_byte_length` | the length in bytes of the prefix that was hashed |
+        | `received_by` | the Independent session and its task id |
+        | `received_utc` | the time of receipt |
+
+        `RECEIPT.json` keeps its three fields unchanged; the values of the three shared fields equal the five-field
+        record's, type-exactly.
+
+        The binding chain of verification:
+        1. The Independent session creates the five-field record in its own task folder.
+        2. It computes the SHA-256 and the byte length of the log's prefix itself.
+        3. The record is copied byte for byte to `run/v06/RECEIPT_RECORD.json`.
+        4. `report` and `reproduce` check that the shared fields of `RECEIPT.json` and the five-field record are equal.
+        5. The hash of the log's prefix of the stated length is recomputed and must equal the record's.
+        6. The prefix must end at the end of a complete JSONL line.
+        7. Later lines may only be valid additional records; their sequence numbers and event structure are checked.
+
+        `RECEIPT_RECORD.json` must be a tracked file of the published repository, so that it does not conflict with
+        the file-system audit (§8 step 10.5).
+
+        **The final hash (author, 2026-12-07):** the Independent session also keeps, in its post-run audit (step 13),
+        a record holding at least the `manifest_sha256` concerned, the final SHA-256 of the published log and its final
+        byte length. The two guarantees are kept apart:
+        - the prefix hash at receipt protects the content the Independent session received;
+        - the final hash binds the whole published log to the Independent session's last audit.
+
+        `reproduce` checks the first guarantee and the structural validity of lines added later; the Independent
+        session verifies the second in its own records.
+
+        *Designer's completions:*
+        - **Form and types:** the five-field record is in the canonical form of step 10.7. `manifest_sha256` and
+          `run_log_sha256` are 64 lower-case hexadecimal characters; `run_log_byte_length` is an integer greater than
+          zero (not a boolean); `received_by` is non-empty text; `received_utc` is an ISO 8601 UTC time stamp.
+        - **When the record is copied:** the record is copied to `run/v06/RECEIPT_RECORD.json` at the moment
+          `RECEIPT.json` is written, so that `report` can verify it before the publication. It is then published with
+          the results. Both files are created once and made read-only.
+        - **What `report` checks:** `report` performs steps 4 to 7 against `run/v06/RUN_LOG.jsonl`.
+        - **What `reproduce` checks:** `reproduce` performs steps 4 to 7 as well, and requires both the record and
+          the log to be tracked.
+        - **Additional records:** a later line is valid if it is an event of the run log's event list with only the
+          keys of its key list, and its sequence number continues the prefix's without a gap.
+        - **The helper:** a library function, not a command, validates the record, writes `RECEIPT.json` from its
+          three shared fields and copies the record's bytes. The four commands of A56 are unchanged.
+
+        *(Implemented in the follow-up to Appendix A.12.)*
       - **The platform (3a-3):** the platform information stays in `ENVIRONMENT.json`, a file listed in the canonical
         manifest, so the manifest hash protects it. `reproduce` compares the recorded platform information with the
         current one exactly. If they differ, it refuses before any recomputation or comparison of results. The present
@@ -1391,6 +1490,13 @@ After the designer's verification the author accepted the closure of part 3a (Ap
 - a separate local commit for part 3a.
 
 The author also decided that the 13 files under `run_dev/` are archived raw outside the repository now, and that the `.pyc` files are cleaned at the last N2 cleaning.
+
+After the 3a commit the author decided three more questions, each with option (a), and accepted the designer's order of work:
+- the file-system audit as a third clean-tree check beside the status and the index flags, with a `.git` file or directory anywhere below the root rejected (§8 step 10.5);
+- the raw archive of the 1,150 incomplete git object stores under `run_dev/`, as an operation separate from the 13-file archive, with the sources removed only at the last N2 cleaning (§8 step 10.5);
+- the mechanics of the run log at receipt (§8 step 12): the Independent session's five-field record, copied byte for byte to the tracked `run/v06/RECEIPT_RECORD.json` and checked by `report` and `reproduce`, and the final hash of the published log kept in the Independent session's post-run audit.
+
+The order of work: one implementation specification, then the designer's independent review, then a separate approval for a follow-up commit. The 3a commit is never amended. Part 3b needs its own design and methodological approval.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
@@ -1714,3 +1820,59 @@ record. The approval does not cover a push, parts 3b and 3c, the freeze, the sal
   - 3c: A48 (F3), A58 (the pre-freeze check with `PROVENANCE_v0.6.json`), A59, and the truth-free development counts
     of §3.3.
 - **Version trace:** a commit cannot carry its own id, so the id of the 3a commit enters with the next approved commit.
+
+### A.13 Implementation status of the follow-up to part 3a (2026-12-07)
+
+This record covers the integrity layer decided after the 3a commit. The 3a commit and its record A.12 are left
+unchanged.
+
+- **Version trace of part 3a:** committed locally as `097ef23c42f273810e0567e084c903734016a253` with the author's
+  approval (2026-12-07; 14 files). It was not pushed: `origin/main` remained `a309790`.
+- **Implemented and tested (§8 step 10.5 and step 12):**
+  - the index flags and caches: only the tag `H` is permitted, and the status and listings run with `core.fsmonitor`
+    and `core.untrackedCache` off;
+  - the file-system audit, as a third clean-tree check after the status (code `CHAIN_FS_AUDIT`, in both modes);
+  - the run log at receipt:
+    - the five-field record in the canonical form;
+    - the library helper that writes `RECEIPT.json` and copies the record to `run/v06/RECEIPT_RECORD.json`;
+    - the checks of `report` and `reproduce`: the shared fields, the prefix hash, the line boundary and the
+      additional records. `reproduce` also requires the record and the log to be tracked.
+  - The final hash of the published log is the Independent session's own record and needs no code.
+- **Files changed:** `audit/v06/confirm/chain.py`, `package.py`, `run_v06.py`, `runlog.py`; tests
+  `test_v06_confirm_chain.py`, `test_v06_confirm_run.py`, `test_v06_confirm_run_e2e.py`. No new module; the closure
+  inventory of the validation path (P1) stays at 148 files.
+- **Test evidence:**
+  - The designer's run of the same 36 modules gave 881 tests: all passed, 4 skipped. `test_v06_confirm_chain` rose
+    from 77 to 107 tests and `test_v06_confirm_run` from 105 to 124; the counts of the other modules are unchanged.
+  - The test the author required ran and passed. In it, `git ls-files -f` shows the FSMonitor-valid mark; the
+    default `git status` misses the change; the chain check catches it in both modes. It was run with Git for
+    Windows 2.56.1 and a `sh` hook.
+  - The four skips, with their reasons:
+    - a file name containing a line end cannot exist on Windows;
+    - three symbolic-link cases could not be created without the privilege, on Windows error 1314.
+  - The junction, hard-link, nested `.git`, `.git` file, root `.git` file, unmerged-entry, assume-unchanged and
+    skip-worktree cases ran.
+- **Limits of this evidence:**
+  - the limits of A.12 still apply;
+  - the FSMonitor case was tried with one git version and one hook;
+  - the alternate data streams of NTFS are listed neither by git nor by `os.scandir`, so the file-system audit does
+    not see them. A Python import reads only a file's main stream.
+- **Frozen files:** 115, 177 and 225 entries, byte-identical. Against `097ef23`, only the eight files of this
+  follow-up changed (the seven above and this file).
+- **The designer's answers to the coder's questions:**
+  - A blank line in the run log fails the prefix check, because `RunLog.append` never writes one.
+  - A run directory outside the repository fails in `reproduce` (fail-closed).
+  - A failed prefix check is reported under the code `RECEIPT_RECORD`, since it is the receipt's guarantee; the
+    structural check of the published log keeps its code `RUN_LOG_PUBLISHED`.
+  - The audit names the first unexpected entry, for example `run_dev` before a nested `.git` inside it, and fails
+    either way.
+- **The archive of the 1,150 object stores:**
+  - It is a separate operation from the 13-file archive, with its own `ARCHIVE_MANIFEST.json`, outside the
+    repository: 24,296 files and 2,455,944 bytes.
+  - Each file's size, SHA-256 and time stamp are equal in source and copy, and so are the directories' time stamps.
+    The archive holds exactly these files.
+  - The sources are kept until the last N2 cleaning.
+  - A correction to A.12: its "about 2.8 MB" was the size of the whole of `run_dev/`; the object stores alone hold
+    about 2.46 MB.
+- **Remaining:** parts 3b and 3c, each needing the author's approval.
+- **Version trace:** the id of this follow-up commit enters with the next approved commit.
