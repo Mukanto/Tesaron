@@ -647,7 +647,8 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
     uniformly at random by the rng, without regard to its score, and made wrong; if it has no correct claim, one is
     chosen the same way and made correct. Every synthetic world is then eligible. This needs at least two claims in
     every component-fold of the 30 worlds; the study refuses a world structure with a component-fold of fewer than two
-    claims, and the designer checks before the freeze, truth-free, that none exists.
+    claims, and the designer checks before the freeze, truth-free, that none exists (the gate summary of the
+    development counts, part 3c-1, §9).
 - **Words kept apart.** Inside one sample, the H1 function decides on that sample's 30-world experiment: "H1 rejected"
   or "H1 not rejected". It returns HOLDS to Truth_Gate iff H1 is rejected, FAILS otherwise, and FAILS for malformed
   input (a score outside [0, 1], a label not 0 or 1, a component-fold without both classes), as v0.5's judge treated
@@ -986,7 +987,8 @@ derived from these numbers. The binomial model assumes independent attempts with
 3. **The text–code mapping table:** for every normative item of this file, the function, inputs, outputs and the
    verification test; entered in an appendix of this file before coding.
 4. **The confirmatory runner,** implemented by `kodlayici` from the approved text (new code only in `audit/v06/` and
-   `tests/test_v06_*`); the truth-free contested-atom counts at F = 4 on the development worlds are computed and recorded.
+   `tests/test_v06_*`); the truth-free contested-atom counts at F = 4 on the development worlds are computed and recorded
+   (part 3c-1: `audit/v06/devcounts.py`, draws 0–99 at ω = 1.00, recorded in `prereg/v06/DEV_COUNTS_F4.json`; §9).
    If the code shows that the text is ambiguous or wrong, the text is corrected first, with the author's decision.
 5. **Smoke test** on development worlds (700000 upward): F1–F4, the eligibility status, definedness of every analysis,
    timing. No real correctness is computed: the development mode has no code path to the truth.
@@ -1000,7 +1002,8 @@ derived from these numbers. The binomial model assumes independent attempts with
    the full test suite on the tree to be frozen; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
    the certificate fields of §6.3, tracked files, status lines,
    reproduction of every truth-free development JSON in `prereg/v06/` apart from timing fields, the v0.2, v0.3 and v0.5
-   manifests still verifying).
+   manifests still verifying). The details of part 3c-1 are in §9: the classification lists, with the one void file that
+   cannot be reproduced and is fixed by its SHA-256 instead, and the full ignored paths.
 9. **The author's approval, then the freeze:** the manifest written and verified with coverage; the freeze record
    outside the manifest; committed, verified in a fresh clone, pushed with the author's OK; exactly one commit ever
    touches the manifest.
@@ -1546,6 +1549,248 @@ derived from these numbers. The binomial model assumes independent attempts with
 - **Manifest:** `prereg/v06/FREEZE_v0.6.json`, in the format and with the algorithm of v0.2's `audit/freeze.py` (by
   import). The v0.2, v0.3 and v0.5 manifests still verify after v0.6's freeze; the pre-freeze check confirms it.
 - **Line endings:** LF everywhere; the freeze is verified in a fresh clone before the push.
+- **Part 3c-1: the pre-freeze, freeze and development-count tools (author's decisions S3–S7 and technical conditions,
+  2026-12-08).** Part 3c is split in two. Part 3c-1 (this item) is the integrity and reproducibility layer before the
+  freeze. Part 3c-2 is the post-run recomputation F3 (§6.1). Part 3c-1 depends on nothing in F3. Each part has its own
+  implementation approval, review, closure and commit, and the two are never committed together.
+  - **The roles of the tools (technical condition 8.5):**
+    - `audit/v06/prefreeze_check.py` (A58) checks the candidate working tree before the freeze.
+      - Every check can be run alone.
+      - Exit codes, as in v0.5: 0 if every check that ran holds, 1 if something differs, 2 on a usage or I/O error.
+      - It never commits, fetches or uses the network.
+      - It writes nothing into the repository, with one exception: its explicit subcommand `provenance --write`.
+    - `audit/v06/freeze.py` (A59) writes and verifies `prereg/v06/FREEZE_v0.6.json` through the frozen `audit/freeze.py`
+      (imported, not copied), with the paths of this section and a coverage option: the manifest must list exactly
+      the files that the walk finds.
+    - `audit/v06/clone_verify.py` (A59) checks a clone, not the working tree a second time.
+      - It clones the repository at an explicitly given commit id, the freeze commit, into a fresh temporary
+        directory.
+      - It requires the clone's HEAD to equal that id.
+      - It runs the clone's own verifiers: v0.6 with coverage, then v0.5, v0.3 and v0.2 plain.
+      - It prints the `core_sha256` it verified.
+      - It never writes into the repository and never uses the network.
+    - `audit/v06/provenance.py` holds the machine-readable provenance table and generates `PROVENANCE_v0.6.json`
+      deterministically. It has no other function.
+    - `audit/v06/devcounts.py` produces the truth-free development counts (below).
+  - **The checks of A58:**
+    1. **The gate (technical condition 8.1).**
+       - The file table of `audit/v06/gate/GATE_TOOL.json` must equal `audit.prefreeze_check.gate_file_hashes` of the
+         current tree.
+       - The table keeps that frozen definition unchanged. Files added in part 3c are covered by it like any other
+         file, so the certificate is made after them (§8 step 7).
+       - Part 3b's functions are called, never written again: `lock.check_checkout`; `lock.check_certificate_fields` on
+         `audit/v06/gate/h1.cert.json`; and `lock.check_gate_tool_fields` with that certificate.
+    2. **One file set and one version (technical condition 8.2).**
+       - Before the freeze:
+         - the git-tracked files under the paths of this section (listed with the caches off, as in §8 step 10.5) are
+           exactly the files that `audit/v06/freeze.py` would hash;
+         - for every path, the working file and the index blob have the same SHA-256.
+       - Every such file has git mode 100644: a regular file, not executable. A symbolic link (120000), a gitlink
+         (160000) or an executable entry (100755) is a problem, and so is a working path that is a link or a reparse
+         point. On 2026-12-08 all 972 tracked files have mode 100644.
+       - Untracked files inside these paths: an untracked file is a problem, whether git ignores it or not. The one
+         exception is the `__pycache__` directories and the `.pyc` and `.pyo` files, which the frozen walk skips. The
+         check lists them, so they do not become invisible. They lie outside the frozen bytes and so do not block the
+         freeze, but the clean-tree checks of §8 step 10.5 still refuse them at the run.
+       - After the freeze commit, `audit/v06/freeze.py verify --coverage` shows that the manifest lists the same set
+         with the same hashes. `audit/v06/clone_verify.py` then shows the same in a fresh clone of that very commit.
+       - The checks are tied to one version by the commit id and the `core_sha256`: the core printed by the clone
+         verifier must equal the manifest's and that of the freeze record. Separate checks that each pass are not
+         enough unless they are shown to check the same version.
+    3. **The status line.**
+       - Line 3 of this file must be exactly the frozen status line:
+
+         > **Status: FROZEN.** The manifest is `prereg/v06/FREEZE_v0.6.json`; the freeze commit, its date and the core
+         > hash are in `prereg/v06/FREEZE_RECORD.md`. The drafts and their changes are listed in §10.
+
+       - Line 4 must be empty.
+       - The first 12 lines must contain neither "not frozen", in any case, nor "DRAFT", in capitals.
+       - v0.6 has no separate SPEC, so only this file is checked.
+    4. **The reproduction of the truth-free development JSONs (S3 (a), technical condition 8.3).**
+       - **The classification.** Every `.json` file directly in `prereg/v06/` (except the manifest and
+         `PROVENANCE_v0.6.json`) is in exactly one of three lists. A file in none of them, or in more than one, is a
+         problem.
+       - **The reproduced files:**
+
+         | File | Command (`py -B -m …`) | Ignored paths |
+         |---|---|---|
+         | `DENSITY_STUDY_omega.json` | `audit.v06.dev_runner density --n 100` | `runtime_seconds` |
+         | `DIAGNOSIS_blame.json` | `audit.v06.dev_runner diagnose --n 100` | `runtime_seconds` |
+         | `FOLD_STUDY_train.json` | `audit.v06.dev_runner folds --n 100` | `runtime_seconds` |
+         | `PAIRS_SUPPORT_AUDIT.json` | `audit.v06.dev_runner pairs --n 100` | `runtime_seconds` |
+         | `DEV_COUNTS_F4.json` (from its approved run, below) | `audit.v06.devcounts --n 100` | `runtime_seconds` |
+
+         - Each file is rerun in a fresh interpreter: `-B`, `PYTHONDONTWRITEBYTECODE=1`, the repository as the only
+           added import path, the working directory and the output in a temporary directory outside the repository.
+         - The comparison is recursive and type-exact, with no numerical tolerance. A missing or extra key, a
+           different type or a different value is a difference.
+         - Only the full JSON paths listed are ignored, never keys matched by a name pattern. For example,
+           `aggregate.pair_distance.second` in `PAIRS_SUPPORT_AUDIT.json` is the gap to the second-best matching, not
+           a time, and it is compared.
+       - **The sealed files, not reproduced and not read:** `FOLD_STUDY_eval_sealed.json`, `PLASMODE_sealed.json`,
+         `PLASMODE_sealed_run2.json`, `PLASMODE_sealed_run3.json`. They came from sealed runners with real development
+         labels, so they are not truth-free. They are in the manifest, and the check only requires them to be present.
+       - **The void file, the one exception:** `prereg/v06/DENSITY_STUDY_m_grid_void.json`.
+         - It is outside the reproduction list, because it cannot be reproduced. The m-grid study was declared void
+           on 2026-11-30 (PLAN, "Author's decision (2026-11-30): m = 12 is rejected"); its code was never committed
+           and has no code path. The result was kept because it revealed the generator's silent saturation.
+         - It is in the manifest as a normal file. The check requires it to be present and its SHA-256 to be
+           `f831c5610c05620d557cdd5e978c68ae52365cb4c1f7320de58fdbd27e49dc60`, and never tries to reproduce it.
+         - A file that cannot be reproduced is still not exempt from the integrity check: its content is fixed
+           exactly.
+    5. **The earlier manifests:** the v0.2, v0.3 and v0.5 manifests still verify (the plain verification of
+       `audit/freeze.py`).
+    6. **The provenance (S4 (a), technical condition 8.4).**
+       - **The table.** `audit/v06/provenance.py` holds one record per function, with the fields `row_id` (the
+         Appendix A row), `status` (`reuse` or `frozen`), `file` (relative path) and `function` (qualified name). A
+         row of Appendix A that names three functions gives three records.
+       - **The file.** `PROVENANCE_v0.6.json` is generated from the table deterministically. It is canonical JSON:
+         UTF-8, sorted keys, LF, two-space indent, records sorted by `row_id` and `function`. Each record holds the
+         four fields above and the SHA-256 of the file in the tree to be frozen, that is, as it will stand in the
+         v0.6 manifest. A frozen record also holds the path of the latest earlier manifest (v0.5, v0.3 or v0.2) that
+         lists the file, and that manifest's hash of it, which must be identical.
+       - **Four checks:**
+         - **Document consistency:** the set of (row id, status) pairs in the table equals, exactly, the set of the
+           parenthesised `(reuse…)` and `(frozen…)` markers of the rows of Appendix A. A missing, extra or duplicated
+           pair is a problem. The function names are kept only in the table.
+         - **Code presence:** each function is defined exactly once in its file, found through the AST without
+           importing the module, so the check stays passive.
+         - **Regeneration:** the committed `PROVENANCE_v0.6.json` equals a fresh generation byte for byte. Only
+           `provenance --write` writes it.
+         - **The source of the frozen hashes:** the earlier manifests. `PROVENANCE_v0.6.json` is itself listed only in
+           the v0.6 manifest, so no circular dependency arises.
+         - **The row-exact rule for the tools of part 3c-1 (author, 2026-12-08, option (a)):** P(r) = D(r) for the
+           rows A58 and A59. P(r) is the set of frozen functions recorded in the table for row r. D(r) is the set of
+           frozen functions used directly by that row's tools: A58 is `prefreeze_check.py` and `provenance.py`, A59 is
+           `freeze.py` and `clone_verify.py`.
+           - **"Directly":** imported from a frozen module, or reached as an attribute of an imported frozen module,
+             with import aliases resolved through the AST.
+           - **Both directions:** a frozen function used but not recorded is a problem, and so is one recorded but not
+             used.
+           - **`devcounts.py`** uses no frozen function directly, and its empty set is tested.
+           - **No recursion:** the rule covers direct uses only. The rest of the frozen files' integrity rests with the
+             manifests.
+           - **On 2026-12-08:** A58 has five frozen records (`gate_file_hashes`, `first_difference`, and
+             `load_manifest`, `sha256_file` and `verify_manifest` of `audit.freeze`). A59 has seven (the six names
+             taken from `audit.freeze` and `staged_blobs`).
+       - **The record principle:** the table is implementation data, shown mechanically to agree with Appendix A. It is
+         never a second normative source: the text governs the code, not the reverse.
+  - **The development counts (S5 (a), technical condition 8.6; §3.3, §8 step 4, §6.3).**
+    - **The command:** `py -B -m audit.v06.devcounts --n 100 --out OUTSIDE_PATH`.
+      - The output goes outside the repository (author, 2026-12-08, S6 (a)), so that the tool never changes the
+        candidate freeze tree. The canonical record stays `prereg/v06/DEV_COUNTS_F4.json`: its name and place do not
+        change.
+      - The tool refuses an output that lies inside the repository root. It uses the mechanics of `--repro-log` (§8
+        step 12) for a new file:
+        - the parent directory must exist and is resolved with links followed (`resolve(strict=True)`);
+        - the name must be a plain file name;
+        - neither the resolved parent nor any of its ancestors may be the repository root, compared with
+          `os.path.samefile`, never as text;
+        - an existing target is refused, because the tool never overwrites.
+
+        This refuses a path that reaches the repository through a symbolic link, a junction or a `subst` drive, and in
+        particular `prereg/v06/DEV_COUNTS_F4.json` itself.
+      - It prints the SHA-256 of the file it wrote.
+      - Bringing the file into `prereg/v06/` is a separate operation. It needs its own explicit approval and checks that
+        the copy's SHA-256 equals the printed one. A commit approval does not by itself authorize the transfer: the
+        transfer and the commit stay separate operations.
+    - **The draws:**
+      - Draws i = 0 to 99 of `audit.v06.seeds.dev_seeds`, at ω = 1.00. Each comes from
+        `audit.v06.gate.common.world_record(i)`, the one composition of the development world path. The seed triple
+        of each draw is recorded.
+      - Draws 0–29 are the gate's worlds by construction: the same function with the same seeds. A test shows that
+        the tool takes each world from that function with that index and from nothing else.
+      - No world hash is compared: the canonical world hash covers the world's truth, and the tool stays truth-free.
+    - **The output:**
+      - Per draw and fold: the claims of OC, OR and D and the contested atoms of D|OC and D|OR, from
+        `audit.v06.confirm.structure.fold_report` (reused; nothing is computed anew).
+      - Per draw: the contested atoms pooled over the four folds, as §3.3 pools them.
+      - Over the draws: the minimum, median and maximum, and the number of draws with no contested atom of each type.
+      - **The gate summary over draws 0–29:**
+        - the smallest number of claims of any component-fold, per draw and overall;
+        - the number of component-folds with fewer than two claims;
+        - whether every component-fold holds at least two.
+
+        This is the check before the freeze that §6.3 asks for. A component-fold with fewer than two claims is a
+        blocking finding for the author.
+    - **Purity:**
+      - **The output allowlist** covers both the keys and the types of the values: integers, the seed triples, the
+        Python and NumPy versions, and `runtime_seconds`. There is no AUC, no label, no correctness value, and no claim,
+        atom, row or source identity.
+      - **The static scan:** the tool's import closure reaches none of `seal`, `sealed_labels`, `sealed_eligibility`,
+        the runners or the plasmode.
+      - **AUC code:** it is in the tool's closure, through the gate's judge and `confirm.arms`, but it is never
+        called. A run-time test replaces the AUC functions, the judge, `h1_test` and the truth access with functions
+        that raise, and the tool runs without a call.
+      - The separation is therefore shown at the level of calls, not by the absence of the code from the closure.
+  - **The real runs before the blind review (S6 (a)).** After the review of the 3c-1 implementation, the author gives
+    one approval for three separate operations. Each has its own command, input, output and success condition, and no
+    operation shares an output file or a temporary directory with another:
+
+    | Operation | Command | Output | Success |
+    |---|---|---|---|
+    | the development counts (about 10 minutes) | `py -B -m audit.v06.devcounts --n 100 --out OUTSIDE_PATH` | one file outside the repository, with its printed SHA-256; brought into `prereg/v06/DEV_COUNTS_F4.json` only by a separate, explicitly approved transfer that checks the hash (never implied by a commit approval) | written, and every component-fold of draws 0–29 holds at least two claims |
+    | the reproductions (about 2.8 hours) | `py -B -m audit.v06.prefreeze_check --reproduce --only …`, for the four reproduced files already in `prereg/v06/` (`DEV_COUNTS_F4.json` is reproduced at §8 step 8, after its approved transfer) | a temporary directory only | each selected file equal apart from its listed paths |
+    | the gate's dry run (§6.3) | `py -B -m audit.v06.gate.dryrun` | nothing written | the seven steps and A50's check pass |
+
+    - **Rules:** no real reference label and no real AUC is used; the sealed files are not read; no manifest and no
+      frozen file is changed.
+    - **A deviation** is never passed as a success: the work returns to the design or implementation item it
+      concerns.
+    - **Scope of the approval:** it does not approve the certification run or the freeze.
+  - **P1, both ways:**
+    - no new tool reaches a forbidden module (a test for each tool);
+    - the validation closures (`CLOSURE_FILES`, `GATE_CLOSURE_FILES`) contain none of the new tools, and part 3c-1
+      leaves them unchanged (a test).
+
+    In part 3c-2, the module that writes the F3 inputs is called by `run_v06.py`, so it enters the register and its
+    real closure is recomputed.
+  - **The file boundary of part 3c-1:**
+    - new `audit/v06/prefreeze_check.py`, `freeze.py`, `clone_verify.py`, `devcounts.py` and `provenance.py`
+      (`provenance.py` only for its table and the generation, no general provenance system);
+    - tests `tests/test_v06_{prefreeze,freeze,provenance,devcounts}_*.py`.
+
+    No existing file changes.
+  - **Implementation conditions (author's evaluation, 2026-12-08).** These are conditions on implementing the accepted
+    design, not new design decisions.
+    - **Two populations, one path (1.1).**
+      - The contested-atom counts cover draws 0–99, and the gate summary covers draws 0–29. Both take their worlds
+        from `gate.common.world_record(i)`. That function accepts every development index (`dev_seeds` takes 0 to
+        9999), and all 100 development draws are valid (§6.3).
+      - The tool never falls back silently to 30 worlds. If it cannot produce all 100 draws, it stops with an error.
+      - A test shows the same function with the same draw inputs, and that only truth-free structural outputs are used.
+    - **AUC (1.2).**
+      - The AUC code may lie in the dependency closure of the development counts, but no AUC computation runs in
+        them.
+      - This is shown by a run-time watch on the AUC entry points and by a static review of the call paths. An output
+        without AUC fields would not be enough.
+    - **The comparison (1.3).**
+      - Ignored paths match the full path exactly. No field is left out by its name or by a similar name.
+      - Types are checked everywhere except at an ignored path.
+      - A missing or extra field is an error.
+    - **The modes (1.4):** mode 100644 is checked mechanically on the candidate freeze tree, new files included. The
+      observation of 2026-12-08 is not the check.
+    - **Three equal contents (A).**
+      - For every path p: H(W_p) = H(I_p) = H(M_p). Here W_p is the working file, I_p the git index blob, and M_p the
+        hash in the freeze manifest.
+      - The file mode is checked separately.
+      - Before the manifest exists, `prefreeze_check` shows W = I. After it is written, `freeze.py verify` shows all
+        three equalities and the mode for every path; the clone check of A59 follows.
+    - **The truth boundary of the development counts (B):** both the output allowlist and the data access path are
+      checked. A clean output alone does not show that nothing forbidden was read inside.
+    - **No side effects (C), with the classes of writing (author, 2026-12-08):**
+      - **Read-only:** `prefreeze_check`, `devcounts` (whose one output lies outside the repository), `clone_verify` and
+        `freeze.py verify`. None of them writes into the repository.
+      - **The one defined write:** `provenance --write`, which writes `prereg/v06/PROVENANCE_v0.6.json`.
+      - **The controlled write of the manifest:** `freeze.py write` writes `prereg/v06/FREEZE_v0.6.json`. It may run only
+        under the separate freeze authorization (§8 step 9).
+        - The tool's flag `--authorized-freeze` is an explicit safety catch against an accidental write. It is not an
+          authorization and does not identify a user (author's record note, 2026-12-08).
+        - The real approval of the freeze stays external and separate.
+      - **In part 3c-1:** the tests never write a manifest into the real repository. The writing behaviour of the freeze
+        is tried on fixtures only.
+      - The tests show that the working tree, the index and the untracked files of the real repository are unchanged
+        before and after.
 
 ## 10. Changes, drafts and repairs
 
@@ -1721,6 +1966,53 @@ The author added a methodological note: the two-component control need not fail 
 - **Need a separate approval:** a commit.
 - **Remain unapproved:** a push, part 3c, the freeze, the salt and the real certification run.
 
+**The design of part 3c (author's review, 2026-12-08).**
+
+*Accepted.* The author accepted the architecture of the designer's proposal: part 3c-1 is the integrity and reproducibility layer before the freeze, and part 3c-2 is the independent recomputation F3. The author also accepted the three text completions, extended as follows:
+- the frozen status line;
+- the root `audit/v06/` in "Where new code lives";
+- P1 checked both ways.
+
+*The decisions.* S1 (a), S2 (b), S3 (a), S4 (a), S5 (a), S6 (a), S7 (a), with the technical conditions 8.1–8.6. The provisions of part 3c-1 (S3–S7 and the conditions) are written in §9 and in Appendix A's A58, A59 and "Where new code lives". Pointers are added in §8 step 4 and in §6.3.
+
+*Part 3c-2.* Its decisions, S1 (a) and S2 (b), are kept in the decision register. Their provisions enter this text with the F3 instructions, after part 3c-1 (S7 (a)):
+- `RESULTS.json` and `F3_INPUTS/`, from one canonical report-data object;
+- the scope of F3, field by field with JSON paths;
+- the extension of the "Not covered" list of §6.1;
+- the number formats and order of operations of binary64.
+
+*The order of work.*
+1. Part 3c-1's provisions are recorded.
+2. Its implementation authorization is decided separately.
+3. Its implementation, review and closure follow.
+4. The F3 instructions are drafted and put to the author.
+5. Part 3c-2's implementation and closure follow, its boundary with the changes to `run_v06.py` approved separately.
+
+*Not approved.* These decisions authorize no coding, no real run, no commit, no push and no freeze.
+
+**The implementation of part 3c-1 approved (author, 2026-12-08).**
+
+*Conditions and choices accepted.* After the evaluation, the author accepted the designer's completions:
+- the gate's `world_record` for both populations;
+- AUC conditionally: present in the closure, never called, and never claimed absent;
+- the single ignored path `runtime_seconds`;
+- mode 100644 as a mechanical condition.
+
+The author also accepted the implementation conditions 1.1–1.4 and A–C, and chose S6 (a) for the output of the development counts: it goes outside the repository; the tool refuses a canonical target inside the repository (links and junctions included) and prints the SHA-256 of the file. Bringing the file into `prereg/v06/DEV_COUNTS_F4.json` is a separate operation with its own approval and a hash check, never implied by a commit approval.
+
+*The classes of writing in condition C.*
+- Read-only: `prefreeze_check`, `devcounts`, `clone_verify`, `freeze.py verify`.
+- The one defined write: `provenance --write`.
+- The manifest is written only under the separate freeze authorization.
+- The tests of part 3c-1 write no manifest into the real repository.
+
+*The authorization.* The author explicitly authorized coding part 3c-1 and its fixture tests within the five new tools and their tests (§9, "The file boundary of part 3c-1"). Still not approved:
+- a change to an existing file;
+- part 3c-2 and F3;
+- the real development counts, the reproductions and the real dry run of the gate;
+- a commit or a push;
+- the freeze, the salt and the certification run.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -1742,7 +2034,9 @@ names of *new* rows are proposals; the behaviour is fixed by the cited section, 
 **Where new code lives:** `audit/v06/confirm/` (the confirmatory runner), `audit/v06/indep/` (the independent
 implementations of §6.1), `audit/v06/gate/` (the Truth_Gate study) and `audit/v06/f3/` (the post-run recomputation),
 with tests in `tests/test_v06_confirm_*.py`, `tests/test_v06_indep_*.py`, `tests/test_v06_gate_*.py` and
-`tests/test_v06_f3_*.py`. Frozen files are never changed.
+`tests/test_v06_f3_*.py`. In addition, the root `audit/v06/` holds the tools of part 3c-1 (author, 2026-12-08; §9):
+the pre-freeze check (A58), the freeze and clone tools (A59), the provenance table and the development counts. Their
+tests are `tests/test_v06_{prefreeze,freeze,provenance,devcounts}_*.py`. Frozen files are never changed.
 
 **The independence boundary of `audit/v06/indep/`:**
 - It imports none of `tesaron.decoder`, `tesaron.encoder`, `tesaron.belnap`, nor any production module whose result it
@@ -1853,8 +2147,8 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|
 | A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
-| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify |
-| A59 | the manifest | `audit/freeze.py` (frozen, by import) | verified with coverage in a fresh clone |
+| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the three classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else |
+| A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |
 | A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
 
 ### A.8 Text items found while mapping
@@ -2198,3 +2492,144 @@ worlds, no freeze and nothing of part 3c took place.
   - part 3c;
   - then the smoke test, the blind review and its repairs, the certification, the freeze, the salt and the run.
 - **Version trace:** the id of the 3b commit enters with the next approved commit.
+  - **Recorded afterwards:** part 3b was committed locally as `84bbc09bd4bb48e63b0b913f705e88c8e9cfd6dc` with the
+    author's approval (2026-12-08). The commit holds exactly 20 files (16 new, 4 changed), +3948/−36, and its parent
+    is `51cca0f`. Before the commit, these were checked:
+    - HEAD was `51cca0f`;
+    - the staged set was exactly the 20 files;
+    - no `.pyc`, `run/v06`, `run_repro` or `.git/tesaron-v06` entry was staged;
+    - no frozen path changed: 115, 177 and 225 entries, byte-identical;
+    - no staged file holds a CR.
+
+    It was not pushed: `origin/main` remained `a309790`. The `.pyc` cleaning stays a separate N2 step. This line
+    enters with the next approved commit.
+
+### A.15 Implementation status of part 3c-1, the pre-freeze, freeze and development-count tools (2026-12-08)
+
+This record covers the five tools of part 3c-1 and their fixture tests, as authorized by the author on 2026-12-08 (§9,
+"Part 3c-1"; §10). No real development count, no reproduction, no dry run of the gate, no freeze and nothing of part
+3c-2 took place.
+
+- **Implemented:**
+  - `audit/v06/prefreeze_check.py` (A58): the six checks, which can be run one by one, with `--only` for the
+    reproduction. The subcommand `provenance --write` is the one write into the repository. Exit codes 0, 1 or 2.
+  - `audit/v06/freeze.py` (A59):
+    - `manifest_files` over the paths of §9;
+    - `verify`, with H(W) = H(I) = H(M) and mode 100644 for every path; with `--coverage`, the manifest set equals the
+      walked set and the tracked set;
+    - `write`, which refuses without `--authorized-freeze` and never overwrites. The flag is a safety catch against an
+      accidental write, not an authorization or a user's identity; the freeze approval stays external (§9);
+    - git called with the caches off and without optional locks.
+  - `audit/v06/clone_verify.py` (A59):
+    - a local clone over the `file` protocol, without hard links, in a temporary directory;
+    - the given 40-character commit, which the clone's HEAD must equal;
+    - the clone's own verifiers, with `-B` and the clone as the only import path: v0.6 with coverage, then v0.5, v0.3
+      and v0.2;
+    - the core hash printed and compared with `--expect-core`.
+  - `audit/v06/provenance.py`: the table and the deterministic generation only.
+  - `audit/v06/devcounts.py`:
+    - the worlds of draws 0–99, each taken only from `gate.common.world_record(i)`;
+    - from `confirm.structure.fold_report`, only `n_claims` and `contested_atoms`;
+    - the gate summary over draws 0–29;
+    - the output outside the repository, judged by the mechanics of `--repro-log` for a new file, with its SHA-256
+      printed;
+    - the command accepts only `--n 100`.
+- **Reused, not copied:**
+  - from `audit.freeze`: `write_manifest`, `verify_manifest`, `load_manifest`, `sha256_file`, `core_hash` and
+    `_expand`;
+  - `audit.prefreeze_check.gate_file_hashes` and `staged_blobs`;
+  - `audit.v03.prefreeze_check.first_difference`, which is type-exact: different types are a difference;
+  - part 3b's `lock.check_checkout`, `check_certificate_fields` and `check_gate_tool_fields`, and `certify.checkout_root`;
+  - `gate.common.world_record` and `confirm.structure.fold_report`;
+  - `audit.v06.allowlist.validate`.
+
+  One mechanism runs in parallel: the output-path guard of `devcounts` follows `run_v06.repro_log_problem`. Importing
+  that function would have brought the runner's side into the tool's closure, and moving it to a shared module would
+  have changed `run_v06.py`, which was not authorized.
+- **Files:** 13 new.
+  - The tools: `audit/v06/{prefreeze_check,freeze,clone_verify,devcounts,provenance}.py`.
+  - The tests: `tests/test_v06_{freeze_tool,freeze_clone,provenance_table,prefreeze_checks,prefreeze_boundary,devcounts_tool,devcounts_purity}.py`
+    and the helper `tests/test_v06_prefreeze_fixture.py`, which holds no test.
+  - Besides them only this file changed. No existing file changed, and the validation inventories (`CLOSURE_FILES` 154,
+    `GATE_CLOSURE_FILES` 107) are unchanged.
+- **The provenance table:**
+  - 45 records for the 22 (row, status) markers of the rows of this appendix, in exact agreement: none missing, extra
+    or duplicated. The markers are counted in the table rows only, never in the prose of the records.
+  - Every function is defined exactly once, found through the AST.
+  - The hashes of the frozen records equal those of the latest earlier manifest.
+  - **Designer's readings:**
+    - A27's `(reuse)` covers the two functions in parentheses, so A27 has five records.
+    - A15 adds no record for `Context.from_world`: it carries no marker there and is A5's.
+    - A59 names no function of its own. By the row-exact rule of §9, its frozen records are the functions that
+      `audit/v06/freeze.py` and `audit/v06/clone_verify.py` use directly.
+  - **The row-exact rule (author, 2026-12-08, option (a); §9):** P(r) = D(r) for A58 and A59, in both directions.
+    - A58 has five frozen records: `gate_file_hashes`, `first_difference`, and `load_manifest`, `sha256_file` and
+      `verify_manifest` of `audit.freeze`.
+    - A59 has seven: `_expand`, `core_hash`, `load_manifest`, `sha256_file`, `verify_manifest` and `write_manifest`
+      of `audit.freeze`, and `staged_blobs`.
+    - `devcounts.py`'s set is empty, and this is tested.
+    - The designer's independent AST scan, with the aliases resolved, gave the same sets in both directions.
+- **The output of the development counts, with the encodings forced by the integer-only allowlist:**
+  - `median_twice` is the sum of the two middle values, which stays exact.
+  - `all_at_least_two` is 1 or 0.
+  - `omega_percent` is 100.
+  - Draws and folds are objects keyed by their index.
+  - `runtime_seconds` is the one float and the one ignored path.
+- **The designer's review** found the tools consistent with this text and asked for repairs, all made:
+  - R1: A59's records follow the mechanical rule above.
+  - R2: three permanent tests compared the working tree with HEAD. They were removed, because that comparison
+    belongs to the review and would break at a legitimate change in part 3c-2. The invariants of the closures and the
+    register remain.
+  - R3, after the author's decision (b) and then (a) on the frozen helpers: the provenance table follows the row-exact
+    rule, and the test of R1 became the general P(r) = D(r) test with the empty set of `devcounts`.
+- **Test evidence:**
+  - The designer's run of 52 modules (the 45 of A.14 and the seven new ones), after R3, gave 1335 tests: all passed,
+    5 skipped. The run before R3 gave 1326.
+  - The new modules hold 260 tests: `freeze_tool` 33, `freeze_clone` 21, `provenance_table` 48, `prefreeze_checks` 78,
+    `prefreeze_boundary` 14, `devcounts_tool` 50, `devcounts_purity` 16.
+  - The skips are the four of A.13 and one new one: a file symbolic link cannot be created without the privilege. The
+    same condition is tested with a real junction and with a patched reparse attribute.
+  - The counts of the earlier modules are unchanged.
+- **The purity of the development counts:**
+  - **Static:** the closure reaches none of `seal`, `sealed_labels`, `sealed_eligibility`, `confirm/runner.py`,
+    `audit/v05/runner/` or the plasmode, and the source names no AUC, judge or access name.
+  - **AUC code is in the closure,** through `gate.common`, `confirm.values`, `confirm.h1`, `confirm.arms` and
+    `audit.v06.auc`, and is not reported absent.
+  - **At run time:** the AUC entry points, `confirm.values`, `h1_test`, `judge_h1` and the truth access were replaced
+    by functions that raise. The tool ran 100 fixture draws with no call. Separate tests show that the replacements do
+    fire, and that an AUC call by the tool would be caught.
+  - **In a fresh process:** no forbidden module is loaded.
+- **No side effects:**
+  - Every writing test ran in a fixture repository.
+  - On the real repository, the before-and-after comparisons hold: HEAD, the index digest (972 entries), the status
+    with ignored files, and the listings of `audit/v06`, `prereg/v06` and `tests`. `prereg/v06/` still holds its ten
+    files.
+  - `freeze write` without the flag returned 2. `devcounts` refused `prereg/v06/DEV_COUNTS_F4.json`. In both cases no
+    world was built and nothing was written.
+- **Read-only state of the real repository, as expected before the certification:**
+  - `--gate` reports the missing GATE_TOOL.json; the version lock passed on the real kapi-oss checkout.
+  - `--status` reports the draft status line.
+  - `--tracked` reports the new files as untracked until they are committed.
+  - `--earlier` passes.
+  - `--provenance` reports only the missing `PROVENANCE_v0.6.json`.
+  - `--reproduce` was not run.
+- **Limits of this evidence:**
+  - no real run took place: the counts, the reproductions and the dry run;
+  - `clone_verify` was tried on fixture repositories only;
+  - the file-symlink case is skipped on this machine;
+  - one platform only.
+- **The frozen helpers, resolved by the author's decision:** the designer observed that the tools also call frozen
+  helpers that were not rows of this appendix: `audit.prefreeze_check.gate_file_hashes` and `staged_blobs`, and
+  `audit.v03.prefreeze_check.first_difference`.
+  - The author chose function-level records (option (b)) and then the row-exact rule (option (a)).
+  - The reason: the manifest shows which code is frozen. Provenance shows which function is used under which
+    normative row. Neither replaces the other.
+  - A58 and A59 now carry the markers, and the records follow the rule.
+- **Frozen files:** 115, 177 and 225 entries, byte-identical. No frozen path differs from `84bbc09`.
+- **Remaining:** each of these needs the author's approval:
+  - the closure and commit of part 3c-1;
+  - the three real runs of S6;
+  - the transfer of the development counts into `prereg/v06/`;
+  - the F3 instructions and part 3c-2;
+  - then the smoke test, the blind review, the certification and the freeze.
+- **Version trace:** the id of the 3c-1 commit enters with the next approved commit.
