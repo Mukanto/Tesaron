@@ -748,7 +748,7 @@ class MainTests(FixtureCase):
             code, out, _ = self.run_main([])
         self.assertEqual(code, 0)
         self.assertEqual([c[0] for c in calls], list(PF.CHECKS))
-        self.assertEqual(dict((c[0], c[1]) for c in calls)["reproduce"], (None, None, PF.run_in_fresh_interpreter))
+        self.assertEqual(dict((c[0], c[1]) for c in calls)["reproduce"], (None, None, PF.run_in_fresh_interpreter, None))  # only, tmp_root, starter, keep_dir
         self.assertIn("PRE-FREEZE CHECK OK", out)
 
     def test_each_option_runs_its_check_alone_and_several_combine(self):

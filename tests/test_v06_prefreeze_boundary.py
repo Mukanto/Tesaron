@@ -6,6 +6,11 @@ are the same before and after the tests that read it. That no existing file chan
 from __future__ import annotations
 
 import ast
+import json
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -19,7 +24,7 @@ TOOLS = {"audit.v06.prefreeze_check": "audit/v06/prefreeze_check.py", "audit.v06
 # the project modules each tool imports directly (an inventory: an added import changes it)
 DIRECT = {
     "audit.v06.prefreeze_check": {"audit.freeze", "audit.prefreeze_check", "audit.v03.prefreeze_check", "audit.v06.freeze", "audit.v06.provenance", "audit.v06.gate.lock",
-                                  "audit.v06.gate.certify"},
+                                  "audit.v06.gate.certify", "audit.v06.devcounts"},
     "audit.v06.freeze": {"audit.freeze", "audit.prefreeze_check"},
     "audit.v06.clone_verify": {"audit.freeze", "audit.v06.freeze"},
     "audit.v06.devcounts": {"audit.v06.allowlist", "audit.v06.confirm.structure", "audit.v06.gate.common", "audit.v06.groups", "audit.v06.seeds"},
@@ -45,6 +50,20 @@ class ToolClosureTests(unittest.TestCase):
             self.assertEqual(forbidden_in(closure), [], module)
             for name in ("audit.v06.confirm.attempts", "audit.v06.confirm.t2", "audit.v06.confirm.run_v06", "audit.v06.gate.dryrun"):
                 self.assertNotIn(name, closure, (module, name))
+
+    def test_the_closure_sees_imports_inside_functions_and_the_two_roots_together_reach_nothing_forbidden(self):
+        # `import_closure` walks the whole syntax tree of a module, so an import inside a function is seen: `audit.v06.devcounts` (loaded by `prefreeze_check` only when the
+        # path check runs, like `audit.v06.gate.certify` for `--gate`) is in the static closure all the same. The two roots are also checked together, explicitly.
+        closure = import_closure(self.mods, ["audit.v06.prefreeze_check"])
+        self.assertIn("audit.v06.devcounts", closure)
+        self.assertIn("audit.v06.gate.certify", closure)
+        both = import_closure(self.mods, ["audit.v06.prefreeze_check", "audit.v06.devcounts"])
+        self.assertEqual(forbidden_in(both), [])
+        for name in ("audit.v06.confirm.attempts", "audit.v06.confirm.t2", "audit.v06.confirm.run_v06", "audit.v06.gate.dryrun"):
+            self.assertNotIn(name, both)
+        source = self.mods["audit.v06.prefreeze_check"].read_text(encoding="utf-8")
+        added = import_closure(self.mods, ["audit.v06.prefreeze_check"], {"audit.v06.prefreeze_check": source + "\ndef late():\n    import audit.v06.plasmode\n"})
+        self.assertIn("audit.v06.plasmode", forbidden_in(added))  # a forbidden import hidden inside a function would be seen
 
     def test_the_forbidden_list_is_the_one_of_the_gate_boundary(self):
         self.assertEqual(FORBIDDEN, ("audit.v06.confirm.seal", "audit.v06.sealed_labels", "audit.v06.sealed_eligibility", "audit.v06.confirm.runner", "audit.v05.runner",
@@ -81,6 +100,52 @@ class ToolClosureTests(unittest.TestCase):
             self.assertFalse([s for s in strings if s.startswith(("audit.v05.runner", "audit.v06.confirm.seal", "audit.v06.sealed", "audit.v06.plasmode")) and len(s) < 80], module)
             self.assertEqual([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("audit.v05.runner")], [])
             self.assertTrue(code)
+
+
+DRIVER_KEEP = textwrap.dedent("""
+    import json, sys, tempfile
+    sys.path.insert(0, {root!r})
+    from pathlib import Path
+    import audit.v06.prefreeze_check as PF
+    root = Path({root!r})
+    with tempfile.TemporaryDirectory() as folder:
+        PF.keep_dir_problems(root, Path(folder), ["DEV_COUNTS_F4.json"])
+    print(json.dumps(sorted(sys.modules)))
+""")
+DRIVER_PLAIN = textwrap.dedent("""
+    import json, sys
+    sys.path.insert(0, {root!r})
+    from pathlib import Path
+    import audit.v06.prefreeze_check as PF
+    root = Path({root!r})
+    PF.check_status(root)
+    PF.check_earlier(root)
+    PF.check_provenance(root)
+    PF.check_reproduce(root, [])  # the classification, the sealed and void files; no rerun
+    print(json.dumps(sorted(sys.modules)))
+""")
+
+
+class RuntimeClosureTests(unittest.TestCase):
+    """The run-time half of P1 for `prefreeze_check`, in fresh processes on the real repository (read only): no forbidden module is ever loaded, and the development
+    counts (with the world path they pull in) only when the keep path runs."""
+
+    def loaded(self, driver):
+        res = subprocess.run([sys.executable, "-B", "-c", driver.format(root=str(ROOT))], capture_output=True, text=True, cwd=tempfile.gettempdir())
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return json.loads(res.stdout.strip().splitlines()[-1])
+
+    def test_the_keep_path_loads_the_development_counts_and_no_forbidden_module(self):
+        modules = self.loaded(DRIVER_KEEP)
+        self.assertEqual(forbidden_in(modules), [])
+        self.assertEqual([m for m in modules if m in ("audit.v06.confirm.attempts", "audit.v06.confirm.t2", "audit.v06.confirm.run_v06", "audit.v06.gate.dryrun")], [])
+        self.assertIn("audit.v06.devcounts", modules)  # the check is not vacuous
+
+    def test_a_path_without_keep_dir_loads_no_forbidden_module_and_not_the_development_counts(self):
+        modules = self.loaded(DRIVER_PLAIN)
+        self.assertEqual(forbidden_in(modules), [])
+        for name in ("audit.v06.devcounts", "audit.v06.gate.common", "audit.v06.confirm.structure"):
+            self.assertNotIn(name, modules)
 
 
 class RegisterTests(unittest.TestCase):
@@ -140,9 +205,10 @@ class WriteSiteTests(unittest.TestCase):
         return found
 
     def test_the_only_places_a_tool_writes_are_the_defined_ones(self):
-        # prefreeze_check: `provenance --write`; devcounts: its one output outside the repository; freeze: `write_manifest` of the frozen tool, under the authorization;
-        # clone_verify: nothing but the temporary clone of git, outside the repository
-        expected = {"audit.v06.prefreeze_check": {("write_provenance", "open")}, "audit.v06.freeze": {("write", "write_manifest")}, "audit.v06.clone_verify": set(),
+        # prefreeze_check: `provenance --write` (into the repository) and, with `--keep-dir`, the new evidence folder (`os.mkdir`) and its stdout and stderr files
+        # (`open` with "xb"), outside the repository; devcounts: its one output outside the repository; freeze: `write_manifest` of the frozen tool, under the
+        # authorization; clone_verify: nothing but the temporary clone of git, outside the repository
+        expected = {"audit.v06.prefreeze_check": {("write_provenance", "open"), ("_rerun_and_keep", "mkdir"), ("run_in_fresh_interpreter", "open")}, "audit.v06.freeze": {("write", "write_manifest")}, "audit.v06.clone_verify": set(),
                     "audit.v06.devcounts": {("write_new", "open")}, "audit.v06.provenance": set()}
         for module, sites in expected.items():
             self.assertEqual(self.write_sites(module), sites, module)
@@ -181,6 +247,15 @@ class RealRepositoryTests(unittest.TestCase):
         provenance.generate(ROOT)
         devcounts.output_problem(ROOT, ROOT / "prereg" / "v06" / "DEV_COUNTS_F4.json")
         self.assertTrue(callable(clone_verify.verify_clone))
+        self.assertEqual(real_state(), before)
+
+    def test_a_keep_dir_inside_the_real_repository_is_refused_read_only(self):
+        from audit.v06 import prefreeze_check
+
+        before = real_state()
+        problems = prefreeze_check.keep_dir_problems(ROOT, ROOT / "prereg" / "v06", ["DENSITY_STUDY_omega.json"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DENSITY_STUDY_omega.json: the output must be outside the repository", problems[0])
         self.assertEqual(real_state(), before)
 
 

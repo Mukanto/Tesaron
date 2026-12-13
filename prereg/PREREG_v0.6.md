@@ -1627,6 +1627,61 @@ derived from these numbers. The binomial model assumes independent attempts with
          - Only the full JSON paths listed are ignored, never keys matched by a name pattern. For example,
            `aggregate.pair_distance.second` in `PAIRS_SUPPORT_AUDIT.json` is the gap to the second-best matching, not
            a time, and it is compared.
+         - **Keeping the evidence (author, 2026-12-08, S6 decision 1 (a); the follow-up below).** With
+           `--keep-dir PATH`, the reproduction keeps its evidence instead of deleting it:
+           - **one file per command (author, 2026-12-08, R9 (a)):** the option is accepted only with exactly one
+             reproduced file, named once with `--only FILE`. The count is that of the names as given, over all `--only`
+             options (G-1: argparse keeps only the last `--only` list, so the count is taken apart from it). So the
+             same file named twice, in one `--only` or in two, is a multiple selection. These are refused with exit
+             code 2 before any check runs, any child process starts or any folder is made:
+             - no `--only`;
+             - several files, or a repeated name;
+             - a name that is not one of the reproduced files, such as `A,B`, which the argument parser reads as one
+               name (H-2).
+
+             A command in this mode therefore never starts a second reproduction;
+           - the selected file gets a new folder `PATH/<file name>/` (for example
+             `PATH/DENSITY_STUDY_omega.json/`). It is the rerun's working directory and holds the produced JSON, the
+             rerun's stdout and its stderr as three separate files;
+           - stdout and stderr go straight to their files while the rerun runs. In this mode only, the child's
+             environment also holds `PYTHONUNBUFFERED=1`, so that its stdout is not held back in a buffer (author,
+             2026-12-08, repair R3 of the independent finding F-1). The tool's own environment is not changed. A
+             failed, timed-out or interrupted rerun therefore leaves what it had written. Nothing in the folder is
+             deleted, also when the rerun fails or the comparison differs;
+           - the target folder is checked before the rerun starts, with the mechanics of the development counts'
+             output (below; the function `audit.v06.devcounts.output_problem`, loaded only when the option is used):
+             `PATH` exists and is resolved with links followed, neither it nor any of its ancestors is the repository
+             root by `os.path.samefile`, and an existing target is refused. The folder is created exclusively, and its
+             files with exclusive creation. A folder that cannot be resolved, created or checked again just before its
+             creation is an error: the command stops with exit code 2 (repair R4);
+           - **failures and exit codes (author, 2026-12-08, F-3 (a): the present behaviour is kept):**
+
+             | Case | Behaviour |
+             |---|---|
+             | an `OSError` or `ValueError`, caught | an error message, exit code 2 |
+             | any other unexpected `Exception` | a traceback, exit code 1 |
+             | an interruption (`KeyboardInterrupt`) | a traceback, and the interpreter's interrupt status (on Windows `0xC000013A`) |
+             | a `SystemExit(n)` | no traceback, exit status `n` |
+             | a rerun that differs from the committed file | exit code 1 |
+             | a timeout | as before: a problem, exit code 1 |
+
+             With `--keep-dir`, an exception stops the command. A line on stderr gives the absolute path of the folder
+             that this run created, or says that it created none. After a success or a problem the same line is on
+             stdout. A folder that was there before is never named as this run's evidence (repairs R7 and G-2, wording
+             corrected after H-4). For S6, every non-zero exit code is a failure that stops the sequence;
+           - **two provisions, kept apart (author, 2026-12-08, with R9):**
+             1. **The keep mode:** a call runs one file only, so a next reproduction cannot start within it.
+             2. **The S6 orchestration:** each file runs by its own command. If a command fails, the next command is
+                not started automatically; a continuation is decided separately ("The S6 plan", below).
+
+             Neither provision is a general stop guarantee of `prefreeze_check`. Without `--keep-dir`, a call with
+             several files keeps its present behaviour: a timeout, a failed rerun or a difference is a problem, and the
+             next file is still tried;
+           - **processes (author, 2026-12-08, F-2 (a)):** a timeout or an interruption stops the direct child only. A
+             process that the rerun itself started would outlive it. The tool gives no general guarantee of ending a
+             process tree; S6 checks that no orphaned process of the rerun remains ("The S6 plan", below);
+           - without `--keep-dir` the check behaves exactly as before: a temporary directory, deleted afterwards;
+           - the comparison is the same in both cases.
        - **The sealed files, not reproduced and not read:** `FOLD_STUDY_eval_sealed.json`, `PLASMODE_sealed.json`,
          `PLASMODE_sealed_run2.json`, `PLASMODE_sealed_run3.json`. They came from sealed runners with real development
          labels, so they are not truth-free. They are in the manifest, and the check only requires them to be present.
@@ -1730,7 +1785,7 @@ derived from these numbers. The binomial model assumes independent attempts with
     | Operation | Command | Output | Success |
     |---|---|---|---|
     | the development counts (about 10 minutes) | `py -B -m audit.v06.devcounts --n 100 --out OUTSIDE_PATH` | one file outside the repository, with its printed SHA-256; brought into `prereg/v06/DEV_COUNTS_F4.json` only by a separate, explicitly approved transfer that checks the hash (never implied by a commit approval) | written, and every component-fold of draws 0–29 holds at least two claims |
-    | the reproductions (about 2.8 hours) | `py -B -m audit.v06.prefreeze_check --reproduce --only …`, for the four reproduced files already in `prereg/v06/` (`DEV_COUNTS_F4.json` is reproduced at §8 step 8, after its approved transfer) | a temporary directory only | each selected file equal apart from its listed paths |
+    | the reproductions (about 2.8 hours) | `py -B -m audit.v06.prefreeze_check --reproduce --only FILE --keep-dir OUTSIDE_PATH`, one command for each of the four reproduced files already in `prereg/v06/` (`DEV_COUNTS_F4.json` is reproduced at §8 step 8, after its approved transfer) | one new folder per file outside the repository, kept also on failure (S6 decision 1 (a), author, 2026-12-08; it replaced "a temporary directory only") | each selected file equal apart from its listed paths |
     | the gate's dry run (§6.3) | `py -B -m audit.v06.gate.dryrun` | nothing written | the seven steps and A50's check pass |
 
     - **Rules:** no real reference label and no real AUC is used; the sealed files are not read; no manifest and no
@@ -1738,6 +1793,96 @@ derived from these numbers. The binomial model assumes independent attempts with
     - **A deviation** is never passed as a success: the work returns to the design or implementation item it
       concerns.
     - **Scope of the approval:** it does not approve the certification run or the freeze.
+    - **The S6 plan (author, 2026-12-08: decision 1 (a), decision 2, decision 3 (a)).**
+      - **Order (decision 2):** the development counts, then the gate's dry run, then the four reproductions, one
+        command per file, in the order `DENSITY_STUDY_omega.json`, `PAIRS_SUPPORT_AUDIT.json`, `DIAGNOSIS_blame.json`,
+        `FOLD_STUDY_train.json`. The short structural checks come before the expensive reruns.
+      - **No chaining (decision 3 (a)):** each operation is started by its own command, never by a script that starts
+        the next. Before the next one starts:
+        - its exit code is checked;
+        - its own success conditions are evaluated;
+        - the snapshots of the repository taken before and after it are compared;
+        - its outcome is entered in `S6_RECORD.json`.
+
+        When all of this holds, the next operation follows under the same approval, without a new one.
+      - **The stop rule:** at any deviation the sequence stops at once, and no later operation starts by itself. The
+        outputs are kept and made read-only, and the cause is analysed. Only the author decides a rerun or a
+        continuation.
+      - **A component-fold with fewer than two claims** in the development counts (`all_at_least_two` = 0) stops the
+        sequence as a blocking finding. It is never passed as a warning in the counts' report; the author decides on
+        it with respect to §6.3.
+      - **The snapshot**, taken before and after each operation: HEAD; the index (`git ls-files -s`); the status with
+        ignored and untracked files, caches off, with `GIT_OPTIONAL_LOCKS=0`; the hash of this file; the hashes of the
+        files in `prereg/v06/`; the number of byte-code files; the earlier manifests; and the HEAD and status of the
+        truth-gate checkout.
+        - The lock check runs `git status` in the truth-gate checkout, which may refresh the stat cache of its
+          `.git/index`. Such a change is recorded separately, as metadata.
+        - A change of the index entries, of a blob or of the working tree remains a deviation.
+      - **The record:** `S6_RECORD.json`, kept outside the repository, holds the outcome of every operation. A failed
+        or interrupted operation is recorded too, with the hashes of whatever partial outputs exist, so that the stop
+        rule never loses evidence.
+      - **The processes of a reproduction (author, 2026-12-08, F-2 (a)).** S6 gives no general guarantee of ending a
+        process tree. It checks that no orphaned process remains on the present reproduction path.
+        1. The direct child of each reproduction is identifiable. Its command line holds the reproduction's own
+           evidence folder (through `--out PATH/<file name>/produced.json`). Its process id and creation time are
+           recorded while it runs.
+        2. At a normal completion, the end of that child is confirmed.
+        3. After a timeout or an intervention by the user, no running process connected with the reproduction may
+           remain.
+        4. If this check fails, the deviation is recorded before the evidence folder is made read-only.
+        5. The evidence folder is not marked as a completed archive until the process check has passed.
+        6. **The order (added after the second independent review, G-4):** the folder's hashes are taken, and the
+           folder is made read-only, only after the process check has passed. The reason: a surviving process keeps
+           writing, and a read-only attribute does not stop a handle that is already open. If the check fails:
+           - the deviation is recorded first;
+           - the remaining processes of the reproduction are waited for or ended;
+           - the check is repeated before any hash is taken.
+
+        - **The identifier.** An orphaned grandchild cannot always be traced to a parent that no longer runs, so a
+          parent-id check alone is not enough. The check uses identifiers of the reproduction itself:
+          - the process ids with their creation times, which guard against a reused id. They are recorded for the
+            direct child and for every process whose recorded parent is a recorded process, sampled while the run
+            lasts, never inferred afterwards from a parent id alone;
+          - the evidence folder in a process's command line. The child's command line holds the resolved folder, which
+            can differ from `PATH` as typed (a junction, a `subst` drive, a relative path). So the folder is searched
+            for in its resolved form, without regard to case;
+          - the two stream files themselves. A process that still holds a handle inherited from the child, such as an
+            orphaned descendant, makes an exclusive opening of `stdout.txt` or `stderr.txt` fail. "Exclusive" means a
+            Windows `CreateFileW` with `dwShareMode = 0`. Python's `open()` is not exclusive in this sense, and POSIX
+            has no equivalent.
+
+          The check passes when no recorded process is alive, no process names the folder, and both stream files open
+          exclusively. A descendant could escape if it is born and orphaned between two samples, and holds no handle
+          to the stream files (never inherited, or closed). That residual case rests on the static evidence below.
+        - **The static evidence (designer, 2026-12-08; corrected after the second independent review, G-3).**
+          - The static import closure of `audit.v06.dev_runner` has 99 project modules.
+          - Five of them call `subprocess`:
+            - `audit.subproc` and `audit.v03.subproc`, through `run_hash`, the hash subprocesses of the v0.2 and v0.3
+              checks;
+            - `audit.run_v02`, `audit.v03.run_v03` and `audit.prefreeze_check`, for git.
+          - Three more reach those calls: `audit.per_world`, `audit.v03.per_world` and `audit.v03.checks`.
+          - **Who calls them (corrected after the third independent review, H-3).**
+            - Within the closure, these calls are made or reached only by:
+              - the v0.2 and v0.3 runners (`audit.run_v02`, `audit.v03.run_v03`);
+              - their per-world and check modules (`audit.per_world`, `audit.v03.per_world`, `audit.v03.checks`);
+              - the v0.2 pre-freeze check (`audit.prefreeze_check`).
+            - Outside the closure, they are called by the smoke scripts, by the v0.3 and v0.5 pre-freeze checks and,
+              for `staged_blobs`, by `audit.v06.freeze`.
+            - None of them is called by the four reproduction commands.
+          - No module of this closure uses `multiprocessing`, `concurrent.futures` or `Popen`. Elsewhere in the
+            project they occur: `audit/v06/plasmode/pool.py` uses `multiprocessing` and `ProcessPoolExecutor`, and
+            `audit/v03/prefreeze_check.py` uses `subprocess.Popen`. Neither file is in the closure.
+          - So on the present path no process tree arises, as far as a reading of the calls shows. This is not a
+            proof at run time.
+          - **Recorded errors:** the first statement of this evidence had two errors:
+            - it said that no module under `audit/` or `tesaron/` uses `multiprocessing` or `Popen`. The search behind
+              it matched no file, so it showed nothing;
+            - it counted `audit.checks` among the modules that call or reach `subprocess`, because the search matched
+              the parameter name `subprocess_hashes`.
+
+            The second independent review found both errors. The conclusion stands on the corrected count.
+        - **Reopening:** if a mechanism that starts subprocesses is added to the reproduction path, F-2 is reopened,
+          and a protection at the operating-system level, such as a Windows Job Object, is considered.
   - **P1, both ways:**
     - no new tool reaches a forbidden module (a test for each tool);
     - the validation closures (`CLOSURE_FILES`, `GATE_CLOSURE_FILES`) contain none of the new tools, and part 3c-1
@@ -1791,6 +1936,62 @@ derived from these numbers. The binomial model assumes independent attempts with
         is tried on fixtures only.
       - The tests show that the working tree, the index and the untracked files of the real repository are unchanged
         before and after.
+      - **Added afterwards (author, 2026-12-08, S6 decision 1 (a)):** with `--keep-dir`, `prefreeze_check` keeps the
+        evidence of its reproductions in new folders outside the repository. It still writes nothing into the
+        repository (the follow-up below).
+- **The follow-up to part 3c-1: keeping the reproduction's evidence (author, 2026-12-08, S6 decision 1 (a)).**
+  - **Why:** without it, a failed reproduction deletes the output that the comparison rested on, and the analysis of
+    the failure loses its evidence. The reruns take hours.
+  - **The design:** item 4 above, "Keeping the evidence".
+  - **The file boundary:** `audit/v06/prefreeze_check.py` and `tests/test_v06_prefreeze_*.py`. No other existing file
+    changes, apart from this file, which records the change (wording corrected after the independent finding F-8).
+    The tests run on fixtures; no real reproduction is started.
+  - **The author's acceptance conditions:**
+    1. Without `--keep-dir`, the present behaviour is kept exactly.
+    2. With it, the produced JSON, stdout and stderr are kept as separate files.
+    3. The raw evidence obtained is kept also when the comparison fails or the rerun ends with an error code. Keeping
+       the evidence serves above all the analysis of failures, not only of successes.
+    4. The files lie under `PATH/<file>/`.
+    5. A target folder is never overwritten: an existing target is an error.
+    6. The path is checked with the safety properties of the development counts: outside the repository, the real
+       parent resolved, the `samefile` comparisons.
+    7. The tool writes into no file of the repository.
+    8. The comparison is unchanged: type-exact, with no tolerance, `runtime_seconds` the only exception.
+  - **The designer's completions (2026-12-08):**
+    - **One implementation:** the path check is `audit.v06.devcounts.output_problem`, imported, not copied. The import
+      closure of `prefreeze_check` therefore gains `audit.v06.devcounts`; P1 is tested again on the larger closure.
+      After repair R5 the module is imported only when the option is used, as `certify` is for the gate check, so that
+      a check without `--keep-dir` does not load it.
+    - **Checked first:** every target folder is checked before the first rerun of the command starts, so that a
+      refusal never comes after hours of computation.
+    - **Written while running:** the rerun's stdout and stderr go straight to their files, not through memory, so an
+      interrupted or timed-out rerun keeps what it had written. Repair R3 made this hold for stdout as well:
+      without it, a Python child holds stdout back in a buffer that a hard stop discards.
+    - **Provenance:** no new frozen function is used, so the records of A58 and A59 do not change. If one were needed,
+      the work would stop, because `audit/v06/provenance.py` lies outside the file boundary.
+  - **The authorization:** coding and fixture tests are approved. The commit needs its own approval after the tests
+    and an independent review.
+  - **After the independent review (author, 2026-12-08).** The first independent review accepted the change after
+    repairs: one major finding (F-1) and eight minor ones (F-2 to F-9).
+    - **F-1, major:** a Python child holds stdout that is redirected to a file in a buffer, so a hard stop at a timeout
+      lost what it had not flushed, against the text above. The repair is R3.
+    - **F-2, (a):** no operating-system mechanism for process trees (such as a Windows Job Object) is added for now.
+      The process checks of S6 carry the limit ("The S6 plan"). If a mechanism that starts subprocesses is ever added
+      to the reproduction path, F-2 is reopened, and protection at the operating-system level is considered.
+    - **F-3, (a):** the present exit codes are kept, as in the table of item 4, and each class of failure is tested
+      on its own.
+    - **R4–R8 accepted:** R4, an error stops the command; R5, the import only when needed; R6, the end of stderr in a
+      failure message decoded in both modes with the same encoding and line endings; R7, the path of the evidence on
+      stderr at an exception; R8, the test for the absence of deletion covers the whole path of the option.
+    - **R9, (a) (a separate decision of the author, 2026-12-08):** `--keep-dir` is accepted only with exactly one
+      reproduced file (item 4). The reason: with R3–R8, a call with several files would still have gone on to the next
+      file after a timeout, a failed rerun or a difference. That kept the old behaviour, but it was against the aim
+      that the keep mode never start a next job by itself. R9 narrows what is allowed instead of adding a new stop
+      logic. The classification of failures and the timeout stay as in F-3, and nothing changes without
+      `--keep-dir`.
+    - **A second, targeted independent review** checks only the repairs, R9 included, and these text corrections.
+    - **The order before the commit:** the repairs and the text corrections; the second independent review; the full
+      test suite on the final text and code; the integrity check of the five files; the author's commit decision.
 
 ## 10. Changes, drafts and repairs
 
@@ -2013,6 +2214,66 @@ The author also accepted the implementation conditions 1.1–1.4 and A–C, and 
 - a commit or a push;
 - the freeze, the salt and the certification run.
 
+**The S6 plan and the follow-up to part 3c-1 (author, 2026-12-08).** The author accepted the S6 plan (§9, "The S6 plan") with three decisions:
+- decision 1 (a): a `--keep-dir` option for the reproductions;
+- decision 2: the order counts, dry run, reproductions;
+- decision 3 (a): after a success, the next operation follows under the same approval; any deviation is a hard stop; nothing is chained automatically.
+
+The author added three conditions:
+- `all_at_least_two` = 0 is a blocking finding, never a warning;
+- a refresh of the stat cache in the truth-gate checkout's `.git/index` is recorded apart from a change of content;
+- `S6_RECORD.json` keeps the partial outputs of failed or interrupted operations.
+
+*The authorization.* Coding `--keep-dir` and its fixture tests within `audit/v06/prefreeze_check.py` and `tests/test_v06_prefreeze_*.py` (§9, "The follow-up to part 3c-1"). Still not approved:
+- the commit of that change;
+- the real development counts, the real dry run of the gate and the four reproductions;
+- the transfer of `DEV_COUNTS_F4.json`;
+- a push;
+- F3 and part 3c-2;
+- the freeze, the salt and the certification run.
+
+**The independent review of `--keep-dir` and the repairs (author, 2026-12-08).** At the author's choice (b), the change was reviewed independently before any commit (task `tesaron_v06_keepdir_review1`). The verdict: accept after repairs, with one major finding (F-1) and eight minor ones. The author decided:
+- F-2 (a): the limit on process trees is carried by the process checks of S6, with no operating-system mechanism for now;
+- F-3 (a): the present exit codes are kept and tested class by class;
+- the repairs R3–R8 are accepted;
+- a second independent review checks the repairs only (a);
+- in a separate decision, R9 (a): `--keep-dir` takes exactly one reproduced file, counted as given, and anything else is refused with exit code 2 before any child process or folder. The stop provisions of the keep mode and of the S6 orchestration are written apart, so the text gives no general stop guarantee of `prefreeze_check`;
+- the corrected basis of F-2, which leaves the decision unchanged: some modules of the static closure call `subprocess` or reach such calls, they are not called on the reproduction path as far as a reading of the calls shows, and this is not a proof at run time. As corrected after the second independent review (G-3): five modules call `subprocess` and three more reach them. The first statement wrongly counted nine, and wrongly said that no project module uses `multiprocessing` or `Popen`.
+
+The details are in §9, "The follow-up to part 3c-1", "After the independent review", and in "The S6 plan". *The authorization:* the repairs R3–R8 and R9 within the same four files of code and tests, the text corrections in this file, and the second independent review. Still not approved:
+- the commit, which waits for the independent reviews, the full test suite and the integrity check;
+- a push;
+- the real S6 operations;
+- the transfer of `DEV_COUNTS_F4.json`;
+- F3 and part 3c-2;
+- the freeze, the salt and the certification run.
+
+**The second independent review (2026-12-08; task `tesaron_v06_keepdir_review2`).** The verdict: accept after repairs.
+- R3–R8 and R9 are carried out and tested, and the behaviour without `--keep-dir` is unchanged.
+- Of the first review's findings, F-1, F-4, F-5, F-6, F-7, F-8 and F-9 are fixed. F-2 and F-3 were partly fixed until the corrections below.
+- **G-1 (major):** a repeated `--only` escaped the count of R9, because argparse replaces the list at each `--only`. The repair counts every name over all `--only` options, for the keep check only.
+- **G-2:** the evidence line named a folder even when this run had made none. The repair names only a folder made by this run.
+- **G-3 to G-5 (text):** the static evidence of F-2, the order and the exact means of the process check, and the statuses of an interruption and of `SystemExit`.
+- **G-6:** the scan for deletion is widened.
+
+The designer treated G-1, G-2 and G-6 as the completion of the approved R9, R7 and R8, and corrected the text.
+
+**The third independent review (author, 2026-12-13, (a); task `tesaron_v06_keepdir_review3`).** The author asked for it because G-1 had been major and the safety boundary of R9 had changed afterwards. Its scope was narrow: G-1, G-2 and G-6 in the code and G-3 to G-5 in the text, with no reopening of accepted findings and no general review of the architecture.
+- **The verdict:** accept after repairs, with six minor findings.
+  - G-2 and G-4 are accepted; G-1, G-3, G-5 and G-6 are partly accepted.
+  - The G-1 count is correct and refused before anything else, and the behaviour without `--keep-dir` is unchanged.
+- **The repairs:**
+  - **H-1:** the scan for deletion also reads the methods of classes and the comparison functions, and it excludes the one temporary directory of the mode without `--keep-dir` by its place, not by its text.
+  - **H-2:** a name that is not a reproduced file, such as `A,B`, is refused before any check in the keep mode. Before the repair, all the checks ran before the refusal when `--reproduce` was not given.
+  - **H-5:** the code's documentation of the exit statuses matches the table of §9.
+  - **H-3, H-4 and H-6 (text):**
+    - H-3, the callers in the static evidence;
+    - H-4, the sentence on the evidence line;
+    - H-6, the order of these entries.
+- **The designer's handling:** H-1, H-2 and H-5 are treated as the completion of the approved R8, R9 and F-3, and H-3, H-4 and H-6 as text corrections.
+- **A deviation of the review:** before making its copies, the reviewer ran `git status`, `git log` and `git remote` once in the read-only input clone, against its instructions. The `git status` rewrote that clone's `.git/index` with identical content: the bytes equal the task manifest, the index entries are unchanged, and nothing was staged against `cbe707d`. Only the file's time and its read-only attribute changed, and the designer restored the attribute. The reviewer also compared two task files with `git diff --no-index`, which only reads. No other input changed: all 15095 files equal the manifest.
+- **The commit now waits for:** the full test suite on the final text and code; the integrity check; the author's commit decision.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -2147,7 +2408,7 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|
 | A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
-| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the three classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else |
+| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the three classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else into the repository; with `--keep-dir PATH` (author, 2026-12-08, S6 decision 1 (a)) it keeps each reproduction's produced JSON, stdout and stderr in a new folder outside the repository, also on failure |
 | A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |
 | A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
 
@@ -2633,3 +2894,141 @@ This record covers the five tools of part 3c-1 and their fixture tests, as autho
   - the F3 instructions and part 3c-2;
   - then the smoke test, the blind review, the certification and the freeze.
 - **Version trace:** the id of the 3c-1 commit enters with the next approved commit.
+  - **Recorded afterwards:** part 3c-1 was committed locally as `cbe707d80d2d656695eee9da10b215f4b7f1fd63` with the
+    author's approval (2026-12-08). The commit holds exactly 14 files (13 new, 1 changed), +4531/−6, and its parent is
+    `84bbc09`. Before the commit, these were checked:
+    - HEAD was `84bbc09`;
+    - the staged set was exactly the 14 files;
+    - every staged blob, and afterwards every committed blob, equals the SHA-256 recorded before the approval;
+    - no `.pyc`, run, manifest, provenance or development-count file was staged;
+    - no frozen path changed: 115, 177 and 225 entries, byte-identical;
+    - no staged file holds a CR.
+
+    The earlier commits are unchanged. It was not pushed: `origin/main` remained `a309790`, four local commits
+    behind. This line enters with the next approved commit.
+
+### A.16 Implementation status of the follow-up to part 3c-1: keeping the reproduction's evidence (2026-12-08 to 2026-12-13)
+
+This record covers the option `--keep-dir` of the pre-freeze check, its fixture tests, and the repairs after three
+independent reviews. All of it was authorized by the author (§9, "The follow-up to part 3c-1" and "After the
+independent review"; §10). No real reproduction, no development count and no dry run of the gate took place.
+
+- **Implemented, in `audit/v06/prefreeze_check.py` (A58):**
+  - **The option:** `--keep-dir PATH`, valid only when the reproduction check runs.
+  - **One file per command (R9, G-1, H-2).** The names are counted over all `--only` options, an abbreviation
+    included, by the action `_OnlyAction` (`only_given`). The last list still wins without `--keep-dir`. These are
+    refused with exit code 2 before any check, any child process and any folder:
+    - no `--only`;
+    - several names, or a repeated name;
+    - a name that is not a reproduced file.
+  - **The path:**
+    - The path check is `audit.v06.devcounts.output_problem`, loaded only when the option is used, through
+      `_output_problem` (R5).
+    - The target is checked in `main` before any check, in `check_reproduce` before the rerun, and once more just
+      before `os.mkdir`, which never overwrites.
+    - A folder that cannot be resolved, created or checked again is an error: exit code 2, and the command stops (R4).
+  - **The evidence:**
+    - The folder holds `produced.json`, `stdout.txt` and `stderr.txt`, and it is the rerun's working directory.
+    - The child writes its stdout and stderr straight into the two files, which are opened with exclusive creation.
+    - The child's environment, a copy, also holds `PYTHONUNBUFFERED=1` (R3), so a timed-out child keeps what it had
+      written to stdout.
+    - Nothing is deleted in this mode.
+  - **Failures and exit codes, as in the table of §9 (F-3, G-5):**
+    - a caught `OSError` or `ValueError`: exit code 2;
+    - another `Exception`: a traceback and status 1;
+    - a `KeyboardInterrupt`: a traceback and the interrupt status;
+    - `SystemExit(n)`: status n;
+    - a difference or a timeout: a problem, exit code 1.
+
+    An exception stops the command.
+  - **The line on the evidence (R7, G-2).** It names only the folder that this run created, or says that it created
+    none. It goes to stdout after a success or a problem, and to stderr after an exception.
+  - **The end of stderr in a failure message** is decoded in both modes with the same encoding and line endings
+    (R6).
+  - **Without `--keep-dir`, nothing changes:**
+    - a temporary directory, deleted afterwards;
+    - the same messages, through the helper `_judge` that both modes use;
+    - the same exceptions.
+
+    `check_reproduce` and `run_checks` gained only keyword parameters.
+- **Unchanged:**
+  - the code: `compare_documents`, `strip_paths`, the three classification lists, `TIMEOUT`, the other five checks
+    and `write_provenance`;
+  - the tests pin the AST digests of `compare_documents` and `strip_paths`, taken from `cbe707d`;
+  - no new frozen function is used: A58 keeps its five provenance records, and the row-exact test holds;
+  - the validation inventories (`CLOSURE_FILES` 154, `GATE_CLOSURE_FILES` 107).
+- **P1:**
+  - **Statically:** the closure of `prefreeze_check` holds `audit.v06.devcounts`, because `import_closure` also reads
+    imports inside functions. It reaches no forbidden module.
+  - **At run time:** importing the tool loads neither `audit.v06.devcounts` nor `audit.v06.gate.common`. In fresh
+    processes, both paths, with `--keep-dir` and without it, load no forbidden module.
+- **The places where the tool writes,** an exact set in the tests:
+  - `write_provenance` (`open`), the one write into the repository;
+  - outside the repository, `_rerun_and_keep` (`os.mkdir`) and `run_in_fresh_interpreter` (`open` with `"xb"`).
+
+  The test for the absence of deletion reads every function and class method on the keep path, `compare_documents`
+  and `strip_paths` included. It counts every reference to a forbidden name, not only calls. It excludes the one
+  temporary directory of the mode without `--keep-dir` by its place. Self-tests show that it catches an addition to
+  each scanned function (R8, G-6, H-1).
+- **Files:**
+  - changed: `audit/v06/prefreeze_check.py`;
+  - changed: `tests/test_v06_prefreeze_boundary.py`, for the import inventory, the write sites, P1 on both paths and
+    a read-only test on the real repository;
+  - changed: `tests/test_v06_prefreeze_checks.py`, for one expectation: `run_checks` passes `keep_dir`;
+  - new: `tests/test_v06_prefreeze_keepdir.py`;
+  - and this file.
+- **The reviews and repairs:**
+  - **The designer's review of the first version.**
+    - R1: an unexpected exception is no longer recorded as a problem with the next file tried.
+    - R2: the absolute path is printed.
+  - **The first independent review** (task `tesaron_v06_keepdir_review1`). The verdict was "accept after repairs",
+    with F-1 major and F-2 to F-9 minor.
+    - The author decided F-2 (a), F-3 (a), the repairs R3–R8, a second review, and, separately, R9 (a).
+  - **The second independent review** (`tesaron_v06_keepdir_review2`). The verdict was "accept after repairs".
+    - R3–R8 and R9 are carried out, and F-1 and F-4 to F-9 are fixed.
+    - G-1 was major; G-2 to G-6 were minor.
+    - G-1, G-2 and G-6 were repaired as the completion of R9, R7 and R8; G-3 to G-5 corrected the text.
+  - **The third independent review** (`tesaron_v06_keepdir_review3`, the author's choice (a)). The verdict was
+    "accept after repairs", with six minor findings.
+    - G-2 and G-4 are accepted; G-1, G-3, G-5 and G-6 are partly accepted.
+    - H-1, H-2 and H-5 were repaired as the completion of R8, R9 and F-3; H-3, H-4 and H-6 corrected the text.
+    - No fourth review was held, because all six findings were minor.
+  - **For each review:**
+    - the inputs were read-only, and every input equalled its SHA-256 manifest afterwards;
+    - the reviewer's transcript was checked: no path outside the task folder, and writes only in `out/`;
+    - the third reviewer ran `git status`, `git log` and `git remote` once in the input clone, against its
+      instructions. Only the time and the read-only attribute of `.git/index` changed (§10).
+  - **The designer's errors, found by the reviews and corrected:**
+    - the first statement of the static evidence for F-2 (§9, "Recorded errors");
+    - the first description of R1, "exit code 2 for every exception", which held only for `OSError` and
+      `ValueError` (F-3, G-5).
+- **Test evidence:** the designer's runs of 53 modules on the final code: the 52 of A.15 and `test_v06_prefreeze_keepdir`.
+  - The run before this record was written gave 1477 tests: all passed, 5 skipped, the five of A.15. The run after it
+    is recorded with the commit.
+  - Against A.15: `prefreeze_keepdir` has 138 tests (new) and `prefreeze_boundary` 18 (was 14); the other counts
+    are unchanged (1335 + 4 + 138 = 1477).
+  - The earlier full runs are not closure evidence, because they were made before later repairs or text: an
+    unfinished run stopped when the author paused the work, and a run of 1405 tests after R1 and R2.
+- **No side effects:**
+  - Every writing test ran in a fixture repository or a temporary folder.
+  - On the real repository, these were unchanged before and after the full runs:
+    - HEAD `cbe707d` and the index digest;
+    - the status with ignored and untracked files;
+    - the 153 byte-code files that were there before;
+    - the ten files of `prereg/v06/`.
+- **Frozen files:** 115, 177 and 225 entries, byte-identical. No frozen path differs from `cbe707d`.
+- **Limits of this evidence:**
+  - no real reproduction took place;
+  - the file-symlink case is skipped on this machine;
+  - a `subst` drive was not tried, and its refusal rests on the `samefile` comparison of the shared function;
+  - the absence of a process tree on the reproduction path is a static reading of the calls, not a proof at run
+    time. The process checks of S6 carry it at run time;
+  - one platform only.
+- **Remaining:** each needs the author's approval:
+  - the commit of this follow-up;
+  - the final check of the S6 record layout and of its process checks;
+  - the batch approval of the real S6 operations;
+  - the transfer of the development counts;
+  - F3 and part 3c-2;
+  - the freeze, the salt and the certification.
+- **Version trace:** the id of this follow-up's commit enters with the next approved commit.

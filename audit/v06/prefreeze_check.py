@@ -1,12 +1,13 @@
 """Pre-freeze check of Tesaron v0.6 (PREREG_v0.6 section 9, "Part 3c-1", and Appendix A, A58): refuses unless the candidate working tree is the tree that the gate
 certified, that git tracks, that the status line describes, whose truth-free development JSONs reproduce and whose provenance table agrees with Appendix A.
 
-    py -B -m audit.v06.prefreeze_check [--gate] [--tracked] [--status] [--reproduce [--only FILE ...]] [--earlier] [--provenance] [--repo PATH]
+    py -B -m audit.v06.prefreeze_check [--gate] [--tracked] [--status] [--reproduce [--only FILE ...] | --reproduce --only FILE --keep-dir PATH] [--earlier] [--provenance] [--repo PATH]
     py -B -m audit.v06.prefreeze_check provenance --write [--repo PATH]
 
 Every check can be run alone; with no option all of them run (`--reproduce` is the long one, hours). It never commits, fetches or uses the network, and writes nothing
-into the repository except through the explicit subcommand `provenance --write`, which writes `prereg/v06/PROVENANCE_v0.6.json` and nothing else. Exit codes, as in
-v0.5: 0 every check that ran holds, 1 something differs, 2 a usage or I/O error.
+into the repository except through the explicit subcommand `provenance --write`, which writes `prereg/v06/PROVENANCE_v0.6.json` and nothing else (with `--keep-dir`
+the reproduction keeps its evidence, but in new folders outside the repository, never in it). Exit codes, as in v0.5: 0 every check that ran holds, 1 something
+differs, 2 a usage or I/O error.
 
 1. `--gate`: the file table of `audit/v06/gate/GATE_TOOL.json` equals `audit.prefreeze_check.gate_file_hashes` of the tree (the frozen definition, no filter added);
    part 3b's `lock.check_checkout` (the truth-gate checkout and the tag identity), `lock.check_certificate_fields` on `audit/v06/gate/h1.cert.json` and
@@ -21,7 +22,21 @@ v0.5: 0 every check that ran holds, 1 something differs, 2 a usage or I/O error.
 4. `--reproduce [--only FILE ...]`: the classification of the `.json` files directly in prereg/v06/ (REPRODUCED, SEALED, VOID; each file in exactly one list, a file
    in none or in two is a problem); the sealed files must exist and are never opened; the void file must exist with its pinned SHA-256 and is never reproduced; each
    selected reproduced file is rerun in a fresh interpreter (`-B`, `PYTHONDONTWRITEBYTECODE=1`, the repository as the only added import path, the working directory
-   and the output in a temporary directory outside the repository) and compared recursively and type-exactly, with no tolerance, ignoring only the listed full paths.
+   and the output in a temporary directory outside the repository, deleted afterwards) and compared recursively and type-exactly, with no tolerance, ignoring only the
+   listed full paths. With `--keep-dir PATH` (PREREG section 9, "Keeping the evidence") nothing is deleted: each selected file gets a new folder `PATH/<file name>/`, the
+   rerun's working directory, which holds `produced.json`, `stdout.txt` and `stderr.txt`. stdout and stderr go straight to their files while the rerun runs, so a failed,
+   timed-out or interrupted rerun leaves what it had produced; only in this mode the child runs with `PYTHONUNBUFFERED=1` (its stdout would otherwise sit in its own
+   buffer and be lost when it is killed; the parent's environment is not changed). Every target is checked before the first rerun starts with
+   `audit.v06.devcounts.output_problem` (outside the repository, the real parent resolved, `os.path.samefile`, an existing target refused; that module is loaded
+   only when this check runs, like `audit.v06.gate.certify` for `--gate`); a refusal is exit code 2 and nothing runs. `--keep-dir` is allowed with exactly one file, `--only FILE` once, counted over all the `--only` options of the command line
+   (a list of two, or the same file twice, or `--only A --only B`, or no `--only`, is a usage error, exit code 2, before any check, any child process and any folder), so that the evidence of one reproduction is kept per run. The comparison is the same. Outcomes, in both modes:
+   a caught OSError or ValueError (an I/O or usage error, also a target that appeared after the first check) is "cannot check: ...", exit code 2, and with `--keep-dir`
+   also a line on stderr; any other exception propagates (with `--keep-dir` after the same line) and no later file is tried: an `Exception` as a traceback and
+   interpreter exit status 1; a `KeyboardInterrupt` as a traceback and the interpreter's interrupt status (0xC000013A on Windows); a `SystemExit(n)` without a traceback and
+   with status n (for an integer n; `SystemExit(None)` gives 0). A name that is not one of the reproduced files is refused with `--keep-dir` before every check (exit code 2, "--keep-dir:
+   not a reproduced file: NAME"). A rerun that fails, differs or times out is a problem (exit code 1, "PRE-FREEZE CHECK FAILED"; the next file is still tried, as before). The line with
+   `--keep-dir`, on stdout after a success or a problem and on stderr after an exception, says "the evidence of the reproduction is kept in <the folder this run created>",
+   or "no evidence folder was created by this run": a folder that was there before is never reported as this run's evidence.
 5. `--earlier`: the v0.2, v0.3 and v0.5 manifests verify (the plain verification of `audit.freeze`).
 6. `--provenance`: the table of `audit.v06.provenance` agrees exactly with the (row, status) markers of Appendix A; each function is defined exactly once in its file
    (the AST, no import); the committed PROVENANCE_v0.6.json equals a fresh generation byte for byte; every frozen record's file has the hash it has in the latest
@@ -32,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import io
 import json
 import os
 import re
@@ -58,6 +74,7 @@ STATUS_LINE = ("**Status: FROZEN.** The manifest is `prereg/v06/FREEZE_v0.6.json
                "`prereg/v06/FREEZE_RECORD.md`. The drafts and their changes are listed in §10.")
 STATUS_HEAD_LINES = 12
 REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+KEEP_TAIL = 4000  # bytes of a kept stderr file that the failure message draws from
 TIMEOUT = 6 * 3600  # as wide as v0.5's DENSITY_TIMEOUT: the real reruns take hours
 
 IGNORED_RUNTIME = (("runtime_seconds",),)
@@ -231,13 +248,30 @@ def compare_documents(produced, committed, ignored) -> str | None:
     return first_difference(strip_paths(produced, paths), strip_paths(committed, paths))
 
 
-def run_in_fresh_interpreter(repo: Path, module: str, args, out: Path, cwd: Path) -> tuple:
+def run_in_fresh_interpreter(repo: Path, module: str, args, out: Path, cwd: Path, stdout_path=None, stderr_path=None) -> tuple:
     """(exit code, stderr) of `py -B -m module args --out out` in a new process: the repository is the only added import path, the working directory is `cwd`
-    (outside the repository), no byte code is written."""
+    (outside the repository), no byte code is written. With `stdout_path` and `stderr_path` (both or neither, else ValueError) the child writes straight into those new
+    files (exclusive creation, not through memory, so a timed-out or interrupted rerun leaves what it had written) and, only then, runs with `PYTHONUNBUFFERED=1` in its
+    own environment (a copy: `os.environ` is not changed). The returned stderr is the end of its file, decoded as `subprocess.run(text=True)` decodes it without the
+    files: with the default text encoding of this interpreter (`io.TextIOWrapper`'s default: the locale's, or UTF-8 in UTF-8 mode), but with `errors="replace"`, and
+    with CRLF and CR turned into LF."""
+    if (stdout_path is None) != (stderr_path is None):
+        raise ValueError("stdout_path and stderr_path are given together or not at all")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME")}
     env.update({"PYTHONPATH": str(Path(repo).resolve()), "PYTHONDONTWRITEBYTECODE": "1"})
-    res = subprocess.run([sys.executable, "-B", "-m", module, *args, "--out", str(out)], cwd=cwd, env=env, capture_output=True, text=True, timeout=TIMEOUT)
-    return res.returncode, res.stderr
+    argv = [sys.executable, "-B", "-m", module, *args, "--out", str(out)]
+    if stdout_path is None:
+        res = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=TIMEOUT)
+        return res.returncode, res.stderr
+    env["PYTHONUNBUFFERED"] = "1"
+    with open(stdout_path, "xb") as fh_out, open(stderr_path, "xb") as fh_err:
+        res = subprocess.run(argv, cwd=cwd, env=env, stdout=fh_out, stderr=fh_err, timeout=TIMEOUT)
+    with open(stderr_path, "rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, handle.tell() - KEEP_TAIL))
+        tail = handle.read()
+    text = tail.decode(io.TextIOWrapper(io.BytesIO()).encoding, errors="replace")
+    return res.returncode, re.sub(r"\r\n?", "\n", text)
 
 
 def classification_problems(repo: Path) -> list:
@@ -255,15 +289,91 @@ def classification_problems(repo: Path) -> list:
     return problems
 
 
-def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_fresh_interpreter) -> list:
+def _output_problem():
+    """`audit.v06.devcounts.output_problem`, the one implementation of the path check, loaded when it is needed (the module pulls in the development world path, which the
+    other checks do not use), as `check_gate` loads `audit.v06.gate.certify`."""
+    from audit.v06 import devcounts
+
+    return devcounts.output_problem
+
+
+def keep_dir_problems(repo: Path, keep_dir, names) -> list:
+    """Why a target folder `keep_dir/<name>` cannot be created, one string per refused name (empty if all can): `audit.v06.devcounts.output_problem` for each target
+    (imported, one implementation): `keep_dir` exists and is resolved with links followed, neither it nor an ancestor is the repository root by `os.path.samefile`,
+    the name is a plain file name, an existing target is refused."""
+    check = _output_problem()
+    problems = []
+    for name in names:
+        problem = check(Path(repo), Path(keep_dir) / name)
+        if problem is not None:
+            problems.append(f"{name}: {problem}")
+    return problems
+
+
+def _judge(name: str, committed_path: Path, out: Path, ignored, code: int, err: str, suffix: str = "") -> list:
+    """The verdict on one finished rerun, the same with and without `--keep-dir`: the exit code, then the comparison with the committed file."""
+    if code != 0:
+        return [f"{name}: the rerun failed (exit {code}): {(err or '').strip()[-200:]}{suffix}"]
+    try:
+        produced = json.loads(out.read_text(encoding="utf-8"))
+        committed = json.loads(committed_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"{name}: cannot read the JSON ({type(exc).__name__}){suffix}"]
+    diff = compare_documents(produced, committed, ignored)
+    if diff is not None:
+        return [f"{name}: the rerun differs from the committed file (first difference at {diff}){suffix}"]
+    return []
+
+
+def _rerun_and_keep(root: Path, keep_dir, name: str, module: str, args, ignored, committed_path: Path, starter, created=None) -> list:
+    """One reproduction that keeps its evidence: the new folder `keep_dir/<name>` (checked again, then created exclusively; an existing target is never touched) is the
+    rerun's working directory and holds `produced.json`, `stdout.txt` and `stderr.txt`; the child runs with `PYTHONUNBUFFERED=1` (see `run_in_fresh_interpreter`). Nothing
+    is deleted, whatever the outcome. As without `--keep-dir` a timeout is a problem, and a rerun that fails or differs is a problem; any exception of the starter
+    propagates (a program or I/O error, a KeyboardInterrupt) and the folder stays: no later file is tried. A keep folder that cannot be resolved or created (an OSError,
+    also an existing target) and a target that the second check refuses (a ValueError) are errors too, not problems: the command stops with "cannot check". `created`
+    (a list, or None) receives the folder at once when `os.mkdir` has made it, so that the caller reports only the evidence that this run produced."""
+    try:
+        parent = Path(keep_dir).resolve(strict=True)
+    except OSError as exc:
+        raise OSError(f"{name}: the keep folder {Path(keep_dir).absolute()} cannot be resolved ({type(exc).__name__}: {exc})") from exc
+    folder = parent / name
+    problem = _output_problem()(root, folder)  # again: a target may have appeared since the first check
+    if problem is not None:
+        raise ValueError(f"{name}: {problem}")
+    try:
+        os.mkdir(folder)
+    except OSError as exc:  # FileExistsError among them: an existing target is never touched
+        raise OSError(f"{name}: the target folder cannot be created ({type(exc).__name__}): {folder}") from exc
+    if created is not None:
+        created.append(folder)
+    suffix = f" (kept in {folder})"
+    out = folder / "produced.json"
+    try:
+        code, err = starter(root, module, args, out, folder, stdout_path=folder / "stdout.txt", stderr_path=folder / "stderr.txt")
+    except subprocess.TimeoutExpired:
+        return [f"{name}: the rerun did not finish within {TIMEOUT} s{suffix}"]
+    return _judge(name, committed_path, out, ignored, code, err, suffix)
+
+
+def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_fresh_interpreter, keep_dir=None, *, created=None) -> list:
     """Problems of the classification, the sealed and void files, and the reproduction of the selected reproduced files (all five if `only` is None). `starter(repo,
-    module, args, out, cwd)` is for tests. A selected file that is not in prereg/v06/ is a problem; a name that is not a reproduced file is a ValueError."""
+    module, args, out, cwd)` is for tests. A selected file that is not in prereg/v06/ is a problem; a name that is not a reproduced file is a ValueError.
+    `keep_dir` (a folder outside the repository; None: the temporary directory, deleted afterwards): only with exactly one selected file (`only` a list of one name, counted
+    as given, so the same name twice is two; otherwise a ValueError before anything else); the evidence of the rerun is kept in `keep_dir/<file name>/` and the starter also
+    gets `stdout_path` and `stderr_path`. The target is checked before the rerun, a ValueError if it is refused. `created` (a list, or None): receives the folder this call made."""
+    chosen = None if only is None else list(only)
+    if keep_dir is not None and (chosen is None or len(chosen) != 1):
+        raise ValueError("keep_dir needs exactly one file in `only`")
     root = Path(repo)
     known = [r[0] for r in REPRODUCED]
-    selected = known if only is None else list(only)
+    selected = known if chosen is None else chosen
     unknown = [n for n in selected if n not in known]
     if unknown:
         raise ValueError(f"not a reproduced file: {', '.join(unknown)}")
+    if keep_dir is not None:
+        refused = keep_dir_problems(root, keep_dir, selected)
+        if refused:
+            raise ValueError("; ".join(refused))
     problems = classification_problems(root)
     for name in SEALED:
         if not (root / STUDY_FOLDER / name).is_file():
@@ -281,6 +391,9 @@ def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_
         if not committed_path.is_file():
             problems.append(f"the selected file is missing: {STUDY_FOLDER}/{name}")
             continue
+        if keep_dir is not None:
+            problems += _rerun_and_keep(root, keep_dir, name, module, args, ignored, committed_path, starter, created)
+            continue
         with tempfile.TemporaryDirectory(prefix="prefreeze_repro_", dir=tmp_root) as folder:
             out = Path(folder) / "out.json"
             try:
@@ -288,18 +401,7 @@ def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_
             except subprocess.TimeoutExpired:
                 problems.append(f"{name}: the rerun did not finish within {TIMEOUT} s")
                 continue
-            if code != 0:
-                problems.append(f"{name}: the rerun failed (exit {code}): {(err or '').strip()[-200:]}")
-                continue
-            try:
-                produced = json.loads(out.read_text(encoding="utf-8"))
-                committed = json.loads(committed_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                problems.append(f"{name}: cannot read the JSON ({type(exc).__name__})")
-                continue
-            diff = compare_documents(produced, committed, ignored)
-            if diff is not None:
-                problems.append(f"{name}: the rerun differs from the committed file (first difference at {diff})")
+            problems += _judge(name, committed_path, out, ignored, code, err)
     return problems
 
 
@@ -442,7 +544,7 @@ def write_provenance(repo: Path = REPO) -> Path:
 CHECKS = ("gate", "tracked", "status", "reproduce", "earlier", "provenance")
 
 
-def run_checks(repo: Path, selected, only=None, tmp_root=None, starter=run_in_fresh_interpreter, log=print) -> list:
+def run_checks(repo: Path, selected, only=None, tmp_root=None, starter=run_in_fresh_interpreter, log=print, keep_dir=None, *, created=None) -> list:
     problems = []
     for name in CHECKS:
         if name not in selected:
@@ -456,7 +558,7 @@ def run_checks(repo: Path, selected, only=None, tmp_root=None, starter=run_in_fr
         elif name == "status":
             found = check_status(repo)
         elif name == "reproduce":
-            found = check_reproduce(repo, only, tmp_root, starter)
+            found = check_reproduce(repo, only, tmp_root, starter, keep_dir, created=created)
         elif name == "earlier":
             found = check_earlier(repo)
         else:
@@ -466,11 +568,29 @@ def run_checks(repo: Path, selected, only=None, tmp_root=None, starter=run_in_fr
     return problems
 
 
+class _OnlyAction(argparse.Action):
+    """`--only FILE ...` as before (the list of the last `--only` is `namespace.only`), and `namespace.only_given` the number of file names given in ALL the `--only`
+    options of the command line (and in an abbreviation of it): the count that `--keep-dir` is judged by."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        namespace.only = list(values)
+        namespace.only_given = getattr(namespace, "only_given", 0) + len(values)
+
+
+def evidence_line(created) -> str:
+    """The line that says where the evidence of THIS run is: the folder(s) it created, or that it created none (a folder that was there before is not this run's)."""
+    if created:
+        return "the evidence of the reproduction is kept in " + ", ".join(str(Path(folder).resolve()) for folder in created)
+    return "no evidence folder was created by this run"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="py -B -m audit.v06.prefreeze_check", description=__doc__.split("\n\n")[0])
     for name in CHECKS:
         ap.add_argument(f"--{name}", action="store_true", help=f"run only the {name} check (several may be combined)")
-    ap.add_argument("--only", nargs="+", metavar="FILE", help="with --reproduce: rerun only these reproduced files")
+    ap.add_argument("--only", nargs="+", metavar="FILE", action=_OnlyAction, help="with --reproduce: rerun only these reproduced files")
+    ap.set_defaults(only_given=0)
+    ap.add_argument("--keep-dir", metavar="PATH", help="with --reproduce --only FILE (exactly one file): keep the evidence of the rerun in the new folder PATH/<file>/ (outside the repository)")
     ap.add_argument("--repo", default=str(REPO), help="the repository (default: this one)")
     sub = ap.add_subparsers(dest="command")
     pv = sub.add_parser("provenance", help="the one write of this tool")
@@ -492,13 +612,36 @@ def main(argv=None) -> int:
     if args.only is not None and "reproduce" not in selected:
         print("--only needs --reproduce", file=sys.stderr)
         return 2
+    created = []
+    if args.keep_dir is not None:
+        if "reproduce" not in selected:
+            print("--keep-dir needs --reproduce", file=sys.stderr)
+            return 2
+        if args.only_given != 1:  # counted over all the `--only` options as given: the same file twice is two, `--only A --only B` is two
+            print("--keep-dir needs exactly one file with --only (one reproduction per run)", file=sys.stderr)
+            return 2
+        if args.only[0] not in [r[0] for r in REPRODUCED]:  # before every check, folder and child process; without --keep-dir the old ValueError path stays
+            print(f"--keep-dir: not a reproduced file: {args.only[0]}", file=sys.stderr)
+            return 2
+        refused = keep_dir_problems(repo, args.keep_dir, args.only)
+        if refused:  # before any check and any rerun: a refusal never comes after hours of computation
+            print("cannot keep the evidence: " + "; ".join(refused), file=sys.stderr)
+            return 2
     try:
-        problems = run_checks(repo, selected, args.only)
+        problems = run_checks(repo, selected, args.only, keep_dir=args.keep_dir, created=created)
     except (OSError, ValueError) as exc:
         print(f"cannot check: {type(exc).__name__}: {exc}", file=sys.stderr)
+        if args.keep_dir is not None:
+            print(evidence_line(created), file=sys.stderr)
         return 2
+    except BaseException:
+        if args.keep_dir is not None:
+            print(evidence_line(created), file=sys.stderr, flush=True)
+        raise
     for p in problems:
         print(p)
+    if args.keep_dir is not None:
+        print(evidence_line(created))
     print("PRE-FREEZE CHECK FAILED" if problems else "PRE-FREEZE CHECK OK")
     return 1 if problems else 0
 
