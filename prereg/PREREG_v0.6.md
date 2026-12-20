@@ -1883,6 +1883,960 @@ derived from these numbers. The binomial model assumes independent attempts with
             The second independent review found both errors. The conclusion stands on the corrected count.
         - **Reopening:** if a mechanism that starts subprocesses is added to the reproduction path, F-2 is reopened,
           and a protection at the operating-system level, such as a Windows Job Object, is considered.
+      - **The S6 harness (designer's proposal, 2026-12-13, revised after the author's review of the same day;
+        approved by the author on 2026-12-13 at the level of content, with the binding implementation rules below).**
+        - **What was approved:** the architecture, K1–K4 (a), PowerShell 5.1 for the command lines, and K5 within its
+          limits.
+        - **What the approval rests on:** the designer's account. It is not a line-by-line review of this text.
+        - **What it does not grant:** the real S6 operations.
+
+        The harness records, orders and compares. It never writes into, deletes or changes the evidence of an
+        operation.
+        - **Commands:** `s6 baseline`, `s6 launch OP`, `s6 close OP`, `s6 decide --file DECISION` and `s6 verify`.
+          Each runs one step. None starts an operation other than the one named, and none starts the next.
+        - **The tools (K1 (a)).**
+          - They live outside the repository, in `E:\Claude Projects\Tesaron_s6_tools\`, with their tests.
+          - `baseline` copies the sources and the tests, with their SHA-256, into the evidence area
+            (`00_baseline\tools\`). Every later command runs from that copy, checks its files against those hashes
+            before it does anything, and otherwise refuses. `verify` makes the same check; being read-only, it
+            reports a difference as a problem and writes nothing (S-9, 2026-12-14).
+          - **The archive root (S-3, 2026-12-14):** every command resolves the archive root once (for `baseline`, after
+            creating it) and builds every path from the resolved form. The baseline records both the typed and the
+            resolved form; a later command that changes the archive refuses without changing anything if its
+            resolved root differs. `verify` only reports such a difference and goes on, since reading a moved or
+            copied archive is a legitimate use. The child gets only resolved, absolute paths.
+          - **The interpreter (S-10, 2026-12-14):** `baseline` and `launch` refuse unless the running interpreter is
+            CPython 3.14.2 outside a virtual environment; `launch` also refuses unless it is the executable recorded
+            at the baseline. A virtual environment's `python.exe` is a redirector that would start the real
+            interpreter as a grandchild, outside the identities of "The launch".
+          - Dependencies:
+            - the Python standard library with `ctypes`. From kernel32: process and thread snapshots, process times,
+              process and thread handles, `ResumeThread`, `TerminateProcess` and `CreateFileW`;
+            - for command lines, Windows PowerShell 5.1 with `Get-CimInstance Win32_Process` ("Command lines",
+              below).
+
+            Their versions are recorded.
+        - **Two areas of the archive** `E:\Claude Projects\Tesaron_arsiv\<date>_s6\`:
+          - **The evidence area:**
+            - its folders: `00_baseline\` and one folder per operation, from `01_devcounts\` and `02_dryrun\` to
+              `03a_…`–`03d_…`. Each reproduction folder has `keep\` for `--keep-dir`;
+            - its content: the outputs, stdout and stderr, the process samples and the snapshots;
+            - its protection: when an operation is closed, each of its files gets the read-only attribute. On
+              Windows that attribute protects files, not folders. The protection that counts is that the SHA-256 of
+              every file is in the event log.
+          - **The control area** `control\`:
+            - `S6_EVENTS.jsonl`, to which events are only appended;
+            - `S6_RECORD.json`, derived from it and rewritten, atomically, after each command;
+            - `errors\`, for the error reports that cannot go into the log;
+            - a lock file, held while a command runs.
+        - **The event log (K2 (a)).**
+          - **The format:** one event per line, as canonical JSON with the fields `seq`, `time_utc`, `op`, `kind`,
+            `data` and `prev_sha256`. Canonical means:
+            - UTF-8 without a BOM, and ASCII only;
+            - sorted keys, no whitespace between tokens, and one LF at the end of the line;
+            - no duplicate keys, no `NaN` or `Infinity`, and no floats at all. Durations are integer nanoseconds of
+              the monotonic clock; times are UTC strings with microseconds.
+          - **The chain:** `seq` starts at 1 and rises by one, with no gap and no repeat. `prev_sha256` is the SHA-256
+            of the previous line's bytes, its LF included; for the first event it is 64 zeros.
+          - **Appending:** each command verifies the whole chain before it appends. A line is appended, flushed and
+            synced before the command goes on.
+          - **A damaged log:** a broken chain, or a last line that lacks its LF or does not parse, makes every
+            command refuse with exit code 2 without appending anything. Nothing is cut off or repaired.
+            - Every command that changes the archive writes the error to `control\errors\` and to stderr. The same
+              holds when such a command cannot append an event or write a file while it works: a report, exit code 2,
+              no traceback (S-6, 2026-12-14). If `launch` can no longer write the log while its child runs, it ends
+              the child and every recorded descendant that still lives, parents first, through the handles it holds
+              or by identity checked again, since nothing more of its supervision could be recorded; the report
+              lists each identity and the outcome. No other process is ended. A failed process snapshot is recorded
+              as an observation problem, and supervision goes on.
+            - `verify` is read-only and writes nothing into the archive: it does not change an event, does not
+              write to `control\errors\`, and does not cut off or repair the log. It writes the explanation to stderr
+              and exits with code 2 (author, 2026-12-14, question 4).
+          - **What the chain does:** it makes a later change to the log detectable. It does not stop someone who
+            changes the whole archive from computing a new chain. It is a log that its hashes make verifiable, not a
+            protection against tampering.
+          - **The record:** `S6_RECORD.json` (UTF-8, sorted keys, two-space indent, a final LF) is derived
+            deterministically from the log. `verify` derives it again and compares the bytes.
+          - **The files of the operations (T-3, 2026-12-14):** for every operation with a `hashed` event, whether or
+            not its archive is complete, `verify` checks each file against its recorded SHA-256 (from `hashed`,
+            `hashed_extra` and `snapshot_after`), and that it is read-only if a successful `readonly` was recorded
+            after the event that recorded it (round eleven, Y-5; for an operation with `archive_complete`, every
+            file is read-only).
+        - **The launch, with no unrecorded window.**
+          1. `launch` checks its preconditions (below), takes the snapshot before, and appends `launch_intent`.
+          2. It creates the child suspended (`CREATE_SUSPENDED`), directly with the resolved `python.exe`, not
+             through `py`.
+          3. It reads the child's identity and command line and appends `launched`.
+          4. Only then does it resume the child's thread.
+          5. If `launched` cannot be written, the child is never resumed. It is terminated, and the failure is
+             reported as for a damaged log.
+          - **What `launch_intent` holds (binding rule A, author, 2026-12-13):**
+            - its readable `time_utc` and the same moment as a 64-bit Windows FILETIME, in 100-nanosecond units;
+            - the raw command-line string exactly as it is passed to `CreateProcessW` (not an argument list);
+            - `lpApplicationName`, the working directory and the environment, in separate fields. How the
+              environment is recorded is set in "The environment" below (author, 2026-12-14, question 3);
+            - the launcher's own identity, the outer limit and the operation's `launch_id`.
+          - **Resuming:** `ResumeThread` counts as successful only if the previous suspend count it returns is
+            exactly 1. A count of 0, or one greater than 1, is not the expected transition: the launch is not
+            successful, and the child is terminated.
+          - **The `launch_id` (binding rule B, author, 2026-12-13):**
+            - every launch gets a unique `launch_id` (a random 128-bit value, in hexadecimal);
+            - it travels in the child's observable command line as the interpreter option `-X s6_launch_id=<id>`.
+              CPython keeps such an option in `sys._xoptions`; it does not enter the target module's `sys.argv` and
+              changes nothing that it computes;
+            - the designer checked on 2026-12-13 that Python 3.14.2 accepts the option silently, also under
+              `-W error`, with `-m`. A wrapper is not needed. If it ever were, a wrapper would remove the identifier
+              before the target's argv, as the author allowed;
+            - this is an interface of CPython: `sys._xoptions` belongs to CPython, not to the language. The harness
+              relies on it for the pinned CPython 3.14.2 only (recorded at the author's request, 2026-12-14).
+
+          Three cases of an unexpected end:
+          - **The launcher ends unexpectedly:** the outer limit is no longer enforced. `close` never reads a missing
+            `ended` as a success; the operation is at most "interrupted".
+          - **It ends before `launch_intent` is durable (S-1, author, 2026-12-14, (a)).** The folder and
+            `snapshot_before` may exist, but under rule C no child was created. `close OP` accepts this case only if
+            OP is exactly the operation that `launch` would accept now. It records `launch_interrupted`, runs the
+            process check (with no recorded identity, the folder searched in command lines, and the stream files
+            probed only if they exist), hashes the files, makes them read-only (`readonly`), records the verdict
+            "interrupted", stops the sequence, and records `archive_complete`, in this order. There is no snapshot
+            after and no success condition: the operation never ran. If the process check still fails after the
+            termination rule, the verdict is "deviation" and there is no `archive_complete`.
+            - Like `launch_intent`, the start of this close (its `close_started`) and the event `launch_interrupted`
+              consume the decision that allowed the launch: under a continuation, the operation continued past counts
+              as skipped (T-1, 2026-12-14). Otherwise the next decision would name that operation again, whose folder
+              exists, and no command could go on. The start of the close is enough, so that a close interrupted
+              between `close_started` and `launch_interrupted` leaves no such dead end either (found by the designer
+              while preparing the third review).
+            - This case is not the same as an end WHILE `launch_intent` is written. A partial last line is a damaged
+              log ("The event log"): every command refuses, nothing is repaired, and no recovery is tried.
+          - **It ends between `launch_intent` and `launched`.** `close` recovers the child only if exactly one process
+            meets all of these together:
+            1. its command line holds the `launch_id` exactly;
+            2. its raw command line equals the recorded one;
+            3. its creation time, a FILETIME from `GetProcessTimes`, is later than the FILETIME of `launch_intent`.
+
+            Such a process is recorded as (PID, creation time) in a distinct event, `recovered_suspended_child`.
+            Under rule C it was never resumed: it has not run and cannot end by itself, so waiting for it serves
+            nothing. As an explicit exception to the waiting of the termination rule (author, 2026-12-14,
+            question 2 (a)), `close` at once:
+            1. checks that identity again and ends only it with `TerminateProcess`, with no waiting period.
+               `ResumeThread` is never called on it;
+            2. confirms from the process table that the identity no longer lives;
+            3. then runs the process check as usual.
+
+            This launch is not successful. With no `ended`, its verdict is "interrupted". If the identity cannot be
+            ended, or still lives, it stays a recorded identity: the process check fails and the usual path follows
+            (a permanent deviation, the termination rule, the repeated check).
+
+            If no process qualifies, or more than one does, nothing is ended on a guess: the recovery is recorded as
+            an unresolved deviation, and the archive is not completed. The recovery is also unresolved, with nothing
+            ended, if a process that matches cannot be opened or verified, or if a process with a null or empty
+            command line was created after `launch_intent` and has the launcher as its parent: either could be the
+            child (S-8, 2026-12-14).
+        - **Process identity:**
+          - a process is the pair (PID, creation time), the time from `GetProcessTimes`, because Windows reuses PIDs;
+          - every edge of the recorded tree joins two such identities. A process is recorded as a descendant only if
+            its parent PID belongs to a recorded identity that is alive at the sample and was created before it. A
+            parent PID alone never makes an edge.
+          - **A PID reused between the snapshot and the reading of the creation time (S-5, 2026-12-14):** a candidate
+            created later than a FILETIME taken right after the snapshot is not the snapshot's process; and when its
+            CIM row exists, its `ParentProcessId` must equal the recorded parent's PID. A candidate that fails either
+            is rejected: it is never recorded as an identity and never ended.
+          - **Handles held from discovery (S-2, author, 2026-12-14):** when `launch` discovers a descendant, it opens a
+            handle to it (with `SYNCHRONIZE`), checks the creation time with `GetProcessTimes`, and holds the handle
+            until the process is seen to have ended, or the command ends. A process object stays signalled after the
+            process ends, so the handle tells whether that very process has ended; a PID opened again later could
+            already be another process. `close`, a separate process, opens by identity (PID and creation time).
+        - **Sampling:** a process snapshot (`CreateToolhelp32Snapshot`) every 2 s while the child runs.
+          - Two-second process snapshots do not guarantee that every descendant is observed.
+          - A process that starts and ends between two samples may be missed. It may leave descendants whose
+            ancestry cannot be reconstructed from the recorded observations.
+          - The process check therefore does not guarantee a complete process tree.
+        - **Command lines (author, 2026-12-13, (a)):** read with `Get-CimInstance Win32_Process` in Windows
+          PowerShell 5.1, a recorded external dependency.
+          - **The call:**
+            - the path and full version of `powershell.exe` are recorded;
+            - it runs with `-NoProfile -NonInteractive`;
+            - the query asks only for `ProcessId`, `ParentProcessId`, `CreationDate` and `CommandLine`
+              (`-Property`, so that WMI selects only these fields; S-7, 2026-12-14);
+            - the result comes back structured, as JSON in UTF-8, with `CreationDate` as a FILETIME integer. A table
+              view is never parsed.
+            - A row is joined to a process identity by its PID and by the creation time, to the microsecond, which is
+              the precision of `CreationDate`.
+          - **A failed query:** a non-zero exit, output that does not parse, or a missing field. The process check
+            fails: "not determined" counts as failed.
+          - **An empty `CommandLine`:** Microsoft defines the value as present "when applicable", so null or empty
+            does not always mean that the query failed. The rule:
+            - for a recorded identity of S6, or a candidate for recovery, it makes the process check fail;
+            - for any other process, the value is recorded as null, never dropped silently. Such a process cannot
+              name the folder, and it does not by itself make the check fail.
+          - **A missing row for a recorded identity (S-2, author, 2026-12-14, (a) with conditions).** A short-lived
+            descendant can be seen by one sample and end before its command line is read; the dry run's version lock,
+            for one, runs several short `git` processes.
+
+            | The state | The record and the result |
+            |---|---|
+            | no CIM row; a handle of the same identity shows that it has ended | `command_line: null`, `ended_before_read: true`; not a failure of the check |
+            | the PID now belongs to another process (its creation time differs), or the PID is gone | the recorded process has ended (`ended_before_read: true`); the new process is never ended |
+            | the process still lives, and its command line cannot be read | the check fails |
+            | the handle cannot be opened, or the state cannot be determined | an unresolved observation; the check fails |
+            | the whole CIM query fails | an observation error; that query never counts as a successful check |
+        - **The stream files:** the check opens each stream file of the operation with `CreateFileW`, access
+          `GENERIC_READ`, share mode 0 and `OPEN_EXISTING`.
+          - Success: at that moment no other handle to the file is open.
+          - `ERROR_SHARING_VIOLATION` (32): a handle is open, and the check fails.
+          - Any other error, such as access denied or file not found: the observation failed, and the check fails.
+
+          This checks how these files are shared; it is not an inventory of kernel handles.
+        - **The order in `close`** (the order of the read-only step and the verdict changed by the author on
+          2026-12-14, S-4 (a)):
+          1. The process check, with the three identifiers of "The processes of a reproduction".
+          2. If it passes at the first attempt, in this order:
+             - the hashes of every file of the operation (`hashed`);
+             - the snapshot after, and its difference from the snapshot before (`snapshot_after`). It comes before
+               the success conditions, because the condition "the content snapshot unchanged" uses the difference;
+             - the success conditions (`conditions`). The verdict is now computed in memory only, not recorded;
+             - the read-only attribute, set idempotently (a file already read-only is fine, and every file is
+               checked afterwards), then the event `readonly`, which records success or failure;
+             - the event `verdict`. If the read-only step failed, it is "deviation", with the cause "an error while
+               archiving (read-only)" at priority 1;
+             - for a verdict other than "success", `sequence_stopped`, before `archive_complete`;
+             - `archive_complete`, only if the read-only step succeeded and nothing else stands against it.
+
+             - `close_ended`, last.
+
+             So an interruption at any point before `close_ended` leaves a close that has not finished, handled
+             below as an interrupted close; it can never produce an `archive_complete` afterwards.
+          3. If it fails at the first attempt:
+             - a permanent deviation is recorded first (`deviation_recorded`);
+             - the termination rule applies;
+             - if the repeated check passes, step 2 follows, but the verdict is "deviation";
+             - if it fails again, no hash is taken, no read-only attribute is set and there is no
+               `archive_complete`. The sequence is stopped and the author is told, because a process may still be
+               writing.
+        - **What the repeated check judges (S-2, author, 2026-12-14).**
+          - The first check fails if any observation failed while the operation ran, a past failed query included;
+            that failure is a permanent cause of a deviation and is never erased.
+          - The repeated check, after the termination rule, judges only the present state, which the termination
+            rule can change:
+            - a new, successful, full CIM query, searched for the folder in every command line;
+            - a process snapshot that the check takes itself, and no failed snapshot in the termination rule of the
+              same command: the sample after the terminations is the only way to find descendants started just
+              before a process was ended (T-2, 2026-12-14);
+            - no recorded identity alive, by handle and identity;
+            - the stream files free.
+
+            (A live recorded identity whose command line cannot be read fails the sampling and the first check; in
+            the repeated check no recorded identity may live at all.)
+          - If a whole CIM query failed and the handle shows that the process has ended, both are recorded: the
+            record gets `ended_before_read: true`, and the failed query stays an observation error that makes the
+            first check fail.
+          - A past observation failure therefore does not block archiving once a later, complete check shows that no
+            process can still write. If that last CIM query also fails, or the process table cannot be read
+            reliably, there is no `archive_complete`.
+        - **A `close` after an interruption, and a repeated `close` (S-1, author, 2026-12-14, (a)).**
+          - **The end of a close (T-5, 2026-12-14):** every close that finishes, on every path, records `close_ended`
+            as its very last event, after `archive_complete` where there is one. A close is finished exactly when a
+            `close_ended` follows its `close_started`. (Before, the end was read from `sequence_stopped`, which a
+            close does not write again when the launcher had already stopped the sequence.)
+            - A second or later close (an interrupted or a repeated close) that itself ended without `close_ended`
+              is recorded: the next close notes it as `previous_close_interrupted` in its first event. Its own
+              steps are idempotent, so nothing is lost (V-2, 2026-12-14).
+            - The one exception: a close that ended between `archive_complete` and `close_ended` has archived
+              everything. A later `close` refuses as for a closed archive, and notes `close_ended_missing` in its
+              refusal; the missing `close_ended` only shows that the command ended after archiving (V-3,
+              2026-12-14).
+          - **The close was interrupted:** `close_started` exists without a later `close_ended`. The completion of
+            the close cannot be assumed, so the new `close`:
+            1. records `close_interrupted`;
+            2. tries rule B again if the child was never launched and no recovery was resolved. If a child was
+               recovered but its end was not confirmed, it is ended at once, as rule B requires, not under the
+               waiting of the termination rule (U-3, 2026-12-14);
+            3. runs the process check, the termination rule and the repeated check, as above;
+            4. if the last check passes: hashes the files if they are not hashed yet; records in `hashed_extra` the
+               SHA-256 of every file that no recorded hash covers, such as a `snapshot_after.json` written just
+               before an interruption (T-3, 2026-12-14); and sets the read-only attribute idempotently, with the
+               event `readonly`;
+            5. records the verdict "deviation", with the cause "the close was interrupted" at priority 1, unless a
+               verdict was recorded before; a verdict is never written twice;
+            6. stops the sequence.
+
+            There is never an `archive_complete` on this path, so a continuation is refused; only a rerun or a stop
+            can be decided.
+          - **A repeated close:** a close that ended (`close_ended`) without `archive_complete` (a repeated check
+            that failed, an unresolved recovery, an error while archiving) can be run again. It records
+            `close_repeated`, tries rule B again under the same condition (with the immediate end of a recovered
+            child), and runs the process check, the termination rule and the repeated check. If the last check
+            passes, it hashes the files if needed, records `hashed_extra` for any file not covered, and sets the
+            read-only attribute. It writes no verdict and no `archive_complete`. Its only purpose is to
+            re-establish that no process can still write, and to protect the evidence.
+          - **A resumed evaluation (author, 2026-12-15, K2 (a); round ten).** A normal close whose evaluation of
+            the 01 gate could not run (`gate_check_failed`) has recorded the hashes and the snapshot after, but no
+            `conditions`, no verdict and no `archive_complete`; it has set the read-only attribute and ended with
+            `close_ended`. The next `close` of that attempt:
+            1. records `close_resumed`, which begins a close as `close_started` does: if it is interrupted, the
+               close after it is an interrupted close, as above;
+            2. runs the process check, the termination rule and the repeated check, as in a normal close;
+            3. records `hashed_extra` for any file that no recorded hash covers;
+            4. compares the repository with the attempt's snapshot before, the state of the launch ("The repository
+               before an evaluation of the gate"; round eleven compared with the snapshot after, round twelve with
+               the snapshot before); if it cannot, or if they differ, step 6 follows with no evaluation;
+            5. evaluates the success conditions again, with the difference of the snapshots that the first close
+               recorded. The snapshot after is not taken again, and no evidence is produced again. Before the
+               result is recorded, the repository is compared with the snapshot before once more (rule 7 of "The
+               repository before an evaluation of the gate"); a difference leads to step 6;
+            6. if the mechanism fails again: `gate_check_failed`, the read-only attribute, `close_ended`, exit code
+               1. It can be tried again;
+            7. otherwise it ends as a normal close from the conditions on: `conditions`, the read-only attribute,
+               the verdict, `sequence_stopped` when it applies, `archive_complete`.
+
+            The same path follows a first close whose snapshot after differed from the snapshot before: the gate
+            was not evaluated there, and (G) evaluates once the repository is back in the state of the launch, with
+            a verdict that keeps the deviation of the first close. After a decision to stop, the resumed evaluation
+            is not chosen: the `close` is a repeated close ("A stop while an evaluation is pending").
+          - **A closed archive:** a `close` after `archive_complete` refuses.
+          - **An operation that never had `launch_intent`:** its `close` also records `close_started`, so a second
+            `close` of it follows the two paths above. For it, rule B is never tried (there was no intent) and there
+            is no recorded identity: the process check searches the folder in command lines and probes the stream
+            files only if they exist.
+          - **The limit of recovery:** all of this needs a valid event chain. With a damaged log, for instance a
+            partial line left while `launch_intent` or `close_interrupted` was written, every command refuses and
+            reports ("The event log"); nothing is repaired, no recovery is tried, and the archive is not completed.
+        - **The verdict (author, 2026-12-14, question 5).** When several causes meet in one operation, the first row
+          that applies gives the one verdict:
+
+          | Priority | Cause | Verdict |
+          |---|---|---|
+          | 1 | the process check failed at the first attempt (and, under the rules above, a recovery that stays unresolved, a failed launch, an error while archiving, or an interrupted close) | deviation |
+          | 2 | no `ended`, or the outer limit reached | interrupted |
+          | 3 | a success condition does not hold | deviation |
+          | 4 | none of these | success |
+
+          - Every cause that applies is recorded separately in the verdict's `reasons`, in this order, not only the
+            one that gives the verdict.
+          - A first process check that failed keeps the verdict at "deviation" even when the repeated check passes:
+            a later clean-up does not undo what the first check found.
+        - **The termination rule,** one rule for the outer limit and for a failed process check.
+          1. The trigger is recorded: the outer limit of the child's run time reached in `launch`, or a failed process
+             check in `close`.
+          2. At most three rounds follow, each in two steps:
+             - the rule waits up to 5 minutes on the monotonic clock, checking every 10 s, for the recorded processes
+               to end by themselves;
+             - it ends with `TerminateProcess` the recorded identities that remain (and a child recovered as in "The
+               launch"), parents before their descendants. Then it samples again for new recorded descendants.
+          3. The rounds stop as soon as no recorded process remains.
+          4. Then `close` repeats the process check.
+
+          The waiting is therefore at most 15 minutes in all. The time of the termination calls and of the checks is
+          added to it. A process is never ended unless it is a recorded identity, or a child recovered under rule B.
+        - **The outer limits (K4 (a)):**
+          - they cover the child's run time, from its resumption to its end, on the monotonic clock: 2 hours for the
+            development counts, 1 hour for the dry run, and 7 hours for each reproduction, above the tool's own
+            6 hours;
+          - they are administrative upper limits fixed in advance, not measured run times;
+          - the work of `close` lies outside them. Its only waiting is the 5 minutes of the termination rule, and the
+            short bounded wait (10 s) for a recovered suspended child to vanish after `TerminateProcess`.
+        - **The environment (K3 (a)):**
+          - the child's environment is a copy: the parent's environment without `PYTHONPATH`, `PYTHONSTARTUP` and
+            `PYTHONHOME`, plus `PYTHONPATH` set to the repository, `PYTHONDONTWRITEBYTECODE=1` and
+            `PYTHONUNBUFFERED=1`;
+          - the harness's own environment is not changed, and the difference is recorded in `launch_intent`;
+          - unbuffered output does not change what the operations compute, but it may change their timing. Timing
+            enters no compared value: `runtime_seconds` is the one ignored path.
+          - **How the environment is recorded (author, 2026-12-14, question 3 (a), with an allowlist of exact
+            names):** the environment may hold secrets, also inherited from the session, and the archive may one
+            day be shared. The child's environment itself does not change; only its record does.
+            - `launch_intent` holds the names of all variables of the child's environment.
+            - A value is in plain text only for:
+              - the variables the harness sets (`PYTHONPATH`, `PYTHONDONTWRITEBYTECODE`, `PYTHONUNBUFFERED`), with
+                the harness's own values;
+              - a fixed list of exact names: `PYTHONHASHSEED`, `PYTHONUTF8`, `PYTHONIOENCODING`, `PYTHONWARNINGS`,
+                `PYTHONOPTIMIZE`, `PYTHONSAFEPATH`, `PYTHONNOUSERSITE`, `PYTHONDEVMODE`, `PYTHONINTMAXSTRDIGITS`,
+                `PYTHONMALLOC`, `PYTHON_GIL`, `PYTHON_JIT`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`,
+                `MKL_NUM_THREADS`, `NUMEXPR_NUM_THREADS`, `NUMBER_OF_PROCESSORS` and `PROCESSOR_ARCHITECTURE`.
+                Their values are flags or numbers that can change how Python or the numerical libraries behave;
+                they are not paths or identities (list chosen by the designer within the author's rule). A name
+                matches only as a whole name, compared in upper case as Windows does; there are no prefixes and no
+                patterns (the author rejected `PYTHON*`).
+            - Every other value is recorded only as the SHA-256 of its bytes in UTF-8, unchanged: no trimming, no
+              change of case, no normalisation (a value that is not valid Unicode, a lone surrogate, is encoded code
+              unit by code unit, as Python's `surrogatepass` does, so that no value is refused or altered). This
+              includes `PATH`, `TEMP`, `TMP` and `TRUTH_GATE_DIR`, which can reveal user names or private folders;
+              each could be added to the list only by a separate decision.
+            - A variable that the harness removes, and an inherited value that a variable set by the harness
+              replaces, are recorded the same way, by SHA-256 only.
+            - **The hash is a fingerprint, not a protection of privacy.** It shows whether two values are equal and
+              whether a value changed. A value with few possible forms can be guessed from its hash.
+            - The raw environment reaches no other place: not the command files, the event log, the record,
+              `control\errors\`, or stdout and stderr.
+        - **The snapshot** (taken before and after each operation).
+          - **Content**, where any change is a deviation:
+            - in the repository: the SHA-256 of every file outside `.git`, whether tracked, untracked or ignored;
+              the bytes of `.git/index`; HEAD and the refs; `git ls-files -s`; the status, with ignored and untracked
+              files, caches off and `GIT_OPTIONAL_LOCKS=0`; and the verification of the earlier manifests
+              (115/177/225);
+            - in the truth-gate checkout: the SHA-256 of every file outside `.git`; HEAD; `git ls-files -s`; the
+              status; and the three identity checks of the tag.
+          - **Metadata, recorded apart:** the bytes, size and time of the truth-gate checkout's `.git/index`. A change
+            is allowed only during the dry run, whose version lock runs `git status` there. Elsewhere it is a
+            deviation.
+          - **Size, on 2026-12-13:** about 25,400 files and 50 MB in the repository outside `.git`, and about 6,100
+            files and 135 MB in the checkout.
+        - **Preconditions of `launch`:** each failure is refused with exit code 2 and the event `launch_refused`.
+          With a damaged log the refusal is not appended ("The event log").
+          - the baseline is missing;
+          - the previous operation is not closed with "success" and `archive_complete`, unless a continuation
+            allows the launch ("After a deviation");
+          - the sequence is stopped;
+          - the operation's folder exists;
+          - the tools differ from their copy;
+          - the interpreter is not the one of "The tools" (S-10);
+          - under a rerun or a continuation: the last process check of the stopped operation's last attempt did not
+            pass, or there was none (S-1, the author's limit, 2026-12-14). A decision alone does not start a new
+            operation while a process of the old one might still write into its evidence. The way forward is to
+            run `close` on the old operation again ("A repeated close"), until a check passes. Under a decision, the
+            refusals are reported in this order: the blocking finding, then the conditions of a complete result in
+            the order of their table ("After a deviation"), a missing `archive_complete` for a continuation, then
+            this limit. The `close` of an operation whose launch ended before `launch_intent` is
+            not subject to this limit: it starts no process;
+          - the files of the archive differ from their recorded hashes (`evidence_changed`, below);
+          - an evaluation of the 01 gate is pending (`gate_evaluation_pending`: "When the check itself cannot run").
+          - **The integrity of the archive (author, 2026-12-15, K3; X-2 of the fifth review).** `launch`, `close`
+            and `decide` each make, under the lock and before anything else of their own, the check of the evidence
+            that `verify` makes for every operation: each file that `hashed`, `hashed_extra` or `snapshot_after`
+            records still has its SHA-256; an operation with `archive_complete` has no file that the log does not
+            list, and all its files are read-only. For an operation that is not closed, a recorded file must be
+            read-only only if a `readonly` event with `ok: true` came after the event that recorded it (round
+            eleven, Y-5 of the sixth review: a file recorded by `hashed_extra` after the last read-only step, and
+            left writable by a close that stopped or was interrupted before its own read-only step, no longer
+            blocks every command for good; its hash is still checked). Any difference, or a file that cannot be
+            read, refuses the command (`evidence_changed`, exit code 2, the refusal event of the command). So a
+            file changed between an interrupted close and its repetition is never evaluated, and no decision or
+            launch rests on evidence that has changed. The harness repairs nothing.
+          - **The order of the refusals of `launch` (U-3 of the fifth review; round ten).** When several apply,
+            the first in this order is reported:
+            1. `baseline_missing`, `tools_differ`, `evidence_changed`, `interpreter`, `unknown_operation`;
+            2. `sequence_stopped` after a decision to stop;
+            3. `gate_evaluation_pending`, for every operation;
+            4. `s63_gate_blocked`, for an operation after 01;
+            5. `sequence_stopped` while a decision is awaited;
+            6. under a rerun: `not_authorized`, then the limit on reruns (`previous_processes_not_cleared`);
+               under a continuation: the reasons of "After a deviation" in the order of their table,
+               `not_authorized`, then the limit on reruns; with no decision: `sequence_complete`, then
+               `previous_not_complete` or `not_next_operation`;
+            7. `s63_gate_unknown`, for an operation after 01, last: only where the launch would otherwise be
+               accepted;
+            8. `folder_exists`, `snapshot_failed`.
+
+            The gate is therefore never passed: when it is unknown, a launch after 01 is refused on every route,
+            and the reason reported may be an earlier one in this order.
+        - **After a deviation:** every launch is refused until `decide` records the author's decision, its text and
+          SHA-256 included. The decision is a rerun in a new folder (`…_r2`), a continuation, or a stop.
+          - **The decision file:** UTF-8 text whose first non-empty line is `DECISION: rerun NAME_rN`,
+            `DECISION: continue` or `DECISION: stop`.
+          - **A continuation (author, 2026-12-14, question 1 (a)).** Two things are kept apart:
+            - the verdict of an operation (success, deviation or interrupted), which never changes;
+            - the decision about the sequence: the author's permission to launch the next operation despite the
+              recorded deviation.
+
+            A continuation does not turn the verdict into a success. It only lets the next operation be launched;
+            the stopped operation stays recorded with its verdict. `decide` refuses a continuation (exit code 2 and
+            the event `decide_refused`):
+            - if the stopped operation has no `archive_complete`, for instance because the repeated process check
+              failed, or for any other reason. A process may then still be writing, and the sequence cannot go on;
+              only a rerun or a stop can be chosen;
+            - if any attempt of the stopped operation (`01`, `01_r2`, …) carries the blocking finding
+              `S63_BLOCKING`, even when the last attempt deviated for another reason. A continuation never passes a
+              normative block silently; lifting one needs a separate methodological decision, and the harness has
+              no way to do it;
+            - unless the stopped attempt has a complete result (author, 2026-12-14, U-1 (b), completed by V-1 (a)).
+              The author separates two completions:
+              - the archive is complete: no process can still write;
+              - the operation is complete: it really ran and ended, and its result was recorded in full.
+
+              A continuation needs both, so all of these must hold for the stopped attempt:
+
+              | Condition | Refusal if it does not hold |
+              |---|---|
+              | a `resumed` event: the child ran | `operation_never_ran` |
+              | an `ended` event | `operation_not_ended` |
+              | that `ended` not caused by the outer limit | `outer_limit_reached` |
+              | a complete `conditions` event: every item of the operation's kind is present | `conditions_incomplete` |
+              | for 01, `all_at_least_two` evaluated: a validated evaluation ("The 01 gate"), whose value is the JSON integer 0 or 1 (`false` and `true` are not accepted) | `block_not_evaluated` |
+              | `archive_complete` | `continue_needs_archive_complete` |
+
+              A condition that failed is not a condition that was never evaluated. A dry run that ran, ended and
+              failed a condition, with its result recorded in full, can be continued past by an explicit decision
+              if nothing else stands against it. But if `01_devcounts` never ran, or ran without writing a readable
+              `DEV_COUNTS_F4.json`, `all_at_least_two` is unknown. The absence of `S63_BLOCKING` would then not show
+              that the block is absent; the condition was never evaluated, and the operation cannot be skipped. For
+              such an operation only a rerun or a stop can be decided. This covers a launch that ended before
+              `launch_intent`, a failed launch, a recovered child that was ended while still suspended, a child
+              that reached the outer limit or lost its launcher, and an operation whose result was recorded only in
+              part.
+
+            `launch` checks these conditions again under a continuation and refuses if any fails.
+        - **The 01 gate, a monotonic blocking condition (author, 2026-12-14, U-1 to U-3 of the fourth review).**
+          `S63_BLOCKING` is not only the result of one attempt; it is a gate for the whole S6 sequence. Once it is
+          established, no later event of the same sequence removes it. Only a separate and explicit methodological
+          decision may authorise a new protocol; the harness offers no way to lift it.
+          - **A validated evaluation.** For an attempt of 01, `all_at_least_two` counts as evaluated only if all of
+            these hold:
+            1. the SHA-256 of `DEV_COUNTS_F4.json`, computed independently, equals the one the tool printed;
+            2. in a fresh process, the document passes the tool's own checks: canonical form, the allowlist of its
+               keys and the types of its values;
+            3. its gate agrees with its own raw counts: the tool's own computation of the gate, applied to the
+               document's draws, gives the gate that the document records. The number of draws checked is also the
+               expected one;
+            4. the value is a JSON integer, exactly 0 or 1.
+
+            An evaluated 0 is `S63_BLOCKING`; an evaluated 1 is clear. Anything else is not evaluated: a boolean,
+            a float or text, and also a 0 or a 1 from a document that fails 1 to 3. A value from a document that
+            cannot be trusted can never be used to pass the gate.
+          - **The state of the gate,** derived from the event log over every attempt of 01:
+            - **blocked:** an attempt has an evaluated 0, or carries `S63_BLOCKING`;
+            - **unknown:** otherwise, an attempt that was launched has neither a validated evaluation nor the
+              classification `no_result_recorded` (below), or no attempt has an evaluated 1;
+            - **clear:** otherwise: no attempt is blocking or unresolved, and at least one attempt has an evaluated
+              1.
+
+            An attempt counts as launched if it has the event `launched` (author, 2026-12-15, K1 (b); X-1 of the
+            fifth review). `resumed` is not enough: the harness may end after `ResumeThread` and before `resumed`
+            is written, and the child then runs although the log does not say so. An attempt without `launched`
+            never ran: by rule C the child is not resumed before `launched` is durable. Such an attempt is ignored.
+          - **Every route past 01 needs a clear gate:**
+            - a continuation past 01: refused as `blocking_finding` (blocked) or `block_not_evaluated` (unknown);
+            - the launch of any operation after 01, by the ordinary path, under a continuation, or under a rerun of
+              a later operation: refused (`s63_gate_blocked`, `s63_gate_unknown`), independently of any decision;
+            - the success of a later attempt of 01: its verdict stays "success", but the operation is not accepted
+              and the sequence is stopped, with the reason "S63_BLOCKING (an earlier attempt)" or "01 gate unknown
+              (an earlier attempt)". A rerun can still be run, to diagnose or to confirm, but its success does not
+              remove an earlier block. A stop is always possible.
+
+            The author's reason: 01 is deterministic. A 1 after a 0 does not make the 0 invalid; it is an
+            inconsistency that needs an explanation. A rerun cannot be used to erase or overrule an earlier finding.
+          - **Recovering the evaluation of an earlier attempt (U-2).** An attempt of 01 that ran but whose result
+            was not evaluated (its close stopped before the conditions, or was interrupted) is unknown. A later
+            `close` of it can complete the evaluation from the archived evidence, in this order:
+            1. the process check shows that no process can still write;
+            2. the SHA-256 of `DEV_COUNTS_F4.json` is computed;
+            3. it is compared with the SHA-256 the tool printed;
+            4. the document is validated as above, in a fresh process;
+            5. `all_at_least_two` is read from the validated document;
+            6. the evaluation is recorded as the event `block_evaluation`, tied to that attempt.
+
+            A 0 gives `S63_BLOCKING`; a 1 is evaluated. A missing or corrupt file, a hash that does not match, or
+            a failed validation leaves the attempt unknown, and the gate stays closed. A passing failure of a close
+            thus need not become a permanent dead end, but missing evidence is never read as a success. Since round
+            ten, step 2 also compares the hash with the one the log recorded when the files were archived
+            ("The bytes that are evaluated", below).
+          - **An attempt with no recorded result: `no_result_recorded` (author, 2026-12-15, K1 (b)).** What can be
+            shown is not that nothing was ever computed in memory. It is that no auditable result ever reached a
+            durable record. An attempt is classified `no_result_recorded` only if all three conditions hold, in an
+            evaluation that comes after the last process check of the same close has passed:
+            1. the folder has no `DEV_COUNTS_F4.json`;
+            2. the event log records no SHA-256 for that document, in any hash event or evaluation of the attempt;
+            3. the captured stdout, captured in full, has neither the `sha256` line nor the line that reports the
+               value of the gate.
+
+            Further limits, each of which leaves the attempt unknown:
+            - the process check of the close has not passed: the classification is not made at all;
+            - the stdout is missing, cut off or not reliably captured. It counts as captured in full only if the
+              harness created the file before the child (`launched` implies this), the log recorded its SHA-256
+              when the files were hashed, and the bytes read now have that hash;
+            - a partial document, a temporary file or any other output that cannot be trusted is present.
+
+            **Two details set by the designer (round ten), both on the side of caution:**
+            - condition 3 is applied in its strict form: the captured stdout must be empty, 0 bytes. The real tool
+              writes nothing to stdout before the document exists: `run` prints the gate line only after
+              `write_new`, `main` prints `wrote` and `sha256` after `run`, and the modules it imports print
+              nothing. This form contains the author's rule, and it also catches a line that was cut in the
+              middle;
+            - "any other output" means any entry of the folder other than the harness's own five files
+              (`snapshot_before.json`, `stdout.txt`, `stderr.txt`, `process_samples.jsonl` and
+              `snapshot_after.json`), a subfolder included.
+
+            **`no_result_recorded` does not open the gate.** Such an attempt adds nothing to the state of the gate.
+            A new attempt of 01 can be run, but 02 cannot be launched until an attempt has a validated 1. A
+            validated 0 in any attempt still makes `S63_BLOCKING` permanent. The classification allows a rerun
+            without turning an unknown result into a clear one.
+
+            **What remains (recorded as a residual risk).** The classification shows that no evidence was kept
+            that could be checked. It does not prove that the file never existed at any moment. In the narrow
+            case where the tool wrote the document and was ended before it printed anything, and an outside actor
+            then deleted the document before the close, the attempt would be classified `no_result_recorded`.
+            The author accepts this risk; it does not open the gate, since a validated 1 is still needed.
+          - **When the check itself cannot run (author, 2026-12-15, K2 (a)).** Two failures are kept apart:
+            - **the mechanism of the evaluation fails:** the fresh process cannot be started, gives no usable
+              answer, exceeds its time, or an unexpected error of execution occurs. No result of the check exists,
+              so the close cannot be completed, and it is tried again;
+            - **the document fails its checks:** the check ran and found that the document gives no value of the
+              gate that can be trusted. This is recorded as not evaluated, and the attempt is unknown. If the
+              evidence no longer changes, the archive may be completed, but the gate does not open.
+
+            When the mechanism fails:
+            - the failure and the attempt to evaluate are recorded (`gate_check_failed` in a normal close, or a
+              `block_evaluation` whose classification is `check_failed` in the other paths; a failure found before
+              any evaluation, such as missing hashes or a repository that differs, is always `gate_check_failed`);
+            - `archive_complete` is not written, and no verdict is written on this path. The evidence is neither
+              changed nor produced again;
+            - the next `close` repeats the evaluation stage of the same close ("A resumed evaluation", below);
+            - until the evaluation is completed, every launch is refused (`gate_evaluation_pending`).
+
+            The rule that a closed archive is never closed again still holds: a close that has not been completed
+            is tried again, and a completed archive is never reopened. Z-1 of round nine is narrowed accordingly:
+            an error of the mechanism is now a failure that is retried, not a final "not evaluated". An error that
+            comes from the document's own bytes (for instance a document nested too deeply to be parsed) stays
+            "not evaluated", since trying again would give the same result.
+          - **The border between the two failures (author, 2026-12-16, S2 (a); Y-3 of the sixth review).** Before
+            the fresh process reads the document, and outside any handling of errors, it checks the tool's
+            interface. All of these must hold:
+            1. the four names it needs exist: `canonical_bytes`, `validate`, `N_FOLDS` and `summarize`;
+            2. `type(N_FOLDS) is int` (a boolean, a subclass of `int` in Python, does not pass), and `N_FOLDS`
+               equals the number of folds fixed in §3.1 (F = 4), which the harness passes to the process;
+            3. the three functions exist and can be called;
+            4. their signatures accept the calls the check makes: `inspect.signature(...).bind(...)` with the
+               arguments of those calls (one document for `canonical_bytes` and `validate`; the draws and the
+               number of draws checked for `summarize`), not a mere count of parameters.
+
+            | The case | Its class |
+            |---|---|
+            | the check of the interface fails | a failure of the mechanism |
+            | a `MemoryError` at any stage, in the fresh process or in the harness | a failure of the mechanism |
+            | the fresh process cannot start, does not answer, or exceeds its time | a failure of the mechanism |
+            | an error while the document is parsed, or a check specific to the document fails | a failure of the document |
+            | after a failure of the document | not evaluated: the attempt is unknown, and the gate does not open |
+
+            The border is deliberate. Once the check of the interface has passed, an error raised while the
+            document is processed is a failure of the document; a `MemoryError` is a failure of the mechanism
+            wherever it arises. A document that really fails its checks is therefore never turned into an open
+            gate by trying again. The risk the author accepts remains: a real module that passes the check of its
+            interface could still behave unexpectedly inside. Only the read-only trial against the real
+            repositories (U-1 of the fifth review, not approved) can rule that out.
+          - **No evaluation without hashes (Y-4 of the sixth review, designer).** An attempt whose files have no
+            recorded hash yet (a close stopped by an error while hashing) is not evaluated. A failure of the
+            mechanism is recorded (`gate_check_failed`), so the attempt is pending, and the next `close`
+            evaluates it after the files are hashed.
+          - **The repository before an evaluation of the gate (Y-1 of the sixth review, author's condition,
+            2026-12-16; its reference changed by the author on 2026-12-19, S1 (a), R7-1 of the seventh review).**
+            The snapshot before, taken at the launch, is the trusted reference of the checker. The first close's
+            own snapshot after never becomes a new reference: otherwise a change made between the launch and the
+            close would be passed on to every later check as a lawful starting state. The rule:
+            1. every comparison is made with the attempt's snapshot before;
+            2. the first close (C) takes its snapshot after as before;
+            3. if the content of the snapshot after differs from that of the snapshot before, the gate is not
+               evaluated: `gate_check_failed` is recorded with the paths that differ, with no `conditions`, no
+               verdict and no `archive_complete`, and the attempt is pending;
+            4. every later evaluation (the resumed evaluation (G), an interrupted close (D), a repeated close (E),
+               a close that stops after its process check, and every retry) first compares the content of the
+               repository and of the truth-gate checkout with the snapshot before. The recorded file is read once
+               and must have the SHA-256 that its event records; the new snapshot is taken in memory only and
+               written nowhere. If the snapshot cannot be taken, or its content differs: `gate_check_failed`, with
+               the paths that differ, and no new evaluation, no `block_evaluation`, no `conditions` and no other
+               event that could open the gate;
+            5. once the repository is back in the state of the launch, the next `close` can evaluate again;
+            6. the verdict of the attempt keeps the deviation of its first close. A later evaluation that succeeds
+               uses the difference of the snapshots that the first close recorded, so "the content snapshot
+               unchanged" fails and the verdict is a deviation; the deviation is never erased afterwards;
+            7. a second comparison after the evaluation (author, 2026-12-20, S2 (a); the window of the eighth
+               review). Every evaluation of the gate, by the first close (C) and by every later close, compares the
+               content of the repository and of the truth-gate checkout with the snapshot before AGAIN, after the
+               fresh process has answered and before its result is recorded. The reference is always the first
+               snapshot before. Neither the first close's snapshot after nor any later snapshot becomes a
+               reference. If the snapshot cannot be taken, or its content differs, the answer of the fresh process
+               is not used as a result of the gate, whatever it says:
+               - `gate_check_failed` is recorded with the paths that differ, marked as found after the evaluation;
+               - there is no `conditions`, no `block_evaluation`, no verdict from the conditions and no
+                 `archive_complete`;
+               - the attempt is pending; once the repository is back in the state of the launch, the next `close`
+                 can evaluate again.
+
+               The record of this failure stays in the log and is never erased. By the designer's reading, a
+               change found only by this second comparison concerns the trust of the evaluation, not the conditions
+               of the run: the verdict follows rule 6, from the difference that the first close recorded.
+
+            Two facts are kept apart: whether the evaluation can be trusted (the checker is the one of the launch)
+            and whether the attempt ran under its conditions (its first close found the repository unchanged). Once
+            the repository is restored, the evaluation can be made; the deviation of the attempt remains. The
+            checker of the fresh process is part of the repository. A lasting deviation of the repository is
+            found by the second comparison before the result of the evaluation is recorded. Content that is
+            changed and restored within the window of the evaluation is outside this check: the two comparisons
+            do not make the evaluation atomic, and no such claim is made. This remains a residual risk (§10,
+            eighth review).
+          - **A stop while an evaluation is pending (author, 2026-12-16, S1 (a); Y-2 of the sixth review).** A
+            sequence can be stopped without knowing the result of an experiment. The stop does not settle an
+            unknown result; it only keeps anything more from being done in that sequence. While an attempt of 01
+            is pending:
+            - `decide` first checks the integrity of the archive;
+            - `DECISION: stop` is accepted even when no decision is awaited. The harness then writes
+              `sequence_stopped` for the pending attempt, then the decision, so that the sequence ends in the same
+              state as after any other stop; every later launch is refused (`sequence_stopped`);
+            - `DECISION: rerun` and `DECISION: continue` are refused (`gate_evaluation_pending`);
+            - the pending evaluation is neither run nor counted as a success; this path writes no
+              `archive_complete`; an unknown gate stays unknown.
+
+            **After a stop (author, 2026-12-19, S2 (a); R7-2 and R7-3 of the seventh review).** A stop also stops
+            the evaluation of the gate. After a decision to stop:
+            - no kind of close evaluates the gate or changes it; the gate stays as the stop found it;
+            - the resumed evaluation (G) is not chosen; a repeated close (E) and an interrupted close (D) evaluate
+              nothing;
+            - a first close (C) of an attempt of 01 records its hashes and its snapshot after, then, in place of
+              the gate's check, a final record of its own (author, 2026-12-20, S1 (a); R8-1 of the eighth
+              review): the event `gate_not_evaluated`, classification `not_evaluated_after_stop`, reason "no
+              evaluation after a decision to stop". (Round twelve recorded `gate_check_failed` here; that made the
+              attempt pending for good, and the message asked for a close that could never evaluate.) Then:
+              - the attempt is not listed among the pending evaluations, and no new `close` is suggested;
+              - the record says plainly that the close made no evaluation because of the stop;
+              - the gate does not change: the attempt stays launched and unresolved, so an unknown gate stays
+                unknown and a blocked gate stays blocked;
+              - there is no `conditions`, no verdict from the conditions, no result of the gate and no
+                `archive_complete`;
+              - the hashes and the snapshot after are kept;
+            - an attempt of 01 that was pending when the author decided to stop (author, 2026-12-20, round
+              fourteen) is no longer pending: no close can evaluate it any more. The record derives this from
+              the decision to stop. No new event is written, so no evaluation is shown as made:
+              - its classification in `S6_RECORD.json` is `not_evaluated_after_stop`. It leaves the list
+                `gate_evaluation_pending`, which is empty after a decision to stop;
+              - no new `close` is suggested;
+              - its events are neither changed nor removed. The record keeps its `gate_check_failed` records,
+                which show that the attempt was waiting for an evaluation before the stop;
+              - the gate does not change, as above.
+
+              The stop meant here is the decision to stop (`DECISION: stop`), which cannot be undone. The event
+              `sequence_stopped` that a deviation writes waits for a decision and is not such a stop: in a
+              sequence stopped only by a deviation, a pending attempt stays pending, and `close` can still
+              complete it;
+            - the field `phase` of the record keeps the life cycle of an operation apart from the gate. An attempt
+              of 01 has the phase `closed_not_evaluated_after_stop` (author, 2026-12-20, round fourteen), not
+              `closing`, when all of these hold:
+              - its classification is `not_evaluated_after_stop`;
+              - it has no verdict and no `archive_complete`;
+              - its last close has ended.
+
+              The phase says that the close is over and that the gate was not evaluated. It does not mean
+              `archive_complete`, and it does not mean that the gate was evaluated. A close that was
+              interrupted keeps the phase `closing` until a later close ends it;
+            - an interrupted close (D) still records its verdict "deviation" with the cause "the close was
+              interrupted". It reports that the close was interrupted, and says nothing about the gate. The same
+              holds, by the designer's reading, for a close that stops on a failure of its own (a process check that
+              fails again, an error while archiving): the verdict records what happened to the close or the launch,
+              and never a result of the conditions or of the gate.
+
+            The verdict of an interrupted close and a change of the gate are two different things: recording that a
+            close was interrupted is not an evaluation of the gate. No close after a stop can make the sequence go
+            on: every launch is refused (`sequence_stopped`).
+          - **The bytes that are evaluated (K3; X-2 of the fifth review).** Each file used by the evaluation, the
+            document and the stdout, is read once. Its SHA-256 must equal the one the log recorded when the files
+            were archived. Those same bytes are then passed to the fresh process on its standard input; the fresh
+            process opens no file of the evidence, computes the SHA-256 of what it received, and reports it with
+            its answer. The evaluation is valid only if all these hashes agree. A file that changes after the check
+            therefore cannot mix with the bytes that were checked. A difference, or a document present but not
+            recorded, counts as a failure of the mechanism (no result of the check). A recorded file that changed
+            is found by the next command ("The integrity of the archive"). For a document that is present but not
+            recorded, its SHA-256 is written into the record of the failure (Y-6 of the sixth review), so that the
+            attempt can never later count as one with no recorded result.
+            - The condition "the output is canonical and passes the tool's own validation in a fresh process" uses
+              the same fresh process. Round ten removes the second fresh process of 01, so a failure of the
+              mechanism is judged in one place (designer).
+          - **One detail set by the designer (round nine), kept:** a successful attempt of 01 whose gate is not
+            clear exits with code 1. Its verdict stays "success", but an operation that is not accepted does not
+            exit with code 0. (The other detail of round nine, Z-1, is narrowed above.)
+        - **Success conditions**, each recorded with its expected value, its observed value and whether it holds.
+          - **For every operation:**
+            - exit code 0;
+            - the outer limit not reached;
+            - the process check passed at the first attempt;
+            - the content snapshot unchanged;
+            - no `Traceback` in the captured stderr.
+          - **How the output is read (2026-12-14):**
+            - the stdout of 01 and 02 is read with the same narrow rule as that of 03 (below): strict UTF-8, and only
+              CRLF or LF as a line end. A bare CR stays inside its line, so the line no longer matches; a decoding
+              error makes a condition fail. No rule on a final line end is added for 01 and 02;
+            - the independent checks in a fresh process (the tool's validation for 01, the comparison for 03) run
+              with `-P`, so that neither their working directory nor their script's folder enters `sys.path`, and
+              with a working directory outside the evidence (U-6). Since round ten the fresh process of 01 receives
+              the document on its standard input and opens no file of the evidence ("The bytes that are
+              evaluated");
+            - **the environment of the fresh process (author, 2026-12-19, S3 (b)):** since round twelve every fresh
+              process also runs with `-s`, so the user's site folder does not enter it. Uncontrolled entry of the
+              user's site would weaken the repeatability of the evaluation's environment. **`-s` is not full
+              isolation**, and it is not documented as such:
+              - `-s` turns off the user's site folder only;
+              - the effects of the system's site-packages and of a system `sitecustomize` are not removed by this
+                decision;
+              - the environment is inherited without `PYTHONPATH`, `PYTHONSTARTUP` and `PYTHONHOME`, with
+                `PYTHONPATH` set to the repository; the other Python variables of the environment are not checked,
+                so the environment of the fresh process cannot be counted as fixed as a whole;
+              - the full verification of that environment belongs to the read-only trial (U-1 of the fifth review).
+          - **01, the development counts:**
+            - the SHA-256 printed after `sha256` equals that of the output, computed independently;
+            - the output is canonical and passes the tool's own validation in a fresh process;
+            - `n_draws` is 100, with the keys "0" to "99";
+            - `python` is 3.14.2 and `numpy` 2.4.1;
+            - `gate.draws_checked` is 30 and `component_folds_below_two` 0;
+            - `all_at_least_two` is 1. A validated 0 ("The 01 gate") is the blocking finding `S63_BLOCKING`, which
+              stops the sequence (round eleven, Y-7: the earlier text said "if it is 0").
+              - Only a JSON integer counts (author, 2026-12-14, V-1): a validated 1 holds, and a validated 0 is the
+                block. `true`, `false`, a float, null or any other value make the condition fail as not evaluated,
+                without the finding.
+              - The event log admits no floats ("The event log"), so a float found in an output is recorded in the
+                condition as text, for instance `"float 1.0"`. A condition can therefore always be recorded, and
+                its close cannot stop on such a value (round eight).
+              - The finding is never lost. The verdict of any close of the operation carries the finding of its
+                recorded `conditions`, an interrupted close's verdict included. An attempt counts as blocked if its
+                verdict or its `conditions` carries `S63_BLOCKING`, or if it has a validated evaluation of 0 ("The
+                01 gate"). A 0 read from a document that was not validated is not evaluated: it gives no finding,
+                and the attempt is unknown (U-2 of the fifth review, round ten; the earlier text said "the integer
+                0"). Once one attempt is blocked, no later attempt of the same operation, even one with 1, allows a
+                continuation.
+          - **02, the dry run:**
+            - exactly `step 1: ok` to `step 7: ok`, with no `STOPPED` and no `A50:` line;
+            - every non-empty line of stdout is a step line, a stream line or the closing line; any other line is a
+              deviation (author, 2026-12-14, question 6: a strict reading of the output);
+            - for plus, minus, null, the control and the paired minus, the keys and types of D1 in order: `score`
+              float64, `label` int8, `world` int16, `fold` int8, `component` int8;
+            - noise and zeros in the general form only.
+          - **03a–03d, the reproductions (the exact output, author, 2026-12-14, question 6 (a)):**
+            - the captured stdout holds exactly three logical lines, in this order, with no blank line and no fourth
+              line:
+              1. `reproduce: ok`;
+              2. `the evidence of the reproduction is kept in <folder>`, where `<folder>` is exactly the expected
+                 `keep\<file name>` folder (its full resolved path, compared as a string);
+              3. `PRE-FREEZE CHECK OK`.
+
+              This is the success contract of `prefreeze_check`: after a success the evidence line goes to stdout
+              (repairs R7 and G-2).
+            - **Logical lines:** the raw bytes are decoded as strict UTF-8. Exactly two line ends are valid: CRLF,
+              Windows' text representation, which Python's `print` writes there, and LF. The normalisation is one
+              narrow step: each CRLF is replaced by LF, and nothing else is changed. No general splitting, such as
+              `splitlines()`, is used, since it would also count a bare CR and other characters as line ends. The
+              text must then be exactly the three lines, each ended by a line end. A bare CR, any other separator,
+              or a missing final line end fails. The raw bytes of stdout are kept unchanged, and their hash is the
+              hash of those bytes; the normalisation serves the comparison only (author, 2026-12-14: both valid
+              line ends named explicitly).
+            - the captured stderr is completely empty. In a successful run the tool writes nothing there. Looking
+              only for a `Traceback` would be too loose, and an unexpected warning can show a difference in the
+              environment; it is recorded as a deviation, not accepted silently;
+            - the folder `keep\<file name>` holds exactly the three files;
+            - an independent comparison in a fresh process finds no difference outside `runtime_seconds`;
+            - no `Traceback` in the kept stderr. That file is the child's own stderr and stays apart: it need not be
+              empty, since an empty outer stderr does not require an empty child stderr.
+        - **The lock and the durability of events (binding rule C, author, 2026-12-13):**
+          - every command that changes the archive takes an exclusive lock at the level of the operating system on a
+            lock file in the control area. The existence of a file is not a lock;
+          - `launch` holds the lock while the child runs, until `ended` is written;
+          - `CreateProcessW` is not called before `launch_intent` is durable, and `ResumeThread` is not called before
+            `launched` is durable. An event is durable once it is written, flushed and synced (`fsync`); no step
+            follows before that;
+          - a command that cannot take the lock refuses, without starting a process and without changing anything in
+            the archive.
+        - **Coding (K5), approved by the author on 2026-12-13 within these limits.**
+          - **Allowed:** the harness, its tests, fixture processes, the work of the archive and of the event log, the
+            PowerShell/CIM layer of observation, and the Windows process interfaces through `ctypes`. All of it lives
+            in `E:\Claude Projects\Tesaron_s6_tools\`.
+          - **Not allowed:**
+            - running the real development counts, dry run or reproductions;
+            - starting the real S6 operations;
+            - changing the repository or the truth-gate checkout;
+            - a push, the transfer of `DEV_COUNTS_F4.json`, F3 or part 3c-2, the freeze, the salt and the
+              certification.
+          - **Fixture operations only:** modules that sleep, write, start a grandchild and hold a file handle. Each
+            has its expected order of events and its expected verdict.
+          - **Required negative tests, besides the positive ones:**
+
+            | Test | Expected |
+            |---|---|
+            | the launcher is interrupted after `launch_intent`, before the child is created | no success; no unowned child |
+            | the launcher is interrupted while the child is suspended, before `launched` | the child is recovered by its unique identity, and only the verified identity is ended, at once and without the waiting of the termination rule; the child never ran; the verdict is "interrupted" (2026-12-14) |
+            | `ResumeThread` returns an unexpected suspend count | the launch is not successful |
+            | two commands try to change the same archive at once | the operating-system lock lets only one through; the other refuses without a change |
+            | the CIM query fails, or the command line of a recorded process comes back empty | the process check fails |
+            | a PID is reused | no false parent–child edge is made |
+            | writing the event log is interrupted (a partial last line) | `verify` repairs nothing; the next launch is refused |
+            | `close` while a child and a grandchild still run | the archive is not completed |
+            | the process check still fails after the three rounds | no hashes and no `archive_complete` |
+            | the outer limit is reached | the termination rule; the verdict is "interrupted" |
+            | an error while archiving | no `archive_complete`; the error is recorded |
+            | a continuation after an operation without `archive_complete`, or when any attempt of it carries `S63_BLOCKING` (2026-12-14) | `decide` refuses; a rerun or a stop is still accepted |
+            | an environment variable holding a secret value (2026-12-14) | the value appears nowhere in the archive or in the harness's output; its SHA-256 is in `launch_intent` |
+            | several causes in one operation (2026-12-14) | the verdict of the first row that applies; every cause in `reasons` |
+            | `launch` ends after the folder and `snapshot_before`, before `launch_intent` (S-1) | `close` records `launch_interrupted`; "interrupted", `archive_complete`, the sequence stopped |
+            | `launch` ends while `launch_intent` is written: a partial last line (S-1) | every command refuses and reports; nothing repaired; no child |
+            | `close` ends with a valid chain (before the hashes, before the snapshot, during the read-only step), then a second `close` (S-1, S-4) | `close_interrupted`; "deviation" (or the verdict already recorded); no `archive_complete`; the read-only step completed idempotently |
+            | a second `close` while a recorded process still lives (S-1) | the termination rule; if the check still fails, the launch of a decided rerun is refused until a repeated `close` passes |
+            | `close_interrupted` itself is written partly (S-1) | every command refuses and reports; nothing repaired |
+            | a descendant ends before its command line is read, and its handle shows it ended (S-2) | `ended_before_read`; not a failure |
+            | a CIM query fails while the operation runs, and the last check succeeds (S-2) | "deviation"; `archive_complete` |
+            | the CIM query still fails at the last check (S-2) | no `archive_complete` |
+            | the read-only step fails after some files (S-4) | `readonly` with its failure; "deviation"; no `archive_complete` |
+            | a continuation, then the next launch ends before `launch_intent` (T-1) | `close` archives it; a continuation is refused (it never ran), a rerun goes on; no dead end |
+            | the same, and the close is interrupted between `close_started` and `launch_interrupted` (T-1) | the decision is consumed all the same; the second `close` finishes it; a rerun goes on; no dead end |
+            | `launch_interrupted` is written partly (T-1) | every command refuses and reports; nothing repaired |
+            | a continuation after a failed launch, or after a recovered child that never ran (U-1) | refused; a rerun or a stop is accepted |
+            | a continuation after a child that ran but has no `ended`, or reached the outer limit (V-1) | refused; a rerun or a stop is accepted |
+            | a continuation after an operation with no `conditions` or an incomplete one (V-1) | refused |
+            | a continuation after a 01 without `all_at_least_two`, or with a value that is not the integer 0 or 1 (V-1) | refused; a boolean gives no `S63_BLOCKING` |
+            | a 01 with 0, or an earlier attempt blocked and a later one with 1 (V-1) | `S63_BLOCKING`; refused, also after the later attempt |
+            | an S63 recorded only in the `conditions` of a close that was interrupted (V-1) | the verdict of the second close carries it; a later attempt cannot pass it |
+            | an operation that ran, ended, has its result recorded in full, and deviated on another condition (V-1) | a continuation is accepted if nothing else stands against it |
+            | 01: a validated 0 in the first attempt, a validated 1 in a later one that succeeds (U-1) | the gate stays blocked; the sequence is stopped; no route past 01 |
+            | 01: an attempt that ran without its conditions, then a `close` that recovers the evaluation from a valid archived document (U-2) | `block_evaluation`; with 1 the gate can clear, with 0 it is blocked |
+            | 01: a recovery document whose hash does not match, or that fails validation but holds 1 (U-2, U-3) | not evaluated; the gate stays unknown |
+            | 01: a document with the boolean `false` (U-3) | not evaluated, not `S63_BLOCKING` |
+            | 01: a gate that disagrees with the document's raw counts (U-3) | not evaluated |
+            | 01: one attempt, validated 1, complete and successful (U-1) | the gate is clear; the next operation launches |
+            | the gate blocked or unknown, then the launch of 02 by every route (U-1) | refused on every route |
+            | a value of the dry run that the log cannot hold (W-3) | recorded as text; the conditions are complete; a continuation stays possible |
+            | a repeated close interrupted, then a further close (V-2) | `previous_close_interrupted` |
+            | a close ended between `archive_complete` and `close_ended`, then a further close (V-3) | refused as closed, with `close_ended_missing` |
+            | a process snapshot fails in the termination rule (T-2) | the repeated check fails; no `archive_complete` |
+            | `close` ends between writing `snapshot_after.json` and its event, then a second `close` (T-3) | `hashed_extra` covers the file; `verify` checks it |
+            | `close` after the launcher already stopped the sequence (T-5) | `close_ended`; the next `close` is a repeated close, not an interrupted one |
+            | `close` ends after a child was recovered, before its end was confirmed (U-3) | the second `close` ends it at once |
+            | 01: the harness ends after `ResumeThread` and before `resumed`; the child writes a 0 (X-1, round ten) | the attempt counts as launched; its close evaluates it; `S63_BLOCKING` |
+            | 01: no document, no recorded hash of it, and an empty captured stdout (K1, round ten) | `no_result_recorded`; a rerun can be run; 02 is refused until a validated 1 |
+            | 01: no document, and the stdout holds only the `sha256` line, or only the gate line (K1) | not `no_result_recorded`; unknown |
+            | 01: the stdout is missing or not in the recorded hashes (K1) | unknown |
+            | 01: a partial document, or a temporary file next to no document (K1) | not `no_result_recorded`; unknown |
+            | an interrupted close, then a recorded file of the evidence is changed, then `close`, `decide` or `launch` (X-2, round ten) | refused, `evidence_changed`; nothing evaluated |
+            | 01: the document changes after its hash was checked and before the fresh process answers (round ten) | the evaluation uses only the checked bytes; the next command refuses, `evidence_changed` |
+            | 01: the fresh process cannot start, gives no answer or exceeds its time, in a normal close (K2, round ten) | `gate_check_failed`; no verdict, no `archive_complete`; launches refused (`gate_evaluation_pending`); the next `close` evaluates again and can complete the archive |
+            | 01: the check runs and the document fails it (K2) | not evaluated; the close ends as defined, with `archive_complete`; the gate stays unknown |
+            | 01: the checker in the repository is changed between the first close and (G), (D) or (E) (Y-1, round eleven) | `gate_check_failed` with the paths; no evaluation, no `block_evaluation`, the gate does not open; after the repository is restored, `close` evaluates |
+            | 01: the snapshot cannot be taken before an evaluation that is repeated (Y-1) | `gate_check_failed`; no evaluation; `close` can be run again |
+            | 01: the tool lacks a name, `N_FOLDS` is not the integer 4 (or is a boolean), or a function does not accept the call (S2, round eleven) | a failure of the mechanism: `gate_check_failed`, pending, retried |
+            | 01: a `MemoryError` while the document is processed (S2) | a failure of the mechanism, retried |
+            | 01: a close stops after its process check with an error while hashing (Y-4) | no evaluation; `gate_check_failed`; the next `close` evaluates after hashing |
+            | 01: a document appears after the hashes and is removed before the next `close` (Y-6) | its hash is in the record of the failure; never `no_result_recorded` |
+            | a file recorded by `hashed_extra` after the last read-only step is left writable by an interrupted close (Y-5) | its hash is checked; the commands are not refused for its attribute |
+            | `DECISION: stop` while an evaluation of 01 is pending (S1, round eleven) | accepted after the check of the archive: `sequence_stopped`, then the decision; every launch refused; no evaluation, no `archive_complete`; the gate stays as it was |
+            | `DECISION: rerun` or `continue` while an evaluation of 01 is pending (S1) | refused, `gate_evaluation_pending` |
+            | `close` of a pending attempt after a stop (S1) | a repeated close: no evaluation, no verdict, no `archive_complete`; the attempt stays `not_evaluated_after_stop`, and nothing is suggested (round fourteen) (an interrupted close still records "the close was interrupted": round twelve) |
+            | an attempt of 01 pending when the author decides to stop (round fourteen) | `not_evaluated_after_stop` in the record, derived from the decision; not in `gate_evaluation_pending`; no new event; its `gate_check_failed` records kept; the gate unchanged; no `archive_complete` |
+            | a pending attempt in a sequence stopped only by a deviation (no decision to stop) | still pending; `close` can complete it |
+            | the field `phase` of such an attempt after a stop (round fourteen) | `closed_not_evaluated_after_stop` once its last close has ended; `closing` while a close is interrupted; never `closed` |
+            | 01: the checker in the repository is changed between the launch and the first close (R7-1, round twelve) | the first close records `gate_check_failed` with the paths: no `conditions`, no verdict, no `archive_complete`; the gate does not open; once the repository is back in the state of the launch, (G) evaluates and the verdict keeps the deviation |
+            | 01: the repository equals the first close's snapshot after but not the snapshot before, at (G), (D), (E) or a stopping close (R7-1) | `gate_check_failed`; no evaluation |
+            | an attempt of 01 launched before a stop and never closed, then `close` (R7-3, round twelve; R8-1, round thirteen) | hashes and the snapshot after, then `gate_not_evaluated` (`not_evaluated_after_stop`, "no evaluation after a decision to stop"); not pending, no new `close` suggested; no `conditions`, no verdict from the conditions, no `archive_complete`; the gate unchanged; once the close has ended, the phase `closed_not_evaluated_after_stop` (round fourteen) |
+            | 01: the repository changes between the comparison before an evaluation and the comparison after it, and the change lasts (S2 (a), round thirteen) | the answer of the fresh process is not used: `gate_check_failed` with the paths, marked as found after the evaluation; no `conditions`, no `block_evaluation`; pending; once the repository is restored, `close` evaluates again; the record of the failure stays |
+            | 01: the snapshot cannot be taken after an evaluation (S2 (a)) | `gate_check_failed`; the answer is not used; `close` can be run again |
+            | 01: content changed and restored within the window of one evaluation | not found; a residual risk, no claim of atomicity |
+            | a close interrupted before a stop, then `close` after it (R7-2) | an interrupted close: the verdict "deviation" (the close was interrupted); no evaluation; the gate unchanged |
+            | a fresh process (S3, round twelve) | run with `-P -s -B`; the user's site folder is not loaded |
+          - **Operating conditions of the real runs (U-1, U-4, U-5, 2026-12-14):**
+            - the commands run from a console window, so that the child shares it and no console of its own is
+              created;
+            - Ctrl+C is not pressed while an operation runs; it would reach the child as well. A child still
+              suspended that it ends leaves a recovery that is unresolved, which fails safe;
+            - the join of CIM rows by creation time goes through the local time zone. Turkey keeps no daylight saving
+              time, so no hour repeats; elsewhere, a repeated hour could make the join fail, which also fails safe;
+            - **no git command is run in the repository or in the truth-gate checkout while S6 runs** (author,
+              2026-12-19, S3). The bytes of `.git/index` belong to the content snapshot; a `git status` after a
+              change of a file's time can rewrite them, which makes the content condition fail and refuses every
+              evaluation of the gate until they are restored.
+          - **After the coding:** the designer's verification, and one targeted independent review. It covers the
+            Windows process interfaces, the event chain, the windows of interruption and the archive's state
+            machine.
   - **P1, both ways:**
     - no new tool reaches a forbidden module (a test for each tool);
     - the validation closures (`CLOSURE_FILES`, `GATE_CLOSURE_FILES`) contain none of the new tools, and part 3c-1
@@ -2273,6 +3227,1023 @@ The designer treated G-1, G-2 and G-6 as the completion of the approved R9, R7 a
 - **The designer's handling:** H-1, H-2 and H-5 are treated as the completion of the approved R8, R9 and F-3, and H-3, H-4 and H-6 as text corrections.
 - **A deviation of the review:** before making its copies, the reviewer ran `git status`, `git log` and `git remote` once in the read-only input clone, against its instructions. The `git status` rewrote that clone's `.git/index` with identical content: the bytes equal the task manifest, the index entries are unchanged, and nothing was staged against `cbe707d`. Only the file's time and its read-only attribute changed, and the designer restored the attribute. The reviewer also compared two task files with `git diff --no-index`, which only reads. No other input changed: all 15095 files equal the manifest.
 - **The commit now waits for:** the full test suite on the final text and code; the integrity check; the author's commit decision.
+
+**The S6 harness: the designer's proposal and the author's review (2026-12-13).** The designer proposed a harness for S6: separate `launch` and `close` commands, a hash-chained event log, snapshots, process checks and a mechanical stop rule. It came with five decisions. The author recommended (a) for K1 to K4: the tools outside the repository, the hash-chained log with a derived record, `PYTHONUNBUFFERED=1` for the children, and outer limits. The author counted none of them as approved yet. K5, the coding, waits until six gaps are closed in the text:
+- A, the identity of a process: PID and creation time, also on every edge of the tree, and an explicit means of reading command lines, where a failed observation counts as failed;
+- B, a general statement of what two-second sampling can miss;
+- C, the window between creating the child and recording it: creation in a suspended state, and an interrupted launcher;
+- D, the snapshot: the content of every file outside `.git`, and the bytes of `.git/index`;
+- E, the evidence area apart from the control area, and no appending to a broken log;
+- F, the order of archiving after a failed process check, one termination rule, monotonic durations, and the exact meaning of the check with share mode 0.
+
+The designer wrote the revised proposal into §9 ("The S6 harness").
+
+**The S6 harness approved (author, 2026-12-13).**
+- **Approved, at the level of content and on the designer's account, not as a line-by-line review of the text:** the architecture of §9, K1 to K4 (a), and the command lines through PowerShell 5.1 (`Get-CimInstance Win32_Process`).
+- **K5 is approved within limits:** the tools and fixture tests in `E:\Claude Projects\Tesaron_s6_tools\`.
+- **The author added binding rules,** now in §9:
+  - the call to PowerShell: path, version, `-NoProfile -NonInteractive`, only the needed fields, structured output, and an empty command line made to fail only for recorded identities and recovery candidates;
+  - A: `launch_intent` with a FILETIME, the raw command line, the application name, the working directory and the environment, and `ResumeThread` successful only at a previous suspend count of 1;
+  - B: a unique `launch_id` in the observable command line, and recovery only of exactly one candidate that matches on the identifier, the raw command line and the FILETIME. Otherwise an unresolved deviation, with nothing ended on a guess. The designer chose the interpreter option `-X s6_launch_id=<id>`, tested on 3.14.2, so no wrapper is needed;
+  - C: an exclusive lock at the operating-system level, held by `launch` while the child runs, and events made durable before `CreateProcessW` and before `ResumeThread`;
+  - the termination rule: at most three rounds of at most 5 minutes each, so at most 15 minutes of waiting;
+  - the table of required negative tests.
+- **After the coding:** the designer's verification, and one targeted independent review of the Windows process interfaces, the recovery window, the event chain and the lock. It is not a real S6 run.
+- **Still not approved:** the real S6 operations, the transfer of `DEV_COUNTS_F4.json`, a push, F3 and part 3c-2, the freeze, the salt and the certification run.
+
+**The S6 harness coded, first round (2026-12-13).** The coder wrote the harness in `E:\Claude Projects\Tesaron_s6_tools\`: 32 Python files: 21 in the package `s6`, 6 in `fixtures` and 5 in `tests`, package markers included.
+- **The designer's verification:**
+  - the files' hashes equal the coder's report;
+  - the designer's own run: 128 tests, all passed, none skipped, 350 s;
+  - before and after the run, the repository and the truth-gate checkout were unchanged: the status, `git ls-files`, and the bytes of `.git/index`; in the checkout also HEAD and the time of `.git/index`;
+  - no fixture process and no temporary folder was left behind;
+  - a reading of the code against §9: the launch, `close`, rule B, the termination rule, the PowerShell call and the lock.
+- **Not verified:** nothing ran against the real repositories. The reading of the real manifests (115/177/225), the identity of the tag, the tool's own validation of the development counts, and the parsing of the real dry-run and pre-freeze outputs were tried on fixtures only. The real durations (5 minutes, 7 hours) were tried shortened.
+- The coder left six open questions.
+
+**The S6 harness: the author's decisions on the six questions (2026-12-14).**
+1. **A continuation:** (a). It is accepted only if the stopped operation has `archive_complete`. It never changes the verdict. A continuation past `S63_BLOCKING` is refused; lifting a normative block is a separate methodological decision (the author's addition).
+2. **A recovered suspended child:** (a). It is ended at once, as an explicit exception to the waiting of the termination rule, in the author's order: one verified candidate, a distinct event, only the verified identity ended, its end confirmed from the process table. The launch counts as "interrupted". With no candidate or several, nothing is ended and the archive is not completed.
+3. **The environment:** (a), narrowed. All names are recorded; plain values only for the variables the harness sets and an allowlist of exact names. The author rejected the prefix `PYTHON*`, and asked that `PATH`, `TEMP`, `TMP` and `TRUTH_GATE_DIR` be hashed by default. The other values are recorded by SHA-256 over their unchanged UTF-8 bytes. The hash is defined as a fingerprint for equality and change, not as a protection of privacy, since a value with few possible forms can be guessed. The list of exact names was chosen by the designer within this rule (§9, "The environment").
+4. **`verify`:** accepted. It stays read-only: stderr and exit code 2, nothing written into the archive. "Every command" was narrowed to "every command that changes the archive".
+5. **The priority of the verdict:** accepted, with every cause recorded separately. A first process check that failed stays a deviation even if the repeated check passes.
+6. **The strictness of the conditions:** approved in principle, a strict reading of the whole output. The dry-run rule and the manifests in the content snapshot are accepted.
+   - The exact rule for the stdout of 03 waits for the author. The author understood that the evidence line goes to stderr. Under repairs R7 and G-2 (§9, "Keeping the evidence"), it goes to stderr only after an exception. After a success or a problem it goes to stdout. The 03 conditions stay as approved on 2026-12-13 until the author decides.
+- **The interface `-X s6_launch_id`:** accepted. The author asked that its dependence on CPython be recorded (§9, rule B).
+- **Recorded errors (the designer):** when proposing question 5, the designer said that the record already kept every cause. It did not fully: when a cause of priority 1 applied, "no `ended`", "the outer limit" and "the launch failed" appeared only indirectly, as the names of failed conditions. The second round of coding records them explicitly.
+- **Next:** the coder's second round, then the designer's verification and the targeted independent review. Still not approved: a read-only trial against the real repositories in a separate scratch archive (to be decided separately), the real S6 operations, the transfer of `DEV_COUNTS_F4.json`, a push, F3 and part 3c-2, the freeze, the salt and the certification.
+
+**The S6 harness: the second and third rounds of coding (2026-12-14).**
+- **The second round** applied decisions 1 to 5 and the note on `-X`. Nine files changed. The 03 conditions were left as they were.
+  - New events: `recovered_suspended_child`, `suspended_child_terminated` and `suspended_child_gone`. The event `recovered` was removed.
+  - New parameter: `suspended_kill_wait_s`, 10 s.
+  - The coder's four questions needed no decision of the author:
+    - the same name in another case is the same variable on Windows, so its value is plain;
+    - a `PYTHONPATH` that is both removed and set is fingerprinted in both fields;
+    - the fields of the new event;
+    - "the launch failed" is listed together with "no `ended`".
+- **A gap found by the designer:** `S63_BLOCKING` was looked for only in the stopped attempt. A block could therefore be passed in four steps:
+  1. `01` closes with `S63_BLOCKING`;
+  2. a rerun `01_r2` is decided;
+  3. `01_r2` deviates for another reason, with `archive_complete`;
+  4. a continuation is accepted.
+
+  The third round closed this gap: a continuation is refused if any attempt of the stopped operation carries the finding (§9, "A continuation"). Three files changed.
+- **The designer's verification of the final code:**
+  - the hashes of all 32 files equal the coder's report;
+  - the code was read against the decisions;
+  - the designer's own runs: 140 tests, all passed, in 389 s after the second round; 144 tests, all passed, none skipped, in 408 s after the third;
+  - before and after each run, the repository (status, HEAD, `git ls-files -s`, the bytes of `.git/index`) and the truth-gate checkout (HEAD, `git ls-files -s`, the bytes and the time of `.git/index`) were unchanged;
+  - no process, no temporary folder and no `.pyc` was left behind.
+- **Not verified:** nothing ran against the real repositories; the same limits as in the first round.
+- **Waiting:** the author's decision on the stdout of 03, then the targeted independent review on the final code.
+
+**The S6 harness: the output contract of 03 (author, 2026-12-14, question 6 (a)).** The author approved option (a), with three reasons:
+1. it matches the success contract of `prefreeze_check`, whose evidence line goes to stdout after a success;
+2. the main process is not expected to write to stderr in a successful run, so looking only for a `Traceback` would be too loose;
+3. an unexpected warning or extra output can show a difference in the environment, and is recorded as a deviation rather than accepted silently.
+
+Four details of the application, now in §9:
+- the evidence line names exactly the expected `keep\<file name>` folder;
+- no extra blank line and no fourth line;
+- logical lines are compared after the line ends of the operating system's text representation are normalised, while the raw bytes of stdout are kept unchanged for the hash;
+- the child's kept stderr stays apart, with its `Traceback` check; it need not be empty.
+
+The author asked that the contract be shown by positive and negative fixture tests. The author also confirmed that a continuation is refused when any attempt of the same operation carries `S63_BLOCKING`, so that a rerun cannot become a way to lift an earlier block. Next: the fourth round of coding, the designer's verification, then the targeted independent review on the final code. This decision grants no authority for a read-only trial against the real repositories or for a real S6 run.
+
+**The fourth round of coding (2026-12-14).** Three files changed: `s6/conditions.py`, `fixtures/fxrepro.py` and `tests/test_flows.py`.
+- **The conditions:** the three checks of presence were replaced by `stdout_exactly_the_three_lines` and `captured_stderr_empty`.
+- **The fixture:** it can write each variant of the output.
+- **The tests, through the fixture flow:**
+  - positive: CRLF and LF line ends; text without a `Traceback` in the child's kept stderr;
+  - negative: a fourth line, a blank line at the end and between lines, another order, another folder, a path that differs only in case, a missing final line end, a bare CR, invalid UTF-8, and a warning on the captured stderr.
+
+  Each negative case fails through its own condition only, and the raw stdout file and its recorded hash stay unchanged. Cases that the fixture cannot produce, such as a byte-order mark, were tested on prepared bytes.
+- **The designer's verification:**
+  - the hashes of all 32 files equal the coder's report;
+  - the code was read against the contract;
+  - a run from a separate copy, with the temporary folder inside the copy, as an independent reviewer would run it: 148 tests, all passed, none skipped, in 492 s;
+  - before and after the run, the repository and the truth-gate checkout were unchanged, and no process, temporary file or `.pyc` was left behind.
+- **Corrected afterwards (2026-12-14, at the author's request):** the §9 text named only CRLF as a line end of the 03 output. The code also accepts LF, as the designer's instruction to the coder asked, and its positive tests cover both. §9 now names both valid line ends, and states that the normalisation is the one narrow replacement of CRLF by LF, not a general splitting. The code compares in exactly this way (`s6/conditions.py`, `stdout_three_lines`). The excerpt given to the independent reviewer was made before this correction.
+- **Noted for the round of repairs after the review:** the stdout of 01 and 02 is still read with `splitlines()` after a decoding that replaces invalid bytes. A bare CR can therefore pass in some forms in the dry run, for example at the end of a step line. An invalid byte becomes a replacement character and is caught only indirectly, when the line no longer matches an expected form. The designer proposes to read them with the same narrow rule as 03, under the strict reading already approved for 02.
+
+**The targeted independent review of the S6 harness (2026-12-14; task `tesaron_v06_s6harness_review1`).**
+- **The task:** a new opus agent in the Independent session. It got a copy of the final code and two subsections of §9 ("The processes of a reproduction" and "The S6 harness"), but not the records of §10. It covered five areas: the Windows process interfaces, the windows of interruption, the event chain, the lock and the archive's state machine. The content of the success conditions was outside its scope.
+- **The designer's checks of the task:**
+  - the inputs: all 34 are unchanged and still read-only, as the manifest shows;
+  - the transcript: 82 tool calls, and every Python call by the allowed full path, version 3.14.2. PowerShell was called by the full path of Windows PowerShell 5.1, and `git` only for `--version`;
+  - no access to `E:\Claude Projects\`. The reviewer left out the six tests that use the production configuration or resolve paths there, and ran the other 142, all passed;
+  - the agent stopped once at a usage limit and was resumed.
+- **The judgment:** accept after repairs. The reviewer found that areas A to E hold otherwise: the Windows interfaces, rule B, durability, the handling of a damaged log, the read-only `verify`, the lock, the decisions and the record of the environment.
+- **The findings,** each checked by the designer in the code. None is a false positive.
+
+  | Id | Reviewer's severity | Designer's class | What |
+  |---|---|---|---|
+  | S-1 | blocking | real defect, and a gap in the tests | an interrupted `close` (after `close_started`, before `sequence_stopped`) leaves no command able to go on: `close` refuses, and `decide` needs a stopped sequence. The same dead end follows a `launch` that ends after the folder and `snapshot_before` and before `launch_intent`. The test hooks for an interrupted `close` exist but no test uses them |
+  | S-2 | major | real defect, and an ambiguous rule | a descendant seen by one sample that ends before its command line is read becomes a permanent problem: every later process check fails, the repeated one included, so the archive can never be completed. The dry run's version lock runs about six short `git` processes, so 02 is exposed by timing alone |
+  | S-3 | major | real defect (code against text) | the archive root is not resolved: the child gets the typed path, while the check looks for the resolved one |
+  | S-4 | minor | ambiguous rule (the order of `close` against the priority of the verdict) | the verdict is written before the read-only step, so an error there leaves "success" recorded, though without `archive_complete` |
+  | S-5 | minor | real defect, rare | an edge joins a PID from the snapshot with the creation time read later; a PID reused in between can be recorded as a descendant |
+  | S-6 | minor | real defect (code against text) | some failures to write the log end a command with a traceback, with no report in `control\errors\` |
+  | S-7 | minor | real defect (code against text) | the CIM query does not limit itself to the four fields (`-Property` missing) |
+  | S-8 | minor | real defect (code against text) | in rule B, a matching row that cannot be opened, or a candidate with an empty command line, is silently not a candidate |
+  | S-9 | minor | real defect (code against text, K1) | `verify` does not check the tools against the copy of the baseline |
+  | S-10 | minor | missing guard | `launch` does not check that the interpreter is the pinned CPython 3.14.2 recorded at the baseline, and not a virtual-environment redirector |
+  | S-11 | minor | documentation | a docstring names a test file that does not exist |
+
+- **Open points of the reviewer:**
+  - U-1: time zones with daylight saving; the join then fails safe;
+  - U-2: the rule behind S-2, for the author;
+  - U-3: how often S-2 hits the real dry run. The designer checked: about six `git` calls;
+  - U-4: a launcher without a console;
+  - U-5: Ctrl+C reaches the child too;
+  - U-6, outside the scope: the independent checks run with the evidence folder as their working directory, so that folder is on `sys.path`.
+- **Next:** the author's decisions on S-1, S-2 (U-2) and S-4, then one round of repairs with targeted tests, the designer's verification, and the author's decision on a narrow second review.
+
+**The author's decisions on the review (2026-12-14).**
+- **S-1: (a).** The two interruptions are handled apart:
+  - an end before `launch_intent` is durable: no child can exist, so `close` completes the operation as "interrupted";
+  - an end after `close` started: the completion of that close cannot be assumed. The new `close` records the interruption, re-establishes the safety of the processes, records a deviation and never writes `archive_complete`.
+
+  The author added two limits:
+  - a decided rerun does not start a new operation while the last process check of the old one has not passed;
+  - automatic recovery needs a valid event chain. A partial line, written while `launch_intent` or `close_interrupted` was being appended, is a damaged log: nothing is repaired and nothing is resumed.
+
+  Tests that really use the hooks of interruption are required.
+- **S-2: (a), with conditions.**
+  - The states of a missing row are fixed in a table (§9, "Command lines").
+  - A handle is opened at discovery, checked with `GetProcessTimes`, and held.
+  - A past observation failure stays a cause of a deviation. The archive can be completed only after a later, complete and successful process check, with a new full CIM query, shows that no process can still write. A failed CIM query never stands in for a successful check.
+- **S-4: (a), with the order of events made explicit.** The read-only step and its event `readonly` come before `verdict`; the verdict is computed in memory before that, but not recorded. A failure of the read-only step is recorded, gives "deviation", and stops `archive_complete`. The step is idempotent, and its partial completion is tested.
+- **A narrow second independent review: (a).**
+  - Its scope: S-1, S-2, S-4 and how they interact.
+  - The author named nine scenarios for it.
+  - Areas found sound in the first review are not reviewed again.
+  - The author's reason was not the number of findings. It was that one blocking and two major findings change the state machine: when an archive counts as complete.
+- **The other repairs:** S-3, S-5, S-7 to S-11 and U-6 are approved as the designer described them. The wording of S-6 keeps the author's earlier decision: the report in `control\errors\` is for commands that change the archive, and `verify` stays read-only. The narrow reading of the output of 01 and 02 is in the same round.
+- **Recorded errors (the designer):** when proposing S-4 (a), the designer wrote "the order of events does not change". That was wrong: setting the read-only attribute before recording the verdict moves the event `readonly` before `verdict`. The author pointed this out; §9 now gives the new order of events. The author's proposed order also listed the conditions before the snapshot difference. The snapshot stays first, because the condition "the content snapshot unchanged" uses that difference; the order that the author asked for, `readonly`, then `verdict`, then `archive_complete`, is unaffected.
+- **Six questions of the coder, answered by the designer within these decisions (2026-12-14).** The coder stopped before coding, because six points of the designer's specification were open or could be read two ways. The answers close gaps and add no new rule of method:
+  1. the `close` of an operation that never had `launch_intent` records `close_started`, so a second `close` of it is not a dead end;
+  2. for a verdict other than "success", `sequence_stopped` comes before `archive_complete`. An interruption between them then leads to a repeated close, never to an archive that is complete while the sequence is not stopped;
+  3. the order of the refusals under a decision; the `close` of an operation whose launch ended before `launch_intent` is not subject to the limit on reruns, since it starts no process; an operation with no process check does not pass that limit;
+  4. the repeated check no longer lists "a readable command line for every live identity", which could never apply there;
+  5. `verify` reports a different archive root but does not refuse;
+  6. a failed query together with a handle that shows the end: both are recorded.
+- **The fifth round of coding (2026-12-14):** the repairs R1 to R13, in two parts (R1 to R3 first, then R4 to R13), and a small extension of S-6 asked by the designer.
+  - **The extension:** when the log can no longer be written during supervision, the launcher ends the child and also every recorded descendant still alive, parents first, by identity checked again. Before, it ended only the child, and the orphans could still have written into the evidence.
+  - **Files:** 34 Python files. Two test modules are new: `tests/test_recovery.py` for the scenarios of S-1, S-2 and S-4, and `tests/test_hardening.py` for the other repairs.
+  - **New events:** `launch_interrupted`, `close_interrupted` and `close_repeated`. The event `readonly` now records `ok`, and `process_check` records `final`.
+  - **The tests:** each of the author's nine scenarios is a test that uses the real hooks of interruption or the fixtures. So are a partial line written while `close_interrupted` is appended, and a junction made with `mklink /J` as the archive root.
+  - **The designer's verification:**
+    - the hashes of all 34 files equal the coder's report;
+    - the code of R1 to R13 and of the extension was read against the decisions and the six answers;
+    - a run from a separate copy, with the temporary folder inside the copy, as a reviewer would run it: 206 tests, all passed, none skipped, in 643 s;
+    - before and after the run, the repository and the truth-gate checkout were unchanged, and no process, temporary file or `.pyc` was left behind.
+  - **Not verified:** a real reuse of a PID (simulated with replaced values on real processes); a full disk (injected errors); the real repositories and the real durations.
+- **What this does not grant:** when the second review ends, the harness will have been tested and its design verified. Its integration with the real repositories will not have been. A read-only trial against the real repositories, the real S6, a commit, a push, the transfer of `DEV_COUNTS_F4.json`, F3, the freeze, the salt and the certification each need a separate approval.
+
+**The second, narrow independent review (2026-12-14; task `tesaron_v06_s6harness_review2`).**
+- **The task.** A new opus agent of the Independent session reviewed S-1, S-2, S-4 and how they interact, with the author's nine scenarios. It had:
+  - the repaired code and the code of the first review, with the diff between them;
+  - the repaired excerpt of §9;
+  - the first review's outputs.
+
+  It did not have the records of §10.
+- **The designer's checks of the task:**
+  - all 71 inputs are unchanged and read-only;
+  - the transcript has 74 tool calls. Every Python call used the allowed full path, directly or through a variable that held it, version 3.14.2. The reviewer's own two PowerShell calls were read-only `Get-CimInstance` queries;
+  - there was no `git` call, no process was ended, and nothing under `E:\Claude Projects\` was read or run. Six production tests were left out, and 200 tests passed;
+  - the agent stopped once at a usage limit, after REVIEW2.md and before REVIEW2.json, and was resumed. The two outputs name the same findings.
+- **The judgment:** accept after repairs.
+  - S-2, S-4 and the interaction hold.
+  - S-1 partly holds.
+  - All nine scenarios hold, except that scenario 1 under a continuation leads to T-1.
+- **The findings,** each confirmed by the designer in the code. None is a false positive.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | T-1 | major | real defect | after a continuation, a launch that ends before `launch_intent` leaves the decision unconsumed. The next decision names the skipped operation again, whose folder exists: a dead end of the kind S-1 was to remove |
+  | T-2 | minor | real defect (code against text) | the repeated check ignored a failed process snapshot of the termination rule in the same command |
+  | T-3 | minor | real defect | a `snapshot_after.json` written just before an interruption is covered by no hash, and `verify` checked only complete archives |
+  | T-4 | minor | real defect (the record only) | in three edge cases a cause was missing from `reasons`; the verdicts were right |
+  | T-5 | minor | real defect (the record only) | the end of a close was read from `sequence_stopped`, which is not written twice. After a stop by the launcher, a later finished close was then recorded as interrupted |
+
+- **Open points:**
+  - U-1: case B gives `archive_complete`, so a continuation past an operation that never ran is accepted. The text allows it; the question goes to the author;
+  - U-2: the wording of the case-B sentence did not give the order of the events. It was corrected in §9;
+  - U-3: an interruption between the recovery of a suspended child and the confirmation of its end left that child to the waiting of the termination rule, not the immediate end that the author decided. This is a path that the implementation missed, and it is in the repairs;
+  - U-4: the real durations and the real `git` processes of the dry run were not run;
+  - U-5: what "the process table cannot be read reliably" covers. It is settled by the repair of T-2.
+- **The repairs (the sixth round, now coded):** T-1 to T-5 and U-3, within the decisions already taken. §9 now has:
+  - `close_ended`;
+  - `hashed_extra`;
+  - the scope of `verify`;
+  - the process snapshot of the repeated check;
+  - the consumption of a decision by `launch_interrupted`;
+  - the immediate end of a recovered child in a second close.
+- **Corrected afterwards (2026-12-14):** answer 2 of the six answers to the coder says that an interruption between `sequence_stopped` and `archive_complete` "leads to a repeated close". Since T-5, a close is finished only when it records `close_ended`. Such an interruption therefore leaves an interrupted close, handled as one. Neither path can write `archive_complete`, and the verdict does not change. The test of that case was adjusted to the new definition.
+- **The sixth round of coding (2026-12-14).** It repaired T-1 to T-5 and U-3.
+  - **Files:** 35 Python files; the new test module is `tests/test_round6.py`.
+  - **New events:** `close_ended` {mode, archive_complete} and `hashed_extra` {files, n_files}.
+  - **Two choices of the coder,** within the rules:
+    - `hashed_extra` is written only when some file is not covered;
+    - `verify` reports a file missing from the log only for complete archives, and checks the recorded files of every operation that has hashes.
+  - **The designer's verification:**
+    - the hashes of all 35 files equal the coder's report;
+    - the code of T-1, T-2 and T-5 was read against §9;
+    - a run from a separate copy, with the temporary folder inside the copy, as a reviewer would run it: 223 tests, all passed, none skipped, in 730 s;
+    - before and after the run, the repository and the truth-gate checkout were unchanged, apart from the designer's own edit of this file during the run; no process, temporary file or `.pyc` was left behind.
+  - **Not verified:** U-3 in a repeated close has no test of its own; it shares the code path with the interrupted close. The real repositories and the real durations remain untested.
+- **Waiting for the author:** U-1 (a continuation past an operation that never ran) and whether a third independent review is needed.
+
+**The author's decisions (2026-12-14).**
+- **U-1: (b).** A continuation is refused after an operation that never ran; only a rerun or a stop is accepted.
+  - The author's reason: a complete archive shows that no process can still write. The verdict "interrupted" shows that the operation could not be executed. Together they give no authority to continue.
+  - If `01_devcounts` never ran, the absence of `S63_BLOCKING` does not show that the block is absent: the condition was never evaluated.
+  - The existing continuation after an operation that ran and deviated stays.
+  - **The designer's application:** "never ran" means that the child was never resumed (no `resumed`). This covers the author's case, a launch that ended before `launch_intent`, and also a failed launch and a recovered child ended while still suspended, for the same reason. If the author wants the first case only, the rule narrows.
+- **A third independent review: (b),** limited to T-1 and T-5 and how they interact. The author's reason was not the number of reviews: T-1, found in the second review, was an error of the state of execution, and its repair touches the same state machine of the close as T-5. Four scenarios:
+  1. a continuation is recorded, and the new operation ends before `launch_intent`; the next command must not offer the same decision again;
+  2. an interruption while `launch_interrupted` is written. With a valid log, recovery must be possible; with a damaged log, nothing is repaired automatically;
+  3. an interruption before `close_ended`. The next `close` must see the earlier close as interrupted;
+  4. an interruption after `close_ended`. The next command must not count the finished close as interrupted.
+
+  The other repairs of rounds five and six are not reopened.
+- **The author's classification of round six:** verified by the designer; the targeted independent review is pending. The tests passing do not stand in for an independent check, because T-1 was a real major finding.
+- **A gap found by the designer while preparing the third review (round seven):** a case-B close interrupted cleanly between `close_started` and `launch_interrupted` would have left the decision unconsumed, the same kind of dead end as T-1. The start of such a close now consumes the decision too (§9). This is the situation of the author's scenario 2.
+- **Not granted by these decisions:** a commit of this file, a read-only trial against the real repositories, the real S6. Each needs its own approval.
+- **The seventh round of coding (2026-12-14):** V-1, the refusal of a continuation after an operation that never ran (reason `operation_never_ran`), and V-2, the consumption of the decision at the start of a case-B close.
+  - **Files and tests:** 36 Python files; the new test module is `tests/test_round7.py`. Two earlier tests now expect the new refusal: the continuation after a case-B close, and after a launch whose child was never resumed. The partial-line test covers `launch`, `close`, `decide` and `verify`; `verify` writes no report.
+  - **A slip of the coder:** during an intermediate run, one of its own new tests left two fixture processes and two temporary folders behind. The coder removed them and corrected the test; the final run left nothing.
+  - **The designer's verification:**
+    - the hashes of all 36 files equal the coder's report;
+    - the code of V-1 and V-2 was read against §9;
+    - a run from a separate copy, as a reviewer would run it: 235 tests, all passed, none skipped, in 787 s;
+    - before and after the run, the repository and the truth-gate checkout were unchanged, and nothing was left behind. No leftover process or temporary folder of the coder's slip remained on the system either.
+- **Next:** the third, narrow independent review (T-1 with V-1 and V-2, and T-5).
+
+**The third, narrow independent review (2026-12-14; task `tesaron_v06_s6harness_review3`).**
+- **The task.** A new opus agent of the Independent session reviewed T-1 (with the two changes of round seven), T-5 and how they interact, with the author's four scenarios. It had:
+  - the code;
+  - the code of the second review, with the diff;
+  - the excerpt of §9;
+  - the second review's outputs.
+- **The designer's checks of the task:**
+  - the inputs: all 75 are unchanged and read-only;
+  - Python: 65 tool calls in the transcript, and every Python call used the allowed full path, version 3.14.2;
+  - PowerShell, a deviation: the reviewer called `powershell.exe` three times by its bare name, through PATH. All three calls were read-only: two `Get-CimInstance` queries, and one `Get-Item` on a file of the task folder. On this machine PATH holds a single `powershell.exe`, Windows PowerShell 5.1.26100 in `System32\WindowsPowerShell\v1.0`, as `which -a` and `where.exe` show. The reviewer's own PATH was not observed directly;
+  - `git` was called only for `--version`. No process was ended, and nothing under `E:\Claude Projects\` was touched;
+  - six production tests were left out; the rest passed. The agent did not stop.
+- **The judgment:** accept after repairs.
+  - T-5 and the interaction hold;
+  - T-1 partly holds;
+  - all four scenarios hold;
+  - no dead end was found.
+- **The findings,** each confirmed by the designer in the code. None is a false positive.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | V-1 | major | real defect against the author's reason | the code reads "the operation is complete" as "the child was resumed". That its result was recorded is checked nowhere. A `01_devcounts` that runs but writes no `DEV_COUNTS_F4.json` (an error, the outer limit, a lost launcher) gives no item `all_at_least_two`. Its archive can be completed, and a continuation is then accepted: `S63_BLOCKING` was never evaluated, and its absence passes as no block. The designer applied U-1 (b) as "no `resumed`" and missed the second half of the author's reason |
+  | V-2 | minor | the record only | an interrupted repeated close is not marked: the next close is again a repeated close, and nothing records that the earlier one did not finish. No action is lost |
+  | V-3 | minor | the text only | a close ended between `archive_complete` and `close_ended` counts as interrupted by the wording of §9, but the code refuses any close after `archive_complete`, which is the safe choice. The text needs an exception |
+
+- **Open points:**
+  - whether "its result was recorded" is a condition of its own: this is V-1, for the author;
+  - how `S6_RECORD.json` shows an interrupted close;
+  - not tried: a kill at an arbitrary instant inside a write, the real durations, the real operations.
+
+**The author's decisions on the third review (2026-12-14).**
+- **V-1: (a), in the code.** A continuation needs a complete result.
+  - `resumed` proves only that the child began; it does not prove that the result can be judged and was recorded.
+  - The conditions, together: `archive_complete`; `resumed`; an `ended` not caused by the outer limit; a complete `conditions`; and no `S63_BLOCKING` in any attempt.
+  - For 01, `all_at_least_two` must have been evaluated, as the JSON integer 0 or 1 exactly; booleans are not accepted. A 0 is `S63_BLOCKING`, which no later attempt can pass with a continuation.
+  - The author's distinction: a condition that failed is not a condition that was never evaluated. A dry run that ran, ended and failed a condition, with its result recorded in full, can be continued past by an explicit decision. A 01 that gave no evaluable `all_at_least_two` cannot be skipped.
+  - This completes the earlier principle that the safety of the archive and the completion of the operation are separate.
+- **A fourth independent review: (b),** limited to V-1.
+  - The author's reason: the refusal now decides whether an experimental block can be skipped.
+  - Its scope is the author's table of nine cases. The last case, an operation that ran and has its result recorded in full but deviated on another condition, must still allow a continuation. The review must show that the valid path was not closed by mistake, not only the refusals.
+  - Earlier findings are not reopened.
+- **The deviation of the third reviewer** (`powershell.exe` called by its bare name) stays recorded as a deviation of the audit with known bounds, not as one that is closed. Its use was read-only, and the machine has a single PowerShell 5.1. But the reviewer's own PATH was not seen, so the identity of the executable it ran is not proven independently. It does not invalidate the technical findings.
+- **The author's classification:** round seven passed the designer's verification; the repair of V-1 and the fourth, narrow review are pending. If that review also accepts, the harness reaches a strong close for its design and its fixture tests. That is not a validation against the real repositories, nor of the real S6 operations.
+- **Two further gaps found by the designer while preparing the repair (round eight):**
+  - a boolean `false` for `all_at_least_two` produced `S63_BLOCKING`, because `False != 0` is false in Python. The finding now requires the integer 0, and a boolean counts as not evaluated;
+  - the verdict of an interrupted close wrote no finding. An S63 recorded only in the `conditions` of the first close could therefore have been missed by the check across attempts. Such verdicts now carry the recorded finding, and the check also reads the `conditions` and the observed value.
+- **Not granted:** a commit of this file, a read-only trial against the real repositories, the real S6, a push, the transfer of `DEV_COUNTS_F4.json`, F3, the freeze, the salt and the certification.
+- **The eighth round of coding (2026-12-14):** W-1, the complete result for a continuation (V-1); W-2, the block only for the integer 0 and never lost; W-3 and W-4, the two notes in the record (V-2, V-3).
+  - **Files:** 37 Python files; the new test module is `tests/test_round8.py`.
+  - **New fixture switches:** `fxdevcounts` can write `all_at_least_two` as a boolean, a float, text, null or not at all, or write no output; `fxdryrun` can print an extra line.
+  - **The tests:** each row of the author's table runs twice, once for a rerun and once for a stop, and both are accepted in every refused case. The last row, a dry run that deviated on an unexpected line, accepts a continuation.
+  - **Four earlier tests** now expect `conditions_incomplete` instead of `continue_needs_archive_complete`, because that refusal comes first.
+  - **Two choices of the coder,** within the rules:
+    - a float is recorded as text in a condition;
+    - a missing `all_at_least_two` is refused as `conditions_incomplete`, since that check comes before `block_not_evaluated`.
+  - **The designer's verification:**
+    - the hashes of all 37 files equal the coder's report;
+    - the code of `continue_problem` and of the check for the block was read against §9;
+    - a run from a separate copy, as a reviewer would run it: 262 tests, all passed, none skipped, in 1091 s;
+    - before and after the run, the repository and the truth-gate checkout were unchanged, apart from the designer's own edit of this file during the run; nothing was left behind.
+- **Next:** the fourth, narrow independent review (V-1).
+
+**The fourth, narrow independent review (2026-12-14; task `tesaron_v06_s6harness_review4`).**
+- **The designer's checks of the task:**
+  - all 78 inputs are unchanged and read-only;
+  - the transcript has 104 tool calls. Every executable was called by its full path, as the instructions now required: Python 12 times (3.14.2), and Windows PowerShell 5.1 twice. No executable was called by a bare name, there was no `git` call, and no process was ended;
+  - outside the folder, only the agent's own background-output file appears;
+  - six production tests were left out, and the other 256 passed;
+  - the agent stopped once at a usage limit before writing anything, and was resumed; it ran the review from the start.
+  - The deviation of the third review did not recur.
+- **The judgment:** accept after repairs.
+  - The repair of V-1 holds: a continuation needs a complete result, only the integer 0 is the block, the finding survives an interrupted close, the refusals come in the text's order, a rerun and a stop stay open, and the valid path of a continuation is open (eight probes, for 01, the dry run and the reproductions).
+  - The two repairs of the record do not affect V-1.
+- **The findings,** each confirmed by the designer in the code. None is a false positive.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | W-1 | major (as the reviewer reads the rule) | a route past the block that the rule does not name | the block is consulted only for a continuation. After `S63_BLOCKING`, a rerun with 1 that closes with success makes the operation accepted, and the next operation is launched on the ordinary path, with no decision about the block. Whether a clean rerun may lift the block is for the author (U-1) |
+  | W-2 | minor | the absence of evidence, in an earlier attempt | an earlier attempt of 01 that ran but whose close stopped before the conditions (two failed process checks, an error while archiving) has no recorded evaluation. Its archived output might hold 0, but no check reads it, so it does not count as blocked |
+  | W-3 | minor | real defect, fails safe | a stream value of the dry run that the log cannot hold (a non-text key, a set, bytes) leaves no `conditions` event, so such a dry run could never be continued past |
+
+- **Open points:**
+  - U-1: does a successful rerun lift `S63_BLOCKING`? (W-1);
+  - U-2: does an earlier attempt without an evaluation count as possibly blocked? (W-2);
+  - U-3: for 01, does an `all_at_least_two` of 1 count as evaluated when it comes from a document that fails the tool's own validation, or whose printed SHA-256 differs? The code allows a continuation there, as the table's wording permits;
+  - U-4: the real operations and durations were not run; interruptions were made at the fixed hooks only.
+
+**The author's decisions on the fourth review (2026-12-14), all (a).**
+- **U-1: a successful rerun does not remove `S63_BLOCKING`.** Once recorded, the block is permanent within the same S6 sequence, a monotonic blocking condition (§9, "The 01 gate").
+  - The author's reason has three parts. A first result of 0 has established the normative block. Since 01 is deterministic, a later 1 does not invalidate it but is an inconsistency to be explained. A rerun cannot be used to erase or overrule an earlier finding.
+  - The block is checked on every route of progress past 01, not only at a continuation: a continuation, the close of a successful rerun, the launch of the next operation, and any other decision or recovery.
+  - A rerun may still be run, to diagnose or to confirm, and a stop is always possible. Only a separate, explicit methodological decision may authorise a new protocol; the harness offers no way to lift the block.
+- **U-2: an earlier attempt of 01 that ran but was not evaluated is unknown,** and the sequence does not go past 01 until that is resolved. A `close` can recover the evaluation from the archived document, in the author's six steps (§9). A missing or corrupt document, a hash that does not match, or a failed validation leaves it unknown.
+- **U-3: the block is evaluated only from a document validated in full.** Its four requirements are in §9:
+  - the hash;
+  - the canonical form and the schema;
+  - the tool's own validator;
+  - a JSON integer, and consistency with the document's own counts.
+
+  The author's table: a validated integer 0 gives `S63_BLOCKING`; a validated integer 1 is evaluated with no block; a boolean, a float or text, and any failure of the hash or of the document's validation, give `block_not_evaluated`.
+- **A fifth independent review: (a),** on the whole 01 gate. Its scope is the author's table of six areas:
+  - earlier attempts;
+  - a continuation;
+  - a successful rerun;
+  - an unevaluated earlier attempt;
+  - the reliability of the document;
+  - the next launch.
+
+  It has eight required scenarios. The reviewer must also show that no other code path lets a successful rerun lift the block, by reading how the block is derived from the event chain and from every attempt, not only `decide` or `launch`. Earlier reviews are not repeated. If no new blocking or major finding arises within this scope, the author does not propose a sixth round.
+- **The author's assessment:** these decisions turn `S63_BLOCKING` from the result of one attempt into a permanent methodological gate of the S6 sequence. They keep apart an operation never evaluated and a block that was established. Approved for the text and the tests; not approved: a commit of this file, a read-only trial against the real repositories, the real S6, a push, the transfer of `DEV_COUNTS_F4.json`, F3, the freeze, the salt and the certification.
+- **The designer's application (round nine):**
+  - "consistency with the document's own counts" is checked by recomputing the gate with the tool's own function from the document's raw counts, in a fresh process. The tool's validator checks only the keys and the types;
+  - W-3, the values the log cannot hold, is repaired at the designer's level.
+
+**The ninth round of coding (2026-12-14), and its follow-up 9b.**
+- **Round nine** applied X-1 to X-4:
+  - X-1, the validated evaluation of the gate (`conditions.evaluate_gate`);
+  - X-2, its recovery by a later `close`, recorded as `block_evaluation`;
+  - X-3, the state of the gate on every route (`state.gate_state`);
+  - X-4, W-3.
+  - **Files:** 39 Python files. The new test module is `tests/test_round9.py`. The new fixture `fixtures/fxstandin.py` is a stand-in, in the fixture repository, for the tool's own canonical form, validation and gate computation. The validations in a fresh process now always run in a real fresh interpreter.
+  - **The coder's choices,** within the rules:
+    - `s63_gate_blocked` comes before the refusal for a pending decision and before `blocking_finding` under a continuation. `decide` still refuses with `blocking_finding`;
+    - an integer 0 in a document that was not validated is no longer a block but "not evaluated", as U-3 requires. A test of round eight that counted three sources of the block was changed to match;
+    - the fixture's `--all-two 0` now writes a consistent document.
+  - **Seven earlier tests** were changed to expect the new refusals and items.
+  - **The designer's verification:**
+    - the hashes of all 39 files equal the coder's report;
+    - the code was read against §9, "The 01 gate";
+    - a run from a separate copy gave 284 tests, all passed, none skipped, in 1368 s.
+- **A defect found by the designer in round nine (Z-1).** `evaluate_gate` was not total. A document nested very deeply (a depth of 100000 was tried) makes the JSON parser raise `RecursionError`, which the evaluation did not catch.
+  - The close recorded an `archive_error` and stopped. Its stop then evaluated the gate again and raised the same error, so the close ended with a traceback and without `close_ended`.
+  - Every later close, (D) or (E), failed at the same point, before the read-only step. The evidence could never be protected.
+  - The gate itself stayed unknown, so nothing could pass 01. The defect concerned robustness, not the integrity of the gate.
+- **Round 9b:**
+  - Z-1: any failure of the evaluation is recorded as "not evaluated", with its error; an interrupt is not caught;
+  - Z-2 and Z-3, two choices of the designer (§9, "Two details set by the designer"):
+    - Z-2: a successful attempt of 01 whose gate is not clear exits with code 1;
+    - Z-3: the recomputation of the gate no longer assumes four folds when the tool does not name them.
+  - **Files:** 40 Python files. The new test module is `tests/test_round9b.py`. The fixture switch `--deep-document` writes such a document and prints its true digest.
+  - **The designer's verification:**
+    - the hashes of all 40 files equal the coder's report;
+    - the diff was read;
+    - a run from a separate copy gave 291 tests, all passed, none skipped, in 1299 s;
+    - before and after both runs, the repository and the truth-gate checkout were unchanged, apart from the designer's own edits of this file;
+    - nothing was left behind.
+- **Corrected afterwards (2026-12-14):** the sentence that ends the author's decision on the output contract of 03 ("The author also confirmed that a continuation is refused …") had been carried, through several later edits, to the end of the last line of this section. It was found at the end of the open points of the fourth review and has been moved back to its place. Its wording is unchanged.
+- **A consequence put to the author, not yet answered:** under U-2 as written, an attempt of 01 that ran but left no `DEV_COUNTS_F4.json` (a power cut, a memory error, the outer limit) stays unknown for good. The sequence can then never go past 01, and only a methodological decision can begin a new one. The designer's recommendation is to keep this.
+- **Next:** the fifth, narrow independent review, on the code of round 9b.
+
+**The fifth, narrow independent review (2026-12-14 and 2026-12-15; task `tesaron_v06_s6harness_review5`).**
+- **The designer's checks of the task:**
+  - all 82 inputs are unchanged and read-only, with no `__pycache__` outside `out`;
+  - the transcript has 72 tool calls, all inside the task folder:
+    - every executable was called by its full path: Python 3.14.2 in every run, and Windows PowerShell 5.1 once, for a read-only process query;
+    - no executable was called by a bare name, there was no `git` call, and no process was ended;
+    - "Claude Projects" appears only as text, in a docstring and in the report;
+  - six production tests were left out, and the other 285 passed, in 1357 s. The reviewer added 16 probes of its own, which all passed;
+  - the agent stopped once at a usage limit and was resumed.
+    - The coordinator reported that it stopped while starting its probes. In fact the probes had run and `REVIEW5.md` had been written (21:21 UTC on 2026-12-14); only `REVIEW5.json` was written after the resumption (15:46 UTC on 2026-12-15).
+    - The two files agree.
+- **The judgment:** accept after the listed repairs.
+  - Five of the six areas hold, and the unevaluated earlier attempt holds in part.
+  - A recorded block cannot be lifted. W-1 of the fourth review is closed, and W-2 is closed for the routes the text names. All eight scenarios behave as required, and the valid path stays open.
+- **The findings,** each confirmed by the designer in the code. None is a false positive, and none is blocking or major.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | X-1 | minor | real defect: the designer's definition of "ran" was too narrow; it also raises a question for the author | `ResumeThread` returns (`launcher.py:265`) before `resumed` is durable (`:272`). If the launcher dies in between, the child runs on, but the log has `launched` and no `resumed`. The gate and the recovery ignore such an attempt. If its close stops before the conditions, a validated 0 in its archive is never read, and a later rerun with 1 clears the gate. Shown by a probe |
+  | X-2 | minor | real defect, a hardening | a recovery evaluates the files as they are now, and does not compare them with the hashes already in the log. The fresh process also reads the document a second time. Two files changed consistently between an interrupted close and its repetition would be evaluated; `verify` detects that, but `launch`, `close` and `decide` do not consult it. Shown by a probe |
+  | X-3 | minor | a contract that is not settled: the designer's Z-1 against U-2's "need not become a permanent dead end" | when the check of the gate cannot run at all in a close that completes the archive (the fresh process does not start, or times out), the attempt stays unknown for good. No close is allowed after `archive_complete` (`closer.py:262-265`), so no recovery can reach it. Fails safe |
+  | U-1 | unclear | not a defect; outside what the review could test | `FRESH_GATE` was run only with the designer's stand-in. The designer compared it with the real `audit/v06/devcounts.py` by reading only: `N_FOLDS`, the signature and shapes of `summarize`, `GROUPS` as text keys, plain integers, `canonical_bytes` and `validate` all match. A run against the real module belongs to the read-only trial, which is not approved |
+  | U-2 | unclear | a real defect of the text | §9, "01, the development counts", still says that an attempt is blocked if its observed `all_at_least_two` is the integer 0. The gate section and the code count only a validated 0. Three docstrings say the same old thing |
+  | U-3 | unclear | the text is imprecise | the launch after 01 is refused on every route, but with the gate unknown, an earlier refusal (`sequence_stopped`, `block_not_evaluated`) can give the reason before `s63_gate_unknown` |
+  | U-4 | unclear | the same question as X-1 | what "ran" means |
+  | U-5 | limits | recorded | the real operations and durations were not run; a kill at an arbitrary moment was not tried |
+
+- **Recorded errors (the designer):**
+  - X-1 comes from the designer's own wording of the gate's states: "an attempt that ran (it has `resumed`)". A child can run without a durable `resumed`.
+  - When the designer put the consequence of U-2 to the author, the designer said that option (b), "no document means no result", would need rules on stdout as well, because the tool prints the value of the gate and a 0 might have appeared there before the file existed. That was wrong. The tool validates the document, writes it, and only then prints the gate line, and after that the `wrote` and `sha256` lines (`devcounts.py`, `run` and `main`). A gate value can therefore not have been shown without the document existing.
+- **Open points for the author:**
+  - what counts as an attempt of 01 for the gate (X-1, U-4, and the open question on U-2);
+  - the way out of X-3;
+  - whether the repairs at the designer's level (X-2; the text of U-2 and U-3; the docstrings) may be made in a tenth round with targeted tests and the designer's verification. The author's rule is no sixth review when no new blocking or major finding arises.
+
+**The author's decisions on the fifth review (2026-12-15).** All three were taken as the designer offered them, with additions by the author. They are written into §9 ("The 01 gate", "A resumed evaluation", "Preconditions of `launch`" and the table of failures).
+- **K1, an attempt of 01 with no result: (b).** The author narrowed the earlier strict rule in the light of the real order of the tool's output.
+  - Every attempt with `launched` counts. Such an attempt is called `no_result_recorded`, not "no result": what can be shown is that no auditable result reached a durable record, not that nothing was computed in memory.
+  - The three conditions: no `DEV_COUNTS_F4.json` after the last process check; no SHA-256 of it in the event log; neither the `sha256` line nor the gate line in the stdout, captured in full.
+  - Further limits, each of which leaves the attempt unknown: a process check that is not complete; a stdout that is missing, cut off or not reliably captured; a partial document, a temporary file or any output that cannot be trusted. If one condition fails, the attempt is unknown.
+  - **`no_result_recorded` does not open the gate.** It adds nothing to the state of the gate. A new attempt of 01 can be run, but 02 needs a validated 1, and a validated 0 in any attempt keeps `S63_BLOCKING`. The three states stay as they were: blocked, unknown, clear.
+  - The deletion of the document by an outside actor stays in §9 as a residual risk. The classification shows that no evidence that could be checked was kept; it does not prove that the file never existed.
+- **K2, a check that cannot run: (a).** When the fresh process cannot be started, gives no answer, times out, or an unexpected error of execution occurs:
+  - the failure and the attempt are recorded, and `archive_complete` is not written;
+  - the evidence is neither changed nor produced again;
+  - the next `close` tries the evaluation stage of the same close again, and no other operation can be launched until it is done.
+
+  This keeps the rule that a closed archive is never closed again: a close that has not been completed is tried again, and a completed archive is not reopened. The author keeps two failures apart:
+  - the mechanism of the evaluation does not work: there is no result of the check, so the close cannot be completed, and it is tried again;
+  - the document fails its checks: the check ran and found that the document gives no value of the gate that can be trusted. This can be recorded as unknown; if the evidence no longer changes, the archive may be completed, but the gate does not open.
+- **K3, the tenth round and a sixth independent review: (b).** The tenth round may be coded, but a narrow sixth independent review must follow it. The author's reason: X-2 looks like a small hardening, but it keeps `launch`, `close` and `decide` from overlooking a file changed in an interrupted archive, and the integrity of the document on which the gate rests depends on it. The scope of the review:
+
+  | Area | What the review is to examine |
+  |---|---|
+  | X-2, the integrity of the archive | the recorded hashes are checked before `launch`, `close` and `decide` |
+  | the hash and the bytes read | the bytes whose hash the fresh process computes are the bytes it evaluates; no gap between the check and the use (TOCTOU) |
+  | K1, an attempt with no recorded result | the three conditions are required together; `no_result_recorded` does not open the gate |
+  | K2, a repeated close | when the check cannot run, no `archive_complete` arises, and the repetition is safe |
+  | U-2 | the three docstrings and the PREREG count only a validated integer 0 as a block |
+  | U-3 | `s63_gate_unknown` and the refusals with a higher priority are ordered correctly |
+
+  The review does not reopen the areas accepted in the first five rounds. It examines only the changes of the tenth round and their direct interactions.
+- **The tests the author requires for the tenth round:**
+  1. all three conditions hold: `no_result_recorded`; a new attempt of 01 is possible, and 02 is refused;
+  2. the stdout holds only the `sha256` line: the classification is refused;
+  3. the stdout holds only the gate line: the classification is refused;
+  4. the information on the stdout capture is missing: the attempt stays unknown;
+  5. a partial or invalid document is present: no `no_result_recorded`;
+  6. in an interrupted close an archived document was changed: `close` and `decide` do not accept it;
+  7. a file changes after the hash check: the evaluation does not mix the checked old bytes with the changed new file;
+  8. the subprocess of the evaluation cannot start: no `archive_complete`, and a second `close` can evaluate again;
+  9. the check runs and finds the document invalid: the gate stays unknown, but the defined terminal behaviour of the close applies. This test must show that the two kinds of failure of K2 are not mixed.
+- **The author's summary:** a result that was never recorded does not mean that the block was evaluated and passed. S6 may recognise an attempt with no result as a state that allows a rerun; it can never open the gate by itself.
+- **No approval** is given by these decisions for the commit of the PREREG, the read-only trial against the real repositories, the real S6 run, a push, the transfer of DEV_COUNTS, F3, or the freeze, salt and certificate.
+- **The designer's choices for the tenth round,** written into §9 and to be shown to the author:
+  - condition 3 of K1 is applied in its strict form: the captured stdout must be empty. The real tool prints nothing to stdout before the document exists, so this form contains the author's rule and also catches a line cut in the middle;
+  - "any other output" is any entry of the folder other than the harness's own five files, a subfolder included;
+  - the repeated evaluation is a new kind of close, the resumed evaluation (G). It begins with `close_resumed`, uses the difference of the snapshots that the first close recorded, and is followed by an interrupted close if it is itself interrupted;
+  - the fresh process of 01 receives the document on its standard input and opens no file of the evidence. The second fresh process of 01 (the separate validation) is removed, so that a failure of the mechanism is judged in one place;
+  - the check of the evidence before `launch`, `close` and `decide` is the per-operation check of `verify` unchanged, read-only attributes and unlisted files of closed operations included; it refuses with `evidence_changed`;
+  - `gate_evaluation_pending` refuses the launch of every operation, right after a decision to stop;
+  - Z-1 of round nine is narrowed: an error of the mechanism is retried, while an error that comes from the document's own bytes stays "not evaluated".
+- **Recorded error (the designer), found by the coder before any code was written:** the first wording of "any other output" listed only four files of the harness. The launcher also writes `process_samples.jsonl` into the folder of every operation whose child was resumed. With four files, `no_result_recorded` could almost never arise: a child that failed with a message on stderr, or one that was ended, would have stayed unknown. The list now has the five files; the author's rule ("a partial document, a temporary file or any output that cannot be trusted") is unchanged.
+- **Next:** the tenth round of coding, the designer's verification with a full run of the tests from a separate copy, then the sixth, narrow independent review.
+
+**The tenth round of coding (2026-12-15), and its follow-up 10b.**
+- **Before any code was written, the coder stopped on two points:**
+  - the list of the harness's own files (the designer's error recorded above);
+  - a `stdout.txt` that the log recorded but that is missing on disk. The coder proposed to count it as "not captured" (unknown). The designer chose one rule for the document and the stdout alike: a file that the log recorded and that cannot be read with its recorded hash is a failure of the mechanism. The archive changed after it was hashed, and the next command refuses it. Only a stdout that is not in the recorded hashes at all leaves the attempt unknown.
+- **What was coded,** following §9:
+  - the classification of each evaluation of the gate: `evaluated`, `no_result_recorded`, `unevaluated` or `check_failed`;
+  - the counting of attempts by `launched`;
+  - the resumed evaluation (G), with `close_resumed` and `gate_check_failed`;
+  - the refusal `gate_evaluation_pending`;
+  - the check of the evidence before `launch`, `close` and `decide` (`evidence_changed`). It is the per-operation part of `verify`, moved unchanged into a module of its own; `verify` calls the same function;
+  - the one fresh process of 01, which receives the document on its standard input;
+  - the test hook `after_resume`;
+  - the classification per attempt in the derived record;
+  - the docstrings of U-2 and the order of U-3.
+- **Three small deviations from the designer's specification,** accepted:
+  - the list of pending attempts is kept in the `sequence` part of the record;
+  - an extra function returns the verified bytes with the record;
+  - the observed value of the condition "canonical and valid in a fresh process" lists whether the check ran, its result, the agreement of the hashes and the errors.
+- **Earlier tests that were changed,** each because a decision changed:
+  - attempts are now counted by `launched`;
+  - the second fresh process of 01 is gone;
+  - a failure of the mechanism is now `check_failed`.
+- **The designer's review of the code: one finding, repaired in 10b.** The fresh process looked up the tool's names (`canonical_bytes`, `validate`, `N_FOLDS`, `summarize`) inside its `try` blocks. A missing name was therefore reported as a document that fails its checks: the attempt became unknown for good, while the check had in fact not run. In 10b the four names are resolved first, outside any `try`, so a missing name ends the process with an error and counts as `check_failed`. The test of Z-3 was changed accordingly, and a new test shows the retry and the completion of the archive.
+- **Tests:** a new module, with the author's nine tests and the designer's tests:
+  - X-1 through the hook `after_resume`;
+  - the order of the refusals;
+  - an interrupted (G), and two failed checks in a row;
+  - the stdin of the fresh process;
+  - a document nested too deeply, which is a failure of the document;
+  - `DECISION: stop` with changed evidence;
+  - a rerun after `no_result_recorded` with a validated 1 and with a validated 0.
+- **The designer's verification:**
+  - the hashes of all 42 files agree with the coder's lists, and 26 files are unchanged since 9b;
+  - the code was read against §9;
+  - the coder's full runs passed: 326 tests in round 10 and 327 in 10b;
+  - the designer's own full run from a separate copy passed 327 tests, none skipped, in 1414 s;
+  - Tesaron and kapi-oss were the same before and after, apart from the designer's edits of this file;
+  - nothing was left behind: no temporary folder, no byte code, no process.
+- **A property recorded for the review:** if the document changes during a normal close, after its hash was checked and before the archive is completed, the evaluation uses only the checked bytes, as the author required, and the archive is still completed. Every later command finds the change and refuses (`evidence_changed`).
+- **Not verified:**
+  - the real repositories and the real durations;
+  - the branch of (G) with no recorded snapshot after, which no natural sequence produces;
+  - a real timeout of the fresh process, which the tests replace by a process that cannot start.
+- **Next:** the sixth, narrow independent review.
+
+**The sixth, narrow independent review (2026-12-15; task `tesaron_v06_s6harness_review6`).**
+- **The designer's checks of the task:**
+  - all 87 inputs are unchanged and read-only; there is no extra file and no `__pycache__` outside `out`;
+  - the transcript of agent `ac6387656a598009f` (a new opus agent) has 74 tool calls, all inside the task folder:
+    - Python was always called by its full path with `-B` (3.14.2), and Windows PowerShell 5.1 once by its full path, for a read-only process query;
+    - no process was ended;
+    - one call ran `which git; git --version` by the bare name. It is a query of the version that touches no repository; it departs from the letter of the instructions (git only on the tests' temporary repositories) and has no effect on the result;
+    - "Claude Projects" appears only as text: a search pattern and a sentence of the report;
+  - the reviewer left out six production tests, as before. The suite and its own probes passed;
+  - the agent stopped once at a usage limit, before it had written any output, and was resumed.
+- **The judgment:** accept after the listed repairs.
+  - Four of the six areas hold: the integrity of the archive, the hash and the bytes read, K1, and U-3. K2 and U-2 hold in part.
+  - All nine scenarios behave as required; scenario 9 holds in part because of Y-3.
+  - For the new close and the new refusal, the reviewer showed the routes to `archive_complete`, a clear gate and an accepted 01, with one exception (Y-1).
+- **The findings,** each confirmed by the designer in the code. None is a false positive, and none is blocking or major.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | Y-1 | minor | real defect, of the designer's design of (G) | (G) uses the difference of the snapshots that the first close recorded and does not look at the repository again. A checker changed in the repository between the first close and (G) is used without any record: a document whose own counts give 0 was evaluated 1, and after a continuation 02 was launched. The same holds, the designer adds, for the recovering evaluations of (D), (E) and of a close that stops |
+  | Y-2 | minor | a conflict between text and code; the author is asked | while an evaluation is pending, `decide` refuses even a stop (`no_decision_pending`), since the path of `gate_check_failed` creates no awaited decision. The text says "A stop is always possible". If the mechanism fails for good, the archive can then record nothing final |
+  | Y-3 | minor | a contract that is not settled (the border of K2); the author is asked | 10b drew the border by place, not by cause: only a name that cannot be resolved counts as the mechanism. A function of the tool with another signature (TypeError), an internal error of the tool, or a passing MemoryError while the document is processed gives a final "not evaluated", and the attempt is unknown for good |
+  | Y-4 | minor | real defect, of the designer's design | a close that stops after its process check but before the hashes (an error while hashing) evaluates the gate with no recorded hash. An attempt with no result then becomes a final "not evaluated", where it would have been `no_result_recorded` |
+  | Y-5 | minor | real defect: an interaction of the new check of the archive with the order of hashes and read-only | a file covered by `hashed_extra` after the first close's read-only step stays writable if (G) stops, or if (D), (E) or (G) is interrupted, before its own read-only step. Every later command then refuses for good (`evidence_changed`, "not read-only"), although no recorded content changed |
+  | Y-6 | minor | real defect, a hardening | a document present but not recorded is a failure of the mechanism, but its hash is not kept. If it is removed before (G), the attempt becomes `no_result_recorded`, although the log shows that a document was there. §9 also says wrongly that the next command finds it (an operation that is not closed is checked only for its recorded files) |
+  | Y-7 | minor | real defect of the text (U-2) | three sentences of §9 still count a 0 by its type alone: "If it is 0, the blocking finding …", "1 holds, and 0 is the block" and the row of the continuation table |
+
+  - **Unclear, recorded:**
+    - U-1 of the fifth review still stands: `FRESH_GATE` has never run against the real `audit.v06.devcounts`, which belongs to the read-only trial (not approved). Since round ten, a difference of interface would make every attempt pending (with Y-2, a dead end), and another signature would leave it unknown for good (Y-3);
+    - in (G), a failed first check adds the cause "the process check failed at the first attempt", while the condition of that name is taken from the first close. The two can disagree, on the side of caution;
+    - the limits of the review: interruptions only through the harness's hooks and mocks; no kill at an arbitrary moment; the real timeout of 3600 s simulated.
+- **Open points for the author:** Y-2 (a stop while an evaluation is pending), Y-3 (the border of the two failures of K2), and whether the repairs at the designer's level (Y-1, Y-4 to Y-7) may be made in an eleventh round. By the author's rule there is no seventh review, since no new blocking or major finding arose.
+
+**The author's decisions on the sixth review (2026-12-16): S1 (a), S2 (a) with precisions, S3 (b).** They are written into §9 ("The border between the two failures", "No evaluation without hashes", "The repository before an evaluation that is repeated", "A stop while an evaluation is pending", "A resumed evaluation", "The integrity of the archive" and the table of failures).
+- **S1 (a), a stop while an evaluation is pending.** `DECISION: stop` can be recorded; this keeps the principle of §9 that a stop is always possible. The rules:
+  - `decide` first checks the integrity of the archive;
+  - a stop is accepted even when no decision is awaited;
+  - a rerun and a continuation are refused while an evaluation is pending (`gate_evaluation_pending`);
+  - once the stop is recorded, the sequence is stopped and every later launch is refused;
+  - the pending evaluation is neither run nor counted as a success;
+  - this path writes no `archive_complete`, and an unknown gate stays unknown.
+
+  The author's distinction: a sequence can be stopped without knowing the result of an experiment. A stop does not settle an unknown result; it only keeps anything more from being done in that sequence.
+- **S2 (a), the border between a failure of the mechanism and a failure of the document,** with the author's precisions:
+  - the check comes before the document is read, and all of its conditions must hold: the four names exist; `type(N_FOLDS) is int` and its value is the one fixed in the pre-registration (a boolean is a subclass of `int`, so `isinstance` alone is not enough); the three functions exist and can be called; their signatures accept the real calls, checked with `inspect.signature(...).bind(...)` rather than by counting parameters;
+  - a failed check of the interface, a `MemoryError` at any stage, and a fresh process that cannot start, does not answer or exceeds its time are failures of the mechanism. An error while the document is parsed, or a check specific to the document, is a failure of the document, after which the attempt is unknown and the gate does not open;
+  - on a failure of the mechanism no `archive_complete` is written and the next `close` can try again; a document that really fails its checks is not turned into an open gate by trying again;
+  - the accepted residual risk remains: a real module that passes the check of its interface may still behave unexpectedly inside, and only the read-only trial (U-1) can rule that out. It is still a separate need.
+- **S3 (b), a narrow seventh independent review after the eleventh round,** on Y-1 and Y-2 only. The author's reason is the weight of Y-1: the sixth review showed that, through an evaluation made inconsistent with the earlier records, a document whose counts give 0 could be read as 1 and 02 could be launched. That is a direct passage of the methodological gate, and the repair applies to several paths of closing and recovering, so local tests alone are not enough. The scope:
+
+  | Area | The evidence expected |
+  |---|---|
+  | Y-1, the check of the repository before an evaluation that is repeated | the comparison with the last recorded snapshot on every path: (G), (D), (E), an interrupted close and a retry |
+  | a failure of the snapshot | when the snapshot cannot be taken, or differs, no evaluation is made and the gate does not open |
+  | Y-2, a stop while an evaluation is pending | the stop is recorded after the check of the evidence; nothing claims an evaluation or a completed archive |
+  | the interaction | a stop and a `close` or `decide`, in either order, leave the gate and the state of the sequence consistent |
+
+  The author binds Y-1 to this: when the comparison of the snapshot fails, a failure of the mechanism is recorded, and no new evaluation, no `block_evaluation` and no other event that could open the gate is written; once the repository is back in its recorded state, `close` can be tried again. The review does not reopen the areas accepted in the first six rounds.
+- **The conditions of closing the eleventh round:** after the coding and the designer's verification, a full run of the tests. Targeted tests must show:
+  - every path of evaluation with a difference of the snapshot is refused;
+  - a document with no recorded hash is not evaluated;
+  - when the subprocess of the evaluation cannot start, the close is not completed;
+  - a stop can be recorded while an evaluation is pending;
+  - after the stop, no route of launch stays open.
+- **No approval** is given for the commit of the PREREG, the read-only trial against the real repositories, the real S6 run, a push, the transfer of DEV_COUNTS, F3, or the freeze, salt and certificate.
+- **The designer's choices for the eleventh round,** written into §9:
+  - after a stop, no `close` evaluates the gate again: the resumed evaluation is not chosen, and a later `close` acts as a repeated close (the author's "the pending evaluation is neither run nor counted as a success", read on the side of caution);
+  - the harness writes `sequence_stopped` for the pending attempt before the decision. The sequence then ends in the same state as after any other stop, which is how the designer reads the author's "`sequence_stopped` is written";
+  - the reference of the comparison is the attempt's last recorded snapshot (after, else before). It covers the repository and the truth-gate checkout, content only, as the condition "the content snapshot unchanged" does;
+  - a failure found before any evaluation (missing hashes, a repository that differs, a snapshot that cannot be taken) is always `gate_check_failed`, in every path;
+  - a `MemoryError` in the harness's own reading of the document is also a failure of the mechanism.
+- **Next:** the eleventh round of coding, the designer's verification with a full run from a separate copy, then the narrow seventh independent review.
+
+**The eleventh round of coding (2026-12-16).**
+- **What was coded,** following §9, with no deviation from the designer's specification:
+  - **S2:** the check of the tool's interface in the fresh process, before the document is read and outside any handling of errors, with the expected number of folds passed by the harness; a `MemoryError` re-raised in both checks of the fresh process and treated as a failure of the mechanism in the harness's own two parses;
+  - **Y-1:** the comparison of the repository with the attempt's last recorded snapshot, in (G) before the conditions and in every evaluation of (D), (E) and a stopping close. It records `gate_check_failed` with the problem and makes no evaluation;
+  - **Y-4:** no evaluation without hashes;
+  - **Y-5:** the read-only rule, through the `seq` of every successful read-only step;
+  - **Y-6:** the hash of a document present but not recorded is kept;
+  - **S1:** a stop accepted while an evaluation is pending; rerun and continuation refused; (G) never chosen after a stop, and no evaluation by any close after it.
+- **Earlier tests that were changed, and why:**
+  - the test of 10b had broken the stand-in inside the repository, which Y-1 now rightly refuses in (G). The broken tool is now a copy outside the repository, given to the fresh process by the tests' hook;
+  - two tests follow the new arguments and the first line of the fresh program;
+  - the test of a close stopped by an error of the snapshot lets the snapshot fail only once, since Y-1 takes a second snapshot for its comparison;
+  - the unit test of Z-1 gives its attempt a `hashed` event (Y-4);
+  - one list of allowed imports was extended.
+- **Tests:** a new module of 22 tests covers the author's five conditions of closing:
+  - every path of evaluation with a difference of the snapshot is refused: (G), (D), (E), a close that stops after its process check, and the retry after the repository is restored;
+  - a document with no recorded hash is not evaluated;
+  - the case where the subprocess cannot start is test 8 of round ten, which stays;
+  - a stop can be recorded while an evaluation is pending, with and without an awaited decision;
+  - after the stop, every operation of the table is refused, also with decisions appended afterwards, and a `close` evaluates nothing.
+
+  The module also covers the designer's tests:
+  - the interface (seven cases), the two places of a `MemoryError`, and real failures of the document;
+  - Y-5 and Y-6;
+  - a `decide` interrupted between its two events;
+  - a stop after a completed resumed evaluation.
+- **The designer's verification:**
+  - the hashes of all 43 files agree with the coder's list; 32 files are unchanged since 10b;
+  - the changed code was read against §9;
+  - the coder's full run passed 349 tests;
+  - the designer's own run from a separate copy passed 349 tests, none skipped, in 1657 s;
+  - Tesaron and kapi-oss were the same before and after, apart from the designer's edits of this file;
+  - nothing was left behind.
+- **Not verified:**
+  - the real repositories, the real module and the real durations. How `inspect.signature` behaves on the real module belongs to the read-only trial (U-1);
+  - the branch of (G) with no recorded snapshot after.
+- **Next:** the narrow seventh independent review, on Y-1, Y-2 and their interaction.
+
+**The seventh, narrow independent review (2026-12-16; task `tesaron_v06_s6harness_review7`).**
+- **The designer's checks of the task:**
+  - all 90 inputs are unchanged and read-only; there is no extra file and no `__pycache__` outside `out`;
+  - the transcript of agent `a3238503c24fa2b2f` (a new opus agent) has 258 tool calls, and every path they touch is inside the task folder:
+    - Python was always called by its full path with `-B`;
+    - no Python, PowerShell or git was called by its bare name, and no process was ended;
+    - the agent itself reported two departures, both read-only. Git Bash's `ls`, `find`, `wc`, `cat` and `head` were called by their bare names; these are not among the executables the rules name. One Python call tested only whether four possible paths of `git.exe` outside the task folder exist. The tests' own `support.py` finds git with `shutil.which`, as in every earlier review;
+  - the reviewer left out the six production tests, as before; 343 tests passed in 1801 s, and its 28 probe runs passed.
+- **The judgment:** accept after the listed repairs, R7-1 before the real runs.
+  - The comparison of Y-1 is in place on every path the author named, and a snapshot that fails is handled as decided.
+  - The stop of Y-2 works as decided, and no launch is possible after it.
+  - The areas: Y-1 holds in part (R7-1); the failure of the snapshot holds; Y-2 holds; the interaction holds in part (R7-2, R7-3).
+- **The findings,** each confirmed by the designer in the code:
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | R7-1 | major | a real passage of the gate through the wording of the author's Y-1 condition and the designer's choice of its reference; the author is asked | the checker on which the run rests is the one of the snapshot before. The first close (C) evaluates the gate with the repository as it is when `close` runs, compares nothing, and its snapshot after becomes the reference of every later comparison. A checker changed between the launch and the first close is therefore used by (C), and accepted again by (G), (D) and (E). Its only trace is the condition "the content snapshot unchanged". That makes the verdict a deviation, but neither the gate nor a continuation looks at it: the gate read clear, a continuation was accepted, and 02 was launched. Shown by three probes |
+  | R7-2 | minor | the designer's text said too much | a close interrupted before a stop and finished after it is an interrupted close (D), which records the verdict "deviation" ("the close was interrupted"). Nothing is evaluated, the gate does not change, and no launch opens. But §9 said that after a stop a later `close` acts as a repeated close, with no verdict |
+  | R7-3 | minor | a gap between the designer's text and the code | an attempt of 01 launched before a stop and never closed (reachable when `ResumeThread` returned an unexpected count, so that the launcher wrote `launch_failed` and `sequence_stopped`) is closed after the stop by a first close (C). (C) evaluates the gate and can move the recorded gate from unknown to clear. No launch opens, but §9 says that after a stop no `close` evaluates the gate |
+
+  - **Unclear, recorded:**
+    - the fresh process runs with the inherited environment and without `-I`, `-s` or `-E`, so the site-packages, a `sitecustomize` or the user's site are run but not compared between closes. §9 limits Y-1 to the repository and the checkout; whether this belongs to Y-1 is the author's decision;
+    - the seconds between the comparison and the fresh process (the designer accepted this for (C));
+    - the bytes of `.git/index` count as content. A `git status` after a change of a file's time can rewrite them, and (G) then refuses until they are restored. On the real repository this may not always be possible; it fails safe, with a stop as the only way out;
+    - the limits: interruptions only through the hooks and mocks; no kill at an arbitrary moment.
+- **Open points for the author:** R7-1 (the reference of the comparison, and whether the first close may evaluate with a changed repository), the behaviour of a close after a stop (R7-2, R7-3), the environment outside the repository, and whether a further narrow review follows the repairs, since R7-1 is major.
+
+**The author's decisions on the seventh review (2026-12-19): S1 (a), S2 (a), S3 (b) with a limit, S4 (a).** v0.6 goes on along its normal course. The decisions are written into §9 ("The repository before an evaluation of the gate", "A stop while an evaluation is pending", "A resumed evaluation", "How the output is read", the operating conditions and the table of failures).
+- **S1 (a), R7-1: the snapshot before is the reference.** The snapshot before, taken at the launch, is the trusted reference of the checker. That the first close's own snapshot after becomes a new reference is not acceptable: a change made between the launch and the close would otherwise be passed on to the later checks as a lawful starting state. The rule:
+  1. every comparison is made with the snapshot before;
+  2. the first close takes its snapshot after;
+  3. if the contents of the two differ, no evaluation is made;
+  4. the paths that changed are added to the record `gate_check_failed`;
+  5. once the repository is back in its starting state, the next `close` can try the evaluation again;
+  6. the verdict of the first close keeps the deviation of the content; a later successful evaluation does not erase it in retrospect.
+
+  The author keeps two facts apart: whether the evaluation can be trusted, and whether the attempt kept to the conditions of its run. Once the repository is restored the evaluation can be made, but the deviation of the first attempt does not go away.
+- **S2 (a), R7-2 and R7-3: a close after a stop.** A stop must also stop the evaluation of the gate:
+  - the first close (C) may record the hashes and the snapshot after;
+  - it records `gate_check_failed` in place of the check of the gate;
+  - it writes no `archive_complete` and no ordinary verdict;
+  - a close interrupted before the stop (D) may write its verdict of an interrupted close. That reports that the close was interrupted, and is not a result about the gate;
+  - after a stop, no kind of close can evaluate or change the gate.
+
+  The verdict of R7-2 and the change of the gate of R7-3 are to be kept apart: recording that a close was interrupted does not mean evaluating the gate.
+- **S3 (b), the environment of the fresh process: `-s`, with a limit.** A user's site folder entering the process without control weakens the repeatability of the environment of the evaluation; `-s` narrows that surface. But `-s` gives no full isolation, and the PREREG must say so:
+  - `-s` turns off the user's site folder;
+  - the effects of the system's site-packages and of a system `sitecustomize` are not counted as removed by this decision;
+  - without a check of `PYTHONPATH` and the related Python variables, the environment of the fresh process is not counted as fixed as a whole;
+  - the full verification of this environment belongs to the trial U-1.
+
+  `-s` is a good hardening, but it is not to be documented as stronger than it is, as an isolated environment of execution. The author also approves the rule that no git command is run in the repository or the truth-gate checkout during S6; with the bytes of `.git/index` part of the content snapshot, it is operationally consistent.
+- **S4 (a), the twelfth round and an eighth review.** S1 to S3 are applied in the twelfth round. Then: targeted tests; the designer verifies the code, and that the tests really exercise the stated scenarios; a full run of the tests from a separate copy; and the eighth independent review, on R7-1 and the behaviour of a close after a stop only. The author asks the review to verify independently two claims:
+  - a checker that differs from the snapshot before, taken at the launch, cannot open the gate through any close or evaluation that is repeated;
+  - after `sequence_stopped` (a decision to stop), no path of closing can change the gate or let the sequence go on again.
+
+  The areas accepted in the first seven rounds are not reopened.
+- **No approval** is given for the commit of the PREREG, the read-only trial against the real repositories, the real S6 run, a push, the transfer of DEV_COUNTS, F3, or the freeze, salt and certificate.
+- **The designer's readings for the twelfth round:**
+  - after a stop, a close that stops on a failure of its own (a process check that fails again, an error while archiving) still records its verdict of that failure, as the interrupted close does. It concerns the close or the launch, never the conditions or the gate;
+  - `-s` applies to every fresh process of the harness, the comparison of 03 included (it needs no user's site);
+  - with the snapshot before as the reference, a first close whose snapshot after differs ends as one whose check could not run, so the existing resumed evaluation (G) carries the retry.
+- **Next:** the twelfth round of coding, the designer's verification with a full run from a separate copy, then the narrow eighth independent review.
+
+**The twelfth round of coding (2026-12-19).**
+- **What was coded,** following §9:
+  - **S1:** the comparison of the repository always with the snapshot before. The first close of 01 records `gate_check_failed`, with the changed paths and before any evaluation, when its snapshot after differs in content from the snapshot before;
+  - **S2:** after a decision to stop, the first close of 01 records its hashes and snapshot after, then `gate_check_failed` ("no evaluation after a decision to stop"). An interrupted close keeps its verdict and evaluates nothing;
+  - **S3:** every fresh process runs with `-P -s -B`. The docstrings say that this is not isolation.
+- **Two departures from the designer's specification,** both accepted:
+  - the specification expected the attack document (it claims 1 while its own counts give 0), once the repository was restored, to block the gate. That was the designer's error: a document inconsistent with its own counts is not evaluated, and only a validated 0 is a block. The coder showed the attack document never opening the gate, and showed the block with a plain document whose value is 0;
+  - after a stop, the first close makes its attempt pending through its own `gate_check_failed`, so the list of pending attempts changes there. The gate, the gate of the record and the acceptance do not change, and every launch stays refused.
+- **Earlier tests that were changed:** the argv of the fresh process (`-s` moves the other arguments by one place), and one list of allowed imports.
+- **Tests:** a new module of 18 tests:
+  - claim 1: a change between the launch and the first close; (G) with the change still there; the repository restored, with a document whose value is 0 (blocked), a document whose value is 1 (clear, with the verdict keeping the deviation) and the attack document (never clear); the decisive case of R7-1, a repository equal to the first close's snapshot after but not to the snapshot before, at (G), (D), (E) and a close that stops; the seventh review's probe of (G);
+  - claim 2: R7-3, an attempt whose launch failed before the stop and that is closed after it; R7-2, a resumed close interrupted before the stop and finished after it; every kind of close after a stop, with the gate, the record and the acceptance unchanged and every operation refused;
+  - S3: the arguments, `sys.flags.no_user_site` in a real fresh process, and the documentation.
+- **The designer's verification:**
+  - the hashes of all 44 files agree with the coder's list; 37 files are unchanged since round eleven;
+  - the changed code was read against §9, and the place of the two new checks of the first close is after the snapshot after and before any evaluation;
+  - the tests exercise the scenarios they name;
+  - the coder's full run passed 367 tests; the designer's own run from a separate copy passed 367, none skipped, in 1670 s;
+  - Tesaron and kapi-oss were the same before and after, apart from the designer's edits of this file;
+  - nothing was left behind.
+- **Not verified:** the real repositories and the real module; the effects of the system's site-packages, which the decision leaves out; the branch of (G) with no recorded snapshot after.
+- **Next:** the narrow eighth independent review, on the author's two claims.
+
+**The eighth, narrow independent review (2026-12-20; task `tesaron_v06_s6harness_review8`).**
+- **The task:** a new opus agent in the Independent session (agent `a06828cdbea4e5577`). It got 92 read-only inputs:
+  - the round-twelve code;
+  - the review-7 code, for comparison;
+  - the seventh review;
+  - an excerpt of §9 without §10;
+  - the diff of the repairs.
+
+  Its scope was the author's two claims, four areas and five scenarios. For the first time, the instructions forbade looking at anything outside the task folder, even to test whether a file exists.
+- **The designer's checks of the procedure:**
+  - the manifest: all 92 inputs unchanged and read-only, no extra file, no `__pycache__` outside `out\`;
+  - the transcript has 96 tool calls:
+    - Python was called 12 times by the allowed full path, always with `-B`, and Windows PowerShell 5.1 once by its full path, for a read-only process query. No executable was called by a bare name;
+    - no Read, Write or Edit outside the task folder, apart from one Read of the output file of the agent's own background command (a file of the tool, not of the project);
+    - no relative path leaves the folder, and no path under `E:\Claude Projects\` appears;
+  - one edit of its own copy: in `out\scratch\tools\tests\support.py`, `GIT = shutil.which("git")` became the fixed full path `C:\Program Files\Git\cmd\git.exe`, taken from the seventh review's appendix. This removes the lookup through PATH that the seventh review had reported. The harness code was not edited, and git ran only on the tests' temporary repositories (and once for `--version`).
+- **What the reviewer ran:**
+  - the suite on a copy: 361 tests, no failure, no error, 1725 s. The six tests of the production configuration were left out, as by the earlier reviewers; 367 − 6 = 361;
+  - 22 probes of its own, all passing on the round-twelve code;
+  - to show that the probes discriminate, the probes and `test_round12` on a copy of the review-7 code: five probes fail exactly where R7-1 and R7-3 lay, and 13 of the 18 tests of `test_round12` fail.
+- **The judgment:** accept. Both claims hold on every path named, the decisive case of R7-1 included; R8-1 is recommended but not required.
+
+  | Area | Verdict |
+  |---|---|
+  | Claim 1, the reference of the checker | holds, apart from the window inside one close (below) |
+  | The deviation of the first close | holds |
+  | Claim 2, a close after a stop | holds (R8-1) |
+  | The interaction | holds |
+
+  All five scenarios hold.
+
+  | Id | Severity | Designer's class | What |
+  |---|---|---|---|
+  | R8-1 | minor | a consequence of a departure the designer accepted in round twelve; the record and the message say something that is not so | after a stop, the first close (C) of an attempt of 01 records `gate_check_failed` with `after_stop`. That makes the attempt pending in the state and in `S6_RECORD.json` (`gate_evaluation_pending`, classification `pending`), and the message tells the operator to run `close` again. After a stop, no close can ever evaluate it. The gate does not move, `final_stop` is tested before the pending list in `check_launch` and `decide`, and nothing opens |
+
+  The designer verified it in the code: `closer.py` (the check after a stop in (C), and `_gate_check_failed_exit`), `state.gate_pending` and `record.derive_record`.
+- **Unclear, recorded:**
+  - **The window inside one close.** Between the comparison and the fresh process, in (C) and in (G), (D), (E) and `stop()`, nothing compares again. A probe changed the checker inside this window, and (C) recorded the value 1 and a clear gate from a document whose own counts give 0. The seventh review had listed this window, and the designer accepted it for (C).
+    - The designer confirmed in the code that no comparison follows the fresh process: `conclude` and `_evaluate_block`.
+    - The designer's error: the round-twelve sentence in §9, "no evaluation of the gate ever uses a checker other than the one of the launch", said too much. It is corrected afterwards in §9 ("apart from one window").
+    - The reviewer's cheap closure: take the snapshot again after the fresh process answers and before the record is written; on a difference, record `gate_check_failed` instead of the result.
+  - **The boundary of "the checker".** The comparison covers the content of the repository and of the checkout. It does not cover:
+    - the interpreter and the environment (S3);
+    - the target of a link outside the repository;
+    - a change between two attempts. Each attempt's reference is its own snapshot before; nothing compares a rerun's snapshot before with the first attempt's, and the baseline pins the tools and the interpreter, not the repository.
+
+    Whether claim 1 is meant per attempt, as the code makes it, is for the author.
+  - **The cost of a harmless change.** Since round twelve, any change of content between the launch and the first close of 01 (a stray file, `.git/index` rewritten) makes the attempt pending. While it is pending, a rerun is refused, so if the state of the launch cannot be restored, only a stop remains. This fails safe. Whether another way out is wanted (for example, a decision that abandons the attempt as unevaluated and allows a rerun without opening the gate) is for the author.
+  - **The limits:** interruptions only through the hooks and mocks; no kill at an arbitrary moment.
+- **Open points for the author:**
+  - R8-1;
+  - the window inside one close;
+  - and, for later, the boundary between attempts and the way out after a harmless change.
+
+  No further review is proposed: there is no blocking or major finding.
+
+**The author's decisions on the eighth review (2026-12-20): S1 (a), S2 (a), S3.** They are written into §9 ("The repository before an evaluation of the gate", rule 7 and the paragraph after it; "A resumed evaluation", step 5; "After a stop"; the table of failures).
+- **S1 (a), R8-1: a final class of its own.** The problem is not the behaviour of the gate; the record suggests an action that cannot happen. If an attempt still looks as if its evaluation were waiting after `sequence_stopped`, two wrong meanings follow:
+  - the system is shown as able to evaluate;
+  - the operator is told to close again, although the stop keeps that close from evaluating.
+
+  The first close (C) after a stop therefore records a final class of its own, `not_evaluated_after_stop`, with these consequences:
+  - the attempt is not listed among the pending evaluations;
+  - no new close is suggested;
+  - the record says plainly that the close made no evaluation because of the stop;
+  - the gate does not change;
+  - no `archive_complete` and no gate verdict;
+  - the hash and snapshot records decided earlier are kept.
+
+  This makes the event log represent the real state machine, not only the message.
+- **S2 (a), the window inside one close: a second comparison.** The reviewer showed a real path through which the gate could open, not a theoretical race. The rule:
+  1. the first snapshot before stays the reference;
+  2. the fresh process of the evaluation runs and answers;
+  3. before the result is recorded, the repository is compared again with the first snapshot before;
+  4. if the content differs, the answer of the checker is not used as a result of the gate;
+  5. `gate_check_failed` is recorded with the paths that changed;
+  6. once the repository is back in the state of the launch, the evaluation can be tried again; the first deviation is not erased from the history.
+
+  Two details stay explicit in the normative text:
+  - the second comparison is always made with the first snapshot before. The first close's snapshot after, or any later snapshot, never becomes a new reference;
+  - no claim of full atomicity is made. A file changed after the fresh process has read the checker and restored before the last comparison may not be found. This is the residual risk to keep.
+
+  The claim of the PREREG stays within this bound: a lasting deviation of the repository is found by the second comparison before the result of the evaluation is recorded; content changed and restored within the window of the evaluation is outside this check.
+- **S3, the next step: a thirteenth round, with a targeted verification; no ninth independent review.** The round is limited to these two repairs. The verification should show:
+
+  | Scenario | Expected |
+  |---|---|
+  | the first close of 01 after a stop | `not_evaluated_after_stop`; nothing pending |
+  | another kind of close after a stop | the gate does not change; the sequence does not go on |
+  | a lasting change of the repository during the evaluation | `gate_check_failed`; the result of the gate is not accepted |
+  | a close again after the repository is restored | a new evaluation can be made; the earlier deviation stays in the record |
+  | the repository unchanged throughout the evaluation | the normal result is recorded |
+
+  Then, in order:
+  1. the hashes of the code and the changed files;
+  2. targeted regression tests;
+  3. the designer's review and verification of the code;
+  4. a full run of the tests from a separate copy;
+  5. checks that the repositories are unchanged, and that no process and no temporary file is left;
+  6. the reviewer's own R7-1 and R7-3 probes, run again on the new code.
+
+  The author does not propose a ninth full independent review at this point:
+  - the two main claims of the eighth review were accepted;
+  - R8-1 is minor and narrow;
+  - the window is no longer presented as a hidden guarantee: it is narrowed by the second comparison, and the residual risk is recorded.
+
+  The reviewer's own probes passing on the new code is a sufficient intermediate check for this narrow change. If they fail, this judgment is reopened.
+- **A methodological point (author):** S1 improves the accuracy of the record; S2 improves the trust in the content of the checker under which the evaluation is made. They are not to be treated as the same class of failure, and the audit chain of Tesaron keeps that distinction.
+- **No approval** is given by the thirteenth round for the commit of the PREREG, the read-only trial against the real repositories, the real S6 run, or any other step not approved before.
+- **The designer's readings for the thirteenth round:**
+  - the record of S1 is a new event `gate_not_evaluated`, with the classification `not_evaluated_after_stop`. It is not a `gate_check_failed`, because nothing failed: the evaluation was not attempted;
+  - a change found only by the second comparison concerns the trust of the evaluation, not the conditions of the run. The verdict follows rule 6, from the difference that the first close recorded; the `gate_check_failed` of the second comparison stays in the log;
+  - the second comparison discards any answer of the fresh process: a validated value, `no_result_recorded` and `unevaluated` alike;
+  - an attempt that was already pending before a stop stays listed as pending after it, as now. It is the same class as R8-1, but the author limited the round to the two repairs, so it is put to the author separately.
+
+**The thirteenth round of coding (2026-12-20).**
+- **What was coded,** following §9 and limited to the two repairs:
+  - **S1:** after a decision to stop, the first close of 01 records the event `gate_not_evaluated` (`not_evaluated_after_stop`, reason "no evaluation after a decision to stop", `after_stop`, no errors), then the read-only step and `close_ended`, exit code 1. The message suggests nothing. The class is final and resolves nothing: the attempt is not pending, and the gate does not change;
+  - **S2:** a second comparison with the first snapshot before, in the only two places where the gate is evaluated:
+    - `conclude`, the tail of (C) and (G), after the conditions are evaluated;
+    - `_evaluate_block`, used by (D), (E) and a close that stops, after the evaluation.
+
+    In both places it comes before anything is recorded. A problem discards the answer, whatever it is, and only `gate_check_failed` is written, marked `found: "after_evaluation"`. Without a problem, the recorded gate record carries `repository_rechecked: true`. The docstrings say that the two comparisons do not make the evaluation atomic.
+- **The coder's choices, accepted:**
+  - the new events are kept in a list of their own and joined with the other gate records in log order;
+  - the records of the first comparison are marked `found: "before_evaluation"`;
+  - the trace of the second comparison is in the gate record of the event that records the result.
+- **One addition beyond the specification, accepted:** the record `S6_RECORD.json` did not show `gate_check_failed` events at all. The coder added a list `gate_check_failures` to the gate block of each attempt of 01, so that, as §9 asks, the failure stays in the record. This changes the bytes of the record of every attempt of 01; `verify` derives the record with the same code.
+- **Earlier tests that were changed,** each because of a decision:
+  - one test of round eleven: the first close now calls the comparison once, after the evaluation;
+  - two tests of round twelve: after a stop, the first close records `gate_not_evaluated` and the attempt is not pending;
+  - one list of allowed imports.
+- **Tests:** a new module of 15 tests covers the author's five scenarios:
+  - after a stop: the first close of 01; a later close; another kind of close; `verify` with the new event;
+  - a lasting change of the checker during the evaluation, at (C), (G), (D), (E) and a close that stops, with documents whose value is 1 and 0;
+  - the evaluation after a restore, with the earlier failure still in the log and the record;
+  - the repository unchanged throughout;
+  - a snapshot that cannot be taken after the evaluation;
+  - the documented limit: content changed and restored within the window is not found;
+  - the order: the second snapshot comes after the answer of the fresh process.
+- **The designer's verification:**
+  - the hashes of all 45 files agree with the coder's list; only the eight files reported changed since round twelve;
+  - the changed code was read against §9 and the specification;
+  - the tests exercise the scenarios they name: the fresh process really runs, and the checker is changed after it answers;
+  - the full run from a separate copy passed 381 tests, none skipped, in 1862 s;
+  - Tesaron and kapi-oss were the same before and after the run;
+  - no process, no temporary folder and no `.pyc` was left.
+- **The reviewer's own probes on the new code** (the eighth review's 22 probes, unchanged):
+  - 18 pass;
+  - four depend on the old event name and cannot pass as written:
+    - three look for `gate_check_failed` after a stop;
+    - one interrupts the close by failing the write of that event;
+    - the window probe looks for a verdict, which now does not exist.
+
+  The designer adapted these four by changing only the event name, and added the expected outcome of round thirteen. All four pass:
+  - **the window probe:** the checker is changed before the fresh process, and the fresh process answers 1. The second comparison finds the change (`audit/v06/devcounts.py`) and records `gate_check_failed` with `found: "after_evaluation"`. There is no `conditions`, no verdict and no `archive_complete`; the gate stays unknown, and 02 is refused. Round twelve recorded the value 1 and a clear gate there. After the checker is restored, (G) evaluates with the checker of the launch: this document is inconsistent with its own counts, so it is not evaluated, and the gate stays unknown;
+  - **after a stop:** `not_evaluated_after_stop`; the pending list is empty before and after; the gate and the record's gate are unchanged; every launch and every decision is refused; a later repeated close changes nothing and suggests nothing; `verify` passes;
+  - **a close interrupted after a stop, then (D):** no gate event, and nothing changes.
+
+  The probes therefore succeed on the new code, and by the author's rule the judgment is not reopened.
+- **Seen in passing, the same class as R8-1, outside the round:** the field `phase` of the record shows `closing` for an attempt whose first close came after a stop, and it stays so, because no later close writes a verdict. Round twelve showed the same. It is put to the author together with the pending attempt from before a stop.
+- **Not verified:** the real repositories and the real module; content changed and restored within the window (a residual risk by decision); the effects of the system's site-packages.
+- **Open points for the author:**
+  - after a stop, the labels of the record: an attempt pending before the stop stays "pending", and an attempt whose first close came after the stop stays in the phase `closing`;
+  - for later: the checker between attempts, and a way out after a harmless change.
+
+### The author's decision on the labels after a stop (2026-12-20): (a), a fourteenth round
+
+The author chose (a): a small fourteenth round that removes both inconsistencies of the record together. No ninth independent review. The author's reason is the same as for R8-1: if the stop cannot be undone, the derived record must not keep up the expectation of an operation that can no longer happen. In the author's words, the stop is not only a flag that blocks future operations; it also makes the operational state of the attempts that were waiting before it terminal.
+
+- **An attempt pending before the stop.** After the stop:
+  - every pending evaluation becomes terminal and is shown as `not_evaluated_after_stop`;
+  - it leaves the list of pending evaluations;
+  - no new close or evaluation is suggested;
+  - the earlier events of the attempt are neither changed nor removed. The fact that it was waiting is kept; only its present operational state changes.
+
+  The author prefers that this be derived in `S6_RECORD.json` from the stop, and not written as a new evaluation event, so that no evaluation that never happened is shown as made.
+- **The phase after the first close.** `phase` must show a terminal, inactive state:
+  - a fitting terminal value of the existing schema if there is one;
+  - otherwise a separate terminal value that says the close ended without an evaluation.
+
+  The value must not mean `archive_complete` or a completed evaluation of the gate. The life cycle of the operation and the evaluation of the gate stay apart.
+- **Scope.** Only the projection of the record and the display of state change. The author's table:
+
+  | Case | Expected |
+  |---|---|
+  | an attempt pending before the stop | terminal, not evaluated |
+  | the pending list after the stop | empty |
+  | the first close of 01 after the stop | `gate_not_evaluated` kept |
+  | `phase` after the first close | terminal, no longer `closing` |
+  | the gate | unchanged |
+  | `archive_complete` | not produced |
+  | a new launch | refused |
+  | `verify` | passes |
+
+  Two checks to be tested on their own:
+  1. every attempt pending before the stop goes to the right terminal state;
+  2. the state stays stable when the record is derived again and again, or when `verify` runs.
+
+  The full run of the tests and the checks of the repositories are made as in the thirteenth round.
+- **No ninth review**, because:
+  - the principle of record accuracy accepted for R8-1 is applied consistently;
+  - the algorithm of the gate's evaluation does not change;
+  - the rules for starting and ending processes do not change;
+  - the advance of the sequence does not change;
+  - no new claim of safety or method arises.
+
+  If the scope goes beyond this, the question is reconsidered.
+- **Not touched:** the checker between attempts, and a way out other than a stop after a harmless change of the repository.
+- **The limits of authority stay as they were:** no commit of the PREREG, no read-only trial against the real repositories, no real S6, and none of the other steps not yet approved.
+
+### The designer's readings for the fourteenth round (2026-12-20)
+
+- **The stop meant is the decision to stop.** The author writes "`sequence_stopped`" for the stop that cannot be undone. In the harness that is the decision `DECISION: stop` (`final_stop`, whose refusal code is `sequence_stopped`). The log also has an event `sequence_stopped`, which a deviation writes. That event waits for a decision (a rerun, a continuation or a stop) and can be followed by more work. It is not the trigger: in a sequence stopped only by a deviation, a pending attempt stays pending, and `close` (G) can still complete it. A test guards this.
+- **A new phase value.** The existing value `closed_incomplete` is not used: in the schema it means that a verdict exists, and here there is none, so a reader would look for a verdict that is not there. The new value is `closed_not_evaluated_after_stop`.
+- **The phase needs an ended close.** The new phase is given only when the last close of the attempt has ended. A close that was interrupted keeps `closing` until a later close ends it, so the life cycle and the gate stay apart even here.
+- **No new field.** The record needs no new field to tell the two ways an attempt becomes `not_evaluated_after_stop`:
+  - the first close after a stop has a `gate_not_evaluated` event in `not_evaluated`;
+  - an attempt pending before the stop has an empty `not_evaluated` and keeps its `gate_check_failed` records.
+- **One source.** The pending list of the state is also empty after a decision to stop, not only the record's. `check_launch` and `decide` test the decision to stop before the pending list, so no behaviour changes; a test shows that the reasons of refusal stay `sequence_stopped`.
+- **The gate cannot move.** The derived class is not a final record of the gate: the attempt stays unresolved, and the gate stays unknown or blocked exactly as before the stop. A test shows that a validated 1 on one attempt with another pending stays "unknown" after the stop, never "clear".
+- **No real archive exists.** An `S6_RECORD.json` written by the code of round thirteen with such an attempt would no longer equal the derived one. Since no S6 has been run, no archive is affected.
+
+### The fourteenth round of coding (2026-12-20)
+
+- **What was coded:** only the projection of the record and the display of state.
+  - **`state.py`:**
+    - `gate_classification(attempt, final_stop)` gives `not_evaluated_after_stop`, in place of "pending", for an attempt that is pending by the log after a decision to stop;
+    - `pending_attempts` is empty after a decision to stop;
+    - `gate_pending` is unchanged: it stays the fact of the log;
+    - `gate_final_classes`, `gate_records`, `gate_resolved` and `gate_state` are unchanged.
+  - **`record.py`:**
+    - the classification is computed once per operation and given both to the field `classification` and to `_phase`;
+    - the new phase `closed_not_evaluated_after_stop` comes after `closed` and `closed_incomplete` and before `closing`.
+  - **`closer.py`:** text only (its docstring).
+  - No event, no refusal, no message and no rule of the sequence changed.
+- **Changed old tests (two, both in `test_round11`):** a pending attempt after `DECISION: stop` was expected in the pending list; now the list is empty. One of them also checks that the attempt is `not_evaluated_after_stop` and that `gate_pending` is still true. `test_core` only allows the new module's import of `test_round13`. No old test asserted the phase `closing` after a stop.
+- **Verification by the designer:**
+  - **Hashes:** the 46 files have the hashes the coder listed. Only the five changed files and the new module differ from round thirteen.
+  - **Code:** the difference was read against the specification and §9.
+  - **Tests:** the new module (13 tests) covers every row of the author's table and the author's two checks, as these tests:
+    - **one pending attempt:** before the stop "pending", listed, `closing`. `decide` appends exactly `sequence_stopped` and `decision`, as before. After the stop:
+      - `not_evaluated_after_stop`, and the list is empty;
+      - the new phase;
+      - the gate is equal to its value before the stop ("unknown");
+      - no verdict, no `archive_complete`;
+      - the `gate_check_failed` record is kept, and `not_evaluated` is empty;
+    - **every pending attempt** (two, together with attempts that have a validated value, `no_result_recorded`, `unevaluated`, and one first closed after the stop): both pending attempts become terminal, and the others keep their classification;
+    - **the gate:** a validated 1 with a pending attempt stays "unknown" after the stop, never "clear"; a validated 0 stays "blocked";
+    - **the first close after a stop:** the new phase, and the `gate_not_evaluated` event kept;
+    - **interrupted closes:**
+      - a close of that kind interrupted before `close_ended` keeps `closing`; (D) then gives `closed_incomplete` and writes no event of the gate;
+      - a pending attempt whose resumed close was interrupted before the stop: `closing`, then `closed_incomplete` after (D);
+    - **a repeated close after the stop:** changes nothing and suggests nothing;
+    - **the trigger:** `decide` ended between `sequence_stopped` and `decision` leaves the attempt pending and listed;
+    - **refusals:** every launch and every decision after the stop is refused with `sequence_stopped`;
+    - **stability:**
+      - the record derived twice gives the same bytes;
+      - the file on disk equals the derived bytes;
+      - `verify` twice gives the same passing result, after the stop and after a repeated close.
+
+    Tests 2 and 3, the second guard of test 8 and the test of the phase use built event lists; the others run the real commands.
+  - **Full run from a separate copy:** 394 tests, OK, 1928.6 s, none skipped.
+  - **Clean state:** Tesaron (only the PREREG modified, HEAD `c4244065…`) and kapi-oss (HEAD `41967f5e…`) were the same before and after. No process, no temporary folder and no `.pyc` was left.
+  - **The eighth review's probes, as an extra check:** the 22 probes on the new code give the same result as in round thirteen. 18 pass. The same four that depend on the old event name fail; the designer's adapted copies of them pass.
+- **Seen in passing, outside the round (text only):** the docstring of `commands.py` still describes the pending check as "an attempt that `gate_pending` says so". After a decision to stop, `decide` refuses everything before that check, so nothing behaves differently. A `launch_failed` attempt that is never closed keeps the phase `launch_failed` and no classification after a stop. That is correct.
+- **Not verified:** the real repositories and the real module.
+
+### The author's acceptance of the fourteenth round (2026-12-21)
+
+- **Decision:** on the reported verification evidence the author accepts the fourteenth round as complete. No ninth Independent review is opened; the round's changes are accepted within the verification above.
+- **Readings the author endorsed:**
+  - the trigger is `final_stop` (`DECISION: stop`), not the event `sequence_stopped` (a stop by a deviation that awaits a decision and can be undone) nor the refusal code `sequence_stopped` (the reason later actions are refused). The test of a `decide` ended between the two events stays;
+  - `not_evaluated_after_stop` is derived from the stop decision, with no new event; the historical evidence is kept and only the operational state changes. The order of the gate is kept: a validated 0 stays "blocked", and a validated 1 cannot make the gate "clear" while an attempt is unresolved;
+  - `closed_not_evaluated_after_stop`, not `closed_incomplete`: "the close completed, the gate was not evaluated" and "the close did not complete" are kept apart, so the life cycle of an operation and the result of an evaluation do not mix.
+- **The eighth review's probes, stated exactly (author's request):** 18 passed unchanged. The four that depend on the old event name did not pass unchanged; only their copies with the event name updated by the designer passed.
+- **The docstring of `commands.py` (documentation debt, not a behavioural defect).** The author's rule: if the text reaches the help a user sees on the command line, it is fixed before a real S6 is used; if it is only an internal docstring, it waits for the next related maintenance round, and it does not by itself open a round. The designer checked which it is: the text is in the module docstring (lines 1–26 of `s6/commands.py`); the command-line help is the fixed `description` of `s6/cli.py` line 57, the subcommands have no help text, and no file under `s6/` uses `__doc__`. It is an internal docstring: it waits for the next related maintenance round.
+- **Closing point:** the author takes this as a closing point. The twelfth round addressed the trust in the evaluation, the thirteenth the correctness of the record after a stop, the fourteenth the correct display of the state of an operation: three layers of control, not repeated patches of one problem.
+- **Unchanged:** the PREREG is not committed; nothing is done on the real repositories or a real S6. The two deferred points (the checker between attempts; a way out other than a stop after a harmless change of a repository) are not reopened. Commit and real runs remain separate decisions.
+- **The author's confirmation and the order of what follows (2026-12-21):** the closing record is consistent. The docstring of `commands.py` needs no fix before a real S6; the probes keep the wording above; the acceptance of the close authorises nothing that follows. This is kept as the closing point of the preparation of S6, with no new design round. The order the author intends, each step a separate decision:
+  1. the commit of the PREREG;
+  2. after the commit, the read-only trial against the real repositories (U-1), as a separate verification stage;
+  3. a real S6 only after the results of U-1 are reviewed, and only with its own authorisation.
+
+  Push, the transfer of DEV_COUNTS, F3, and freeze, salt and certificate stay out of scope. No step above is authorised by this record.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
@@ -3032,3 +5003,15 @@ independent review"; §10). No real reproduction, no development count and no dr
   - F3 and part 3c-2;
   - the freeze, the salt and the certification.
 - **Version trace:** the id of this follow-up's commit enters with the next approved commit.
+  - **Recorded afterwards:** the follow-up was committed locally as `c4244065d268c945ea34272d7970e781c6ede8b7` with the
+    author's approval (2026-12-13), with the subject "Tesaron v0.6: retain pre-freeze reproduction evidence". The
+    commit holds exactly five files (four changed, one new), +2453/−34, and its parent is `cbe707d`. Before the commit,
+    these were checked:
+    - the staged set was exactly the five files, each with mode 100644;
+    - every staged blob, and afterwards every committed blob, equals the SHA-256 presented for the approval;
+    - no frozen path changed: 115, 177 and 225 entries, byte-identical;
+    - no file of the set holds a CR.
+
+    The earlier commits are unchanged. It was not pushed: `origin/main` remained `a309790`, five local commits
+    behind. The approval was for the local commit only. That the tests of `--keep-dir` pass does not mean that a real
+    reproduction or S6 has succeeded. This line enters with the next approved commit.
