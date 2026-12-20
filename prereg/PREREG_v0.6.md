@@ -4245,6 +4245,132 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 
   Push, the transfer of DEV_COUNTS, F3, and freeze, salt and certificate stay out of scope. No step above is authorised by this record.
 
+### The commit of this file (2026-12-21, recorded afterwards)
+
+- With the author's approval, this file was committed locally as `f82e116a627a3ca287e9fc8fc1ab5dbe28b948b1`, with the subject "Tesaron v0.6: the S6 harness, design and decision record (PREREG sections 9 and 10)". Its parent is `c4244065`.
+- The commit holds exactly this one file: +1983/−0, mode 100644. Checked before the commit:
+  - the staged blob and, afterwards, the committed blob have the SHA-256 of the working file, `c533294836fc080a3d3875eea41e37dbeedf045c793206a654fefba6ec838272`;
+  - no frozen path changed: 115, 177 and 225 entries, byte-identical, and this file is in none of the manifests;
+  - no CR, and `git diff --check` is clean.
+- It was not pushed: `origin/main` remained `a309790`, six local commits behind.
+- This record was not written into the file right after the commit, so that the working tree stayed clean for U-1. It enters with the next approved commit.
+
+### U-1, the read-only trial against the real repositories (2026-12-21)
+
+- **The plan** (the designer's; the full text with its criteria is in the wiki, `analyses/tesaron-v06-u1-plan-2026-12-21`). Its purpose: before S6, to close the points that only the real environment can show, without running any operation of S6 and without changing a byte of content in either repository. Six points, each left open earlier in this section:
+  - **D1:** `FRESH_GATE` against the real `audit.v06.devcounts`. The check of the interface, then the harness's own classification (`evaluate_gate_verified`) of five synthetic documents.
+  - **D2:** the environment of the fresh process (`-P -s -B`).
+  - **D3FILES:** the tag's identity and both HEADs, read from the `.git` files without git.
+  - **D3GIT:** the harness's own snapshot (`snapshot.take`), as S6 takes it.
+  - **D4:** `s6 baseline` and `s6 verify` in a separate trial archive.
+  - **D5:** CIM and the identity of a process, on a path with a space.
+  - **D6:** the output contracts, by reading the code only.
+- **The author's decisions (2026-12-21):**
+  - **K1 (a):** the real dry run (02) is not part of U-1. The author's reasons:
+    - running 02 even once would be an operation of S6 outside the sequence of S6;
+    - even a change of the time and size of `.git/index` conflicts with D3;
+    - a safe stop on a mismatch of format is enough.
+  - **The plan was approved for coding only,** with these conditions:
+    - **the wording of D4:** no operation 01, 02 or 03 runs, and no `launch`, `close` or `decide`; only `baseline` (which writes only into the trial archive) and `verify` (read-only) run, in a separate trial archive;
+    - **the driver's boundary of writing:**
+      - the 46 files of the harness are not changed;
+      - an existing trial folder is never deleted or overwritten;
+      - the driver writes only into its own new folder;
+      - after an error, no evidence is cleaned up automatically;
+    - **the tag's identity:** it is read without git, from the `.git` data.
+  - **The run was approved for all six stages, D3GIT included,** with binding conditions:
+    - the harness's snapshot runs as in S6;
+    - the tag's identity and the HEADs are read both with git and without it, and both readings match the pinned values;
+    - two consecutive snapshots are equal;
+    - the git-free state before and after is equal: HEAD, the bytes and times of `.git/index`, the refs, and the hash of the working tree;
+    - git about the state of a repository comes only from the harness's snapshot; the `git --version` of D4 only reads a version;
+    - any change found is not reverted or repaired: the evidence is kept, U-1 closes as failed, and S6 does not follow.
+  - **Three classes of result:**
+    - **success:** every pre-written criterion holds;
+    - **finding:** a deviation of safety, integrity or expected behaviour; S6 does not follow;
+    - **not concluded:** for example, the builder of the synthetic documents does not fit the real module. This alone is no defect of the harness; it needs a fix and a separately approved rerun.
+- **Implementation notes by the designer:**
+  - D3 has two parts: D3FILES, without git, and D3GIT.
+  - The state before and after is taken without git.
+  - In D1 the harness reads the document under a name set only in the driver's memory (`SYNTHETIC_u1_document.json`), so that no file named `DEV_COUNTS_F4.json` ever exists. The synthetic documents are built in a fresh process by the real module's own `document()` and `canonical_bytes()`; no world is built.
+- **The driver:** the package `E:\Claude Projects\Tesaron_s6_tools\u1\`, 8 source files and 6 test files. It is outside the folders of the tools copy (`integrity.SOURCE_DIRS`).
+- **The designer's verification of the driver:**
+  - **Hashes:** the 46 harness files are those of round fourteen; the 14 new files have the hashes the coder listed.
+  - **Reading:**
+    - the driver writes only new files into the new folder;
+    - a target that exists, or one inside the repository or the checkout, is refused;
+    - git runs only in D3GIT and in the version query of `baseline`;
+    - D5 uses the harness's own matching of the folder and its join by creation time.
+  - **Import closure:** the static closure of `audit.v06.devcounts` (118 project modules) has no module-level call that reads or writes a file or starts a process.
+  - **Tests:** 98 tests from a separate copy, OK (164 s), on fixture repositories only. Tesaron and kapi-oss were the same before and after.
+  - **D6, by reading:**
+    - **01:** the real stdout has exactly one line `sha256 <hex>` (lower case), which is what the harness needs.
+    - **02:** the step lines, the last line, the stream lines, the seven stream names, the order of the five keys and the dtypes match `parse_dryrun`. The h1 study has no premise and no relational pair, and one control.
+    - **03:** with `--reproduce --only F --keep-dir`, the stdout is the three expected lines, and the folder is written with `resolve()` as the harness expects it.
+    - Every line is ASCII as long as the archive's path is ASCII; the harness reads stdout as strict UTF-8.
+- **The run (2026-12-21, 23:21:29–23:24:12 UTC on 2026-12-20, that is 02:21–02:24 local time):**
+  - **How:** a visible terminal tab, `python -B -m u1 --out "E:\Claude Projects\Tesaron_arsiv\2026-12-21_u1_trial" --stages "D1,D2,D3FILES,D3GIT,D4,D5"`, from `E:\Claude Projects\Tesaron_s6_tools`.
+  - **Outcome:** exit code 0; every criterion of every stage and of STATE holds; no finding to report.
+  - **Evidence:** 80 files, all read-only. `RESULTS_U1.json` SHA-256 `f9764b5f5520eb6509e6a58ae4c1b6db7a40bf7bba7e84e915ee76e53674d49d`; `RUN_INFO.json` `99eeee58c730d1824f002b1e76ab24bd60be8dba545de52e18bd2559f67e63ef`.
+  - **Driver and harness during the run:** the hashes of both were the same at its start and its end.
+  - **D1:** the builder exited with 0 and its self-check held. The five records:
+
+    | Variant | Record |
+    |---|---|
+    | gate1 | "evaluated", 1 |
+    | gate0 | "evaluated", 0, `S63_BLOCKING` |
+    | gate1_inconsistent | "unevaluated", `gate_consistent` false |
+    | noncanonical | "unevaluated", "ValueError: not canonical" |
+    | nfolds5 | "check_failed", "interface: N_FOLDS is not the integer 5" |
+
+    No file named `DEV_COUNTS_F4.json` exists in the trial folder.
+  - **D2:**
+    - Python 3.14.2 and numpy 2.4.1, from the system site-packages;
+    - `no_user_site` 1, `safe_path` True, `dont_write_bytecode` 1;
+    - `sys.path` begins with the repository and holds neither the working directory nor `''`;
+    - no `sitecustomize` and no `usercustomize`;
+    - the only `PYTHON*` variables are `PYTHONPATH` (the repository) and `PYTHONDONTWRITEBYTECODE`.
+  - **D3FILES:**
+    - the tag `v0.5.1` is a loose ref to the object `f45d5c6…`, of type `tag`, with no peeled line;
+    - the object's SHA-1 was verified, and it tags the commit `0aed424…`;
+    - the HEADs are `f82e116…` and `41967f5…`.
+  - **D3GIT:**
+    - two snapshots of about 15 s each, with no change of content and none of metadata;
+    - the manifests: 115, 177 and 225 entries, readable, `n_bad` 0, core hash correct;
+    - every tag check `ok`; the repository's status has only ignored entries (166);
+    - the index metadata equals the state before, and both readings of the identity agree;
+    - Tesaron: 25,448 files, 51.4 MB, 153 byte-code files (old, ignored, unchanged). kapi-oss: 6,098 files, 129.2 MB, 31 byte-code files.
+  - **D4:**
+    - `baseline` and `verify` both exited with 0;
+    - the archive holds only the `baseline` event;
+    - the event records Python 3.14.2 (CPython, the pinned path), Windows PowerShell 5.1.26100.10248 and git 2.56.1.windows.2.
+  - **D5:**
+    - CIM gave one row, with the command line, for the sleeper;
+    - the folder with a space was found by the harness's matching;
+    - the creation times joined (`…725` and `…720`, the same microsecond);
+    - the sleeper ended by itself, and no process with that identity was alive afterwards.
+  - **STATE:** HEAD, `.git/index`, the refs and the working tree of both repositories were equal before and after.
+  - **The designer's own checks without git:**
+    - the HEAD files, the branch refs, the bytes, size and time of `.git/index`, and `packed-refs` were the same before and after;
+    - no Python process, no `%TEMP%\s6t_*` and no `__pycache__` was left;
+    - the trial's `tmp` folder is empty.
+- **An observation outside the criteria (a recorded fact, not a finding):** the system site-packages holds four `.pth` files. Three of them run code at the start of every interpreter, including every fresh process and every child of S6:
+  - `pywin32.pth` (`import pywin32_bootstrap`);
+  - `distutils-precedence.pth` (setuptools' shim for `distutils`);
+  - `a1_coverage.pth` (it starts `coverage` only if `COVERAGE_PROCESS_START` or `COVERAGE_PROCESS_CONFIG` is set).
+
+  This is the effect of the system site-packages that the author already named as not removed by `-s` (S3 (b), 2026-12-19). U-1 now lists it: D2 records about 150 distributions in the system site-packages. None of the criteria concerned it, and no step depends on it.
+- **The result class: success.** Every pre-written criterion holds.
+- **Not verified by U-1:**
+  - the real operations, their durations, and the parsing of their real outputs at run time (D6 is a reading only);
+  - a real tree of processes and a real `close`;
+  - content changed and restored within the window of one evaluation (an accepted residual risk).
+- **Next, each a separate decision of the author:**
+  - the commit of this record;
+  - the real S6.
+
+  No push, no transfer of DEV_COUNTS, no F3 and no freeze, salt or certificate.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
