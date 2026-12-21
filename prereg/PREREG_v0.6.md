@@ -4449,6 +4449,42 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 
   No push, no F3 and no freeze, salt or certificate.
 
+### After S6: the author's assessment, the commit of the S6 record, and the git history of 03a (2026-12-21)
+
+- **The author's assessment of S6:**
+  - five operations succeeded and one deviated; the chain as a whole is not an unconditional success, and the evidence does not let it be called a failure as a whole either;
+  - `all_at_least_two = 1` was verified in the real experiment, and the gate of 01 is open;
+  - 03b, 03c and 03d equal their committed files apart from `runtime_seconds`, so the difference of 03a did not spread to the other reproductions;
+  - even if the difference of `half_base` looks harmless for the results, it fails the normative comparison, so keeping the record of the deviation is right;
+  - `s6 verify` (91 events, 0 problems) supports the integrity of the record chain. It does not mean that every experimental result succeeded: the two layers of verification are kept apart.
+- **The author's recommendations on the three open points:**
+  - **The commit of the S6 record:** approved, after a final check that only this file changed, with the expected counts of added and removed lines, and that the staged set is exactly this file. The explanation of the timing of 03a is to be worded as an interpretation from the available evidence, not as a proven root cause.
+  - **The root cause of 03a:** first a read-only reading of the git history; no hasty change of code or of a reference file. It should establish when `SEED_NOTE` and `half_base` were added, the history of `dev_runner.py`, the state of code and data that produced the reference file of 03a, and the versions that produced the other three. This separates two questions: how the difference arose technically, and how the PREREG design is to handle such mismatches between a reference and a version in future. An exception for `half_base` added afterwards is not a correct solution.
+  - **The transfer of `DEV_COUNTS_F4.json`:** positive, but only with a separate approval. The original file in the archive is kept, it is copied into `prereg/v06/`, and full SHA-256 equality is checked. The evidence in the archive is neither moved nor produced again.
+- **The commit:** the wording of the two sentences on the cause of 03a was changed in place (the count of lines stayed the same), then this file was committed locally as `b83d373145a9bc4e7970640d232338f60948b92d`, with the subject "Tesaron v0.6: the real S6 record and the U-1 acceptance (PREREG section 10)". Its parent is `137a10e`.
+  - Checked before the commit: the working tree held only this file, modified; +78/−0; the staged set was exactly this file, mode 100644; the staged and the committed blob have the SHA-256 of the working file, `7284542c23a166c482e34a1c41ae547d28b734867317174047106fb4d1695194`; `git diff --check` is clean and the file holds no CR; the 517 entries of the v0.2, v0.3 and v0.5 manifests (115, 177 and 225) are byte-identical, and this file is in none of them.
+  - It was not pushed: `origin/main` remained `a309790`, eight local commits behind.
+- **The git history of 03a (the designer's read-only reading, after the chain; `git log` and `git show` only).** What it shows:
+  - `audit/v06/seeds.py` (with `HALF_BASE = 750000`), `audit/v06/dev_runner.py` (with `"half_base"` in `SEED_NOTE`), `DENSITY_STUDY_omega.json`, `DIAGNOSIS_blame.json` and `FOLD_STUDY_train.json` were all first committed together, in `749bbfe` (2026-12-01 02:17 +0300, "development tools and the density review up to F = 4").
+  - `dev_runner.py` was changed once more, in `f21b03f` (2026-12-01 20:03 +0300), which also added `PAIRS_SUPPORT_AUDIT.json`.
+  - `half_seed` (from `HALF_BASE`) is used only by `audit/v06/diagnosis.py`, the halving study. The density study does not use it; the key enters its output only through the shared seed note, which every study of both committed versions writes as `"seeds": dict(SEED_NOTE)`. This is consistent with the identical result fields.
+  - The other three reference files were reproduced by S6 from `137a10e`, equal apart from `runtime_seconds`.
+- **What is established, what is not, and what stays open:**
+  - **Established** (from the git objects): both committed versions of `dev_runner.py` write `"half_base"` into the output of every study, and of the four committed reference files only `DENSITY_STUDY_omega.json` lacks the key. Hence no committed version of the code writes the committed `DENSITY_STUDY_omega.json` byte for byte, apart from timing, and the state that produced it is not among the committed ones. The file records no code hash and no commit.
+  - **Not established:** exactly which working tree, code, data and environment, produced the file.
+  - **A hypothesis:** `HALF_BASE` and its entry in `SEED_NOTE` were added in the working tree while the diagnosis study was built, after the density study had run and before the first commit. The file times (`DENSITY_STUDY_omega.json` 2026-11-30 22:21 local, `DIAGNOSIS_blame.json` 23:37) fit it, but file times are no proof.
+  - **An open decision:** how §8 step 8 treats this file. Step 8 reproduces every truth-free development JSON in `prereg/v06/` just before the freeze; with the code and the reference file as they are, `DENSITY_STUDY_omega.json` would differ there again. The way to the freeze waits for this decision.
+- **The author's reading (2026-12-21):** the finding changes the nature of 03a. The DENSITY reference is not a reference artefact that was versioned and verified together with the code that produced it. 03a is therefore two records that do not cancel each other:
+  - a failed reproduction in S6, which stays a deviation;
+  - a finding on the provenance of a reference file.
+
+  The experimental history is not cleaned up; the reliability of the chain of references can be improved without it. The order the author set: this record first, as its own local commit; then the transfer of `DEV_COUNTS_F4.json`; then the normative status of the DENSITY reference (a confirmatory reference, or a reference for development and reproduction); then the design decision on §8 step 8. No freeze without that decision.
+- **Next, each a separate decision of the author:**
+  - the transfer of `DEV_COUNTS_F4.json`: a copy from the archive, with the SHA-256 checked against the record of S6; no stage and no commit;
+  - the normative status of the DENSITY reference, then the design decision on 03a.
+
+  This record gives no authority for a push, F3 or part 3c-2, or the freeze, salt or certificate.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
