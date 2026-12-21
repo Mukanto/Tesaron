@@ -553,6 +553,25 @@ case: did not occur." or "Zero-variance case: occurred (all world values equal);
 On the ≥ 5/≥ 5 subset: with N ≥ 2 the same line from an exact check; with N < 2 "Zero-variance status: not evaluable
 (N < 2)." 
 
+**Post-run recomputation notices (author, 2026-12-21: P5, Q-A1 (a), Q-A2 (a); §6.1).** Printed in the report of §8 step 14,
+never by the run's `REPORT.txt`, each in place of what it withdraws; ⟨path⟩ is the JSON path of the first confirmed field,
+⟨block⟩ the block's heading.
+1. **The verdict (an H1 field):** "The H1 verdict is withdrawn: the post-run recomputation confirmed a disagreement in an H1
+   field (⟨path⟩) (§6.1)." In outcome 2: "The outcome statement and the attempt counts are withdrawn: the post-run
+   recomputation confirmed a disagreement in an H1 field (⟨path⟩) (§6.1)." The descriptive blocks computed from the same
+   field are withdrawn with notice 2.
+2. **A descriptive block:** "⟨block⟩ is withdrawn: the post-run recomputation confirmed a disagreement in ⟨path⟩ (§6.1). The
+   H1 verdict is not affected." (After notice 1, its last sentence is left out.)
+3. **The bootstrap (P5):** in the verdict sentence ⟨b⟩ is printed as "withdrawn (§6.1)", block 5 is not printed, and the
+   report prints: "The bootstrap lower bound and the bootstrap discordance statement are withdrawn: the post-run
+   recomputation confirmed a disagreement in the bootstrap computation (⟨path⟩) (§6.1). The H1 verdict does not depend on the
+   bootstrap and stands."
+4. **An input failure:** "The post-run recomputation found a defect in the run's own inputs: ⟨check⟩ in ⟨file⟩ (§6.1).
+   ⟨The withdrawn items⟩ are withdrawn."
+5. **An incomplete PRR:** "Not independently recomputed after the run. The post-run recomputation could not be completed by
+   three agents: ⟨reason⟩ (§6.1). No result is withdrawn on this ground, and this report is not a final report whose
+   independent recomputation was completed and accepted."
+
 ## 5. Interpretations
 
 Accepted by the author (2026-12-06), in the form of PREREG_v0.5 §5: the interpretive choices behind H1, the opposite
@@ -599,15 +618,114 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
   (with the ΔHeterogeneity bootstrap interval) are not published, and no claim that the decomposition identity was
   verified is made; ΔH2 and its bootstrap interval are published; the run remains valid. In their place the report
   prints: "The H3 block and the S-dependent quantities of the H2 block (ΔH3 and ΔHeterogeneity, including the ΔHeterogeneity bootstrap interval) are withheld: the F6 correctness check of the H3 estimator found a disagreement (§6.1). The H2 quantity ΔH2 and its bootstrap interval remain reportable. The run remains valid."
-- **Post-run recomputation (designer's proposal, as v0.5's F3):** after the run, a fresh agent in the Independent session
-  recomputes from frozen instructions and a frozen output schema every field that feeds the verdict and the fixed
-  sentences; a frozen script compares them exactly. Its resolution rule follows PREREG_v0.5 §6.1 with the field classes
-  "H1" (eligibility, the selection, every field of the verdict statistic and of the mirror identity) and "descriptive"
-  (everything else): a confirmed
-  disagreement in an H1 field withdraws the verdict; one in a descriptive field withdraws the affected block.
-- **Not covered by an independent implementation:** seed derivation, world generation and validity (recomputed by the
-  post-run audit); the encoder's row selection (taken from the system); the wording of the fixed sentences (read against
-  §4 by the post-run audit).
+- **The post-run recomputation (PRR; author, 2026-12-21: K1–K4, P1–P6, Q-A1 (a), Q-A2 (a)).** PRR is a separate post-run
+  stage (§8 step 13), not a new name of F3: F3 is the in-run comparison of claim scores in the table above (A42). The files
+  keep their names (A48): `audit/v06/f3/INSTRUCTIONS_F3.md`, `audit/v06/f3/OUTPUT_SCHEMA.json` and `audit/v06/f3/compare.py`.
+  - **Procedure.** After the run, a fresh agent in the Independent session receives the frozen instructions, the frozen
+    schema, this file and a copy of the run's `F3_INPUTS/`, and nothing else of the run. It writes `PRR_RESULT.json` and
+    `INPUT_CHECKS.json`. The frozen script compares `PRR_RESULT.json` with the run's `RESULTS.json`, which follows the same
+    schema and holds nothing else (the excluded analyses are printed in `REPORT.txt` only). An invalid run (outcome 1) writes
+    neither `RESULTS.json` nor `F3_INPUTS/` (S1 (a)), and PRR does not run.
+  - **Scope (S2 (b), P2, P6).** Field by field, each field with its JSON path in the schema:
+    - every attempt: its status, and for a valid attempt the fold split, the universe of each fold with its groups and
+      labels, and eligibility with its failures; the selection, the counts and the stop rule; the outcome;
+    - every selected world and fold: the S-12 values (n_s, c_s, d_s, the implicated rows), L's claim scores, the component
+      AUCs with their integer counts, the fold macro-AUC; the world value M_w and the world component AUCs;
+    - the verdict statistic (N, df, M̄, the exact variance, the zero-variance flag, t², t, p, the critical value, the
+      decision) and the mirror identity (the reversed AUCs, macros and world values, t^rev, the status);
+    - the bootstrap lower bound and the discordance; block 3; the equal arm E; the S arm with its key features, matching,
+      pair distances and the 16 permutation AUCs; H3 (block 6) and H2 (block 7) in outcomes 2, 3 and 4;
+    - in outcome 2: the eligibility rate, the validity rejections by reason, the ineligible worlds by component and the
+      contested-atom diagnostic.
+
+    Excluded: the "Further descriptive analyses" (A31–A39b; the contested atoms in outcomes 3 and 4 with them), the structure
+    reports (the second-best matching distance and the number of matchings with them), the row selection of the
+    Interpretation section (it depends on T-2), HB, K0 and every block without a computed value.
+  - **The trust boundary (P3, P4).** PRR takes as given, and never recomputes: whether a world was generated and whether it
+    passed validity, with the validity reason; the `D_derive` rows (the encoder's row selection); the class units (the shared
+    PCM fit); the reference truth values; the split permutation of every valid attempt and the bootstrap index array
+    (10,000 × 30, present only when 30 worlds were selected); and the in-run result `f6_ok`. Everything else is recomputed
+    from these. No input is the output of a stage PRR recomputes: never `eligible` or `ineligible`, a number of eligible
+    worlds, an AUC, a fold macro, M_w, a statistic or a decision. The labels are an input of eligibility, so PRR reads the
+    raw truth values, and eligibility is recomputed, never copied. The two arrays come with their provenance (role, index,
+    seed) and every input file with its SHA-256 in `F3_INPUTS/MANIFEST.json`. PRR checks their form (lengths, integer types,
+    index ranges, the permutation property; resampling is with replacement) and uses them; it never draws a random number and
+    never checks that an array follows from its seed. The instructions state both trust boundaries: the provenance of the
+    inherited inputs, and the results recomputed from them.
+  - **Numbers (S1 (a)).** Exact rationals are strings "p/q" in lowest terms. Binary64 values are strings, the shortest
+    round-trip decimal (Python `repr`), "inf"/"-inf" only for t. The only binary64 operations are the float of an exact
+    rational and the square root (each correctly rounded, to nearest, ties to even), max, min and comparisons of given
+    doubles, and the equal arm's common degree c = (x_(4) + x_(5))/2 of the eight sorted float(d_s): the sum rounded once,
+    then the division by 2 rounded once (P2; this is `statistics.median` of Python 3.14.2 on eight values). No algebraic
+    rewriting changes this order. No rounded intermediate value is used.
+  - **Comparison (P1).** Every field exactly: the same keys, list lengths, JSON types and strings. The one exception is p:
+    both values finite binary64 strings in [0, 1], no NaN, no infinity, and |p_run − p_PRR| ≤ 10⁻¹², an absolute tolerance;
+    never a relative one. t, every SD and every rational are exact. A missing or an extra field, or a field of the wrong type,
+    is a disagreement.
+  - **Classes and blocks (P5, P6, Q-A1).** The schema lists, for every field, the printed blocks computed from it, directly
+    or through another field (the annotation `x-prr-blocks`): the verdict (V; in outcome 2 the outcome sentence), block 3,
+    the mirror identity, the bootstrap (the ⟨b⟩ of the verdict sentence and block 5), H3, H2, the contested atoms and the
+    outcome-2 count lines. A field whose list contains V is of class **H1**: eligibility, the selection and every
+    attempt-level field, the fold split, universes, groups and labels, the S-12 values, L's scores, the component AUCs and
+    their counts, the fold macros, M_w, the statistic, the decision and the mirror identity. Every other field is
+    **descriptive**: block 3, the bootstrap lower bound and the discordance, the arms E and S, H3, H2 and the outcome-2
+    report. What decides a withdrawal is the computational dependency, not the class label.
+  - **f6_ok (P5).** It is the result of the in-run F6 check, read and never recomputed; PRR does not claim to verify F6. With
+    `f6_ok` true the S-dependent fields are recomputed and compared. With `f6_ok` false they do not exist in either file (the
+    F6 rule above, Q1 (a)): the H3 block, ΔH3, ΔHeterogeneity, its interval and the identity of the means; ΔH2 and its
+    interval are recomputed and compared.
+  - **Three kinds of failure, kept apart (Q-A2).** A disagreement in a computed field, a defect of the run's inputs and an
+    incomplete recomputation have different consequences. An incomplete recomputation is never treated as a disagreement: a
+    result that could not be checked is not a result shown to be wrong.
+    - **A field disagreement** sends the task to a second fresh agent with the same instructions and the same inputs (as
+      PREREG_v0.5 §6.1, in both classes). If the second agent agrees with the run on the disagreeing field, the first agent
+      erred and nothing is withdrawn. Otherwise, whether it agrees with the first agent, with neither, or gives no result, the
+      disagreement is confirmed. A confirmed disagreement withdraws every block listed for the field (Q-A1 (a)): an H1 field
+      withdraws the verdict (in outcome 2, the outcome sentence and the count lines) and the descriptive blocks computed from
+      the same values, while the blocks that do not depend on it stand. The asymmetry holds: a descriptive field never
+      withdraws the verdict (P5). A confirmed disagreement in the bootstrap lower bound or the discordance withdraws the bound
+      in the verdict sentence and block 5, and the verdict stands; one in E, S, H3 or H2 withdraws the block that prints it.
+    - **An input failure:** `INPUT_CHECKS.json` reports a failed check (the manifest, the attempt files, an array's form, the
+      reports, the truth map, the rules, the sources, or the presence of the bootstrap array). The Independent session repeats
+      the check itself. If it fails again, the defect belongs to the run's input chain, and the blocks that depend on the
+      defective input file are withdrawn by the fixed map of the schema (`x-prr-input-blocks`): `MANIFEST.json`, `RUN.json`
+      and every attempt file feed every block, the verdict included (they carry the inputs of eligibility and of H1);
+      `BOOTSTRAP.json` feeds blocks 5 and 7 only. The report is never declared invalid as a whole beyond what the map gives.
+    - **An incomplete PRR:** the agent writes no result, or one that does not validate against the schema. At most two fresh
+      agents are started after the first, each with the same frozen instructions, schema and inputs; nothing is changed
+      between the attempts, and every attempt and its output are recorded. The first agent whose result validates is the
+      PRR; no later agent is started and no result is chosen among agents. If none of the three completes, the report prints
+      the notice of §4 that begins "Not independently recomputed after the run.", and nothing is withdrawn on this ground
+      alone, since no disagreement was found. The report then carries this audit status openly and is never presented as a
+      final report whose independent recomputation was completed and accepted.
+
+    Every withdrawal and notice is printed in the report of §8 step 14 with the fixed notices of §4.
+  - **Two qualifications at two stages, kept apart (author, 2026-12-21: the timing readings (a) and (b) together).** A
+    rehearsal on synthetic data qualifies the PRR implementation before the run; the run-specific PRR checks the run's own
+    results after it. Neither stands for the other.
+    - **Before the gate certificate and the freeze (§8 steps 7 and 9):** "Before gate certification and freeze, the PRR
+      implementation must have passed 3c-2 acceptance, including a successful end-to-end synthetic rehearsal in C by a
+      fresh independent agent and a comparison yielding zero discrepancies. This pre-run qualification does not constitute
+      completion of the run-specific PRR." Here 3c-2 acceptance is the author's acceptance of part 3c-2 after its narrow
+      Independent review (K4, §10); C is the tests and the end-to-end rehearsal of part 3c-2 (§10); the rehearsal uses a
+      synthetic truth function on development worlds only, and its AUCs are not results of Tesaron (K3); the comparison is
+      the rule above.
+    - **Before the report is final (§8 steps 13 and 14):** "The run-specific PRR must be completed before the report can be
+      designated final and approved. If PRR cannot be completed after the permitted attempts, the report must carry the
+      notice 'Not independently recomputed after the run' and must not be designated final and approved." The rule of Q-A2
+      stands: nothing is withdrawn on the ground of the incompleteness alone.
+- **Not covered by PRR (P3, P4, P5, S2 (b)):**
+  - seed derivation, and the step from a seed to a random array (NumPy's PCG64 `permutation` and `integers`): the split
+    permutation and the bootstrap index array are data;
+  - world generation and validity, the validity reason strings included (taken from the system; recomputed by the post-run
+    audit);
+  - the encoder's PCM fit (the class units) and its row selection (the `D_derive` rows), taken from the system;
+  - the in-run controls F1–F8, F6 and its fixture included (`f6_ok` is read);
+  - the "Further descriptive analyses", the structure reports, the Interpretation row, HB and K0;
+  - the bitwise value of p (compared to 10⁻¹², P1);
+  - the printed form: the rounding to three, two or four decimals, "p < 0.0001" and the wording of the fixed sentences (read
+    against §4 and `RESULTS.json` by the post-run audit);
+  - outcome 1 (no PRR inputs exist).
 
 ### 6.2 The mirror identity in place of a detector control
 
@@ -997,7 +1115,8 @@ derived from these numbers. The binomial model assumes independent attempts with
    text; the code's current behaviour never defines the protocol retroactively. The suite and the smoke test are run
    again after the repairs; a second review if the author or the first review asks for it.
 7. **Gate certificate** (§6.3), on the code tree after the review's repairs; a later code change requires a new
-   certificate.
+   certificate. Prerequisite (author, 2026-12-21): part 3c-2 accepted, with its end-to-end synthetic rehearsal in C
+   successful (§6.1). This pre-run qualification is not the run-specific PRR of step 13.
 8. **Just before the freeze:** this file's status line becomes the frozen status line (as v0.5); `certify --verify`;
    the full test suite on the tree to be frozen; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
    the certificate fields of §6.3, tracked files, status lines,
@@ -1008,7 +1127,7 @@ derived from these numbers. The binomial model assumes independent attempts with
    paths.
 9. **The author's approval, then the freeze:** the manifest written and verified with coverage; the freeze record
    outside the manifest; committed, verified in a fresh clone, pushed with the author's OK; exactly one commit ever
-   touches the manifest.
+   touches the manifest. Prerequisite, as for step 7: part 3c-2 accepted, with its rehearsal in C successful (§6.1).
 10. **The salt (author's decision, 2026-12-06):**
     > Post-freeze salt generation. The v0.6 confirmatory seed procedure follows the v0.5 post-freeze procedure.
     > 1. The complete protocol and implementation are frozen in a public commit before salt generation.
@@ -1535,7 +1654,8 @@ derived from these numbers. The binomial model assumes independent attempts with
           repository's dependencies.
         - `reproduce` compares the whole of `ENVIRONMENT.json` (the eleven fields and `runtime_environment`)
           type-exactly (N1) before any recomputation, and refuses on any difference.
-13. **Post-run recomputation and the blind post-run audit** in the Independent session (§6.1).
+13. **Post-run recomputation and the blind post-run audit** in the Independent session (§6.1). This is the run-specific
+    PRR; the report of step 14 is designated final and approved only after it is completed (§6.1).
 14. **Report:** the verdict with its fixed wording and the blocks of §4, the descriptive analyses of §3.3, and the
     limitations block.
 
@@ -1553,8 +1673,10 @@ derived from these numbers. The binomial model assumes independent attempts with
 - **Line endings:** LF everywhere; the freeze is verified in a fresh clone before the push.
 - **Part 3c-1: the pre-freeze, freeze and development-count tools (author's decisions S3–S7 and technical conditions,
   2026-12-08).** Part 3c is split in two. Part 3c-1 (this item) is the integrity and reproducibility layer before the
-  freeze. Part 3c-2 is the post-run recomputation F3 (§6.1). Part 3c-1 depends on nothing in F3. Each part has its own
-  implementation approval, review, closure and commit, and the two are never committed together.
+  freeze. Part 3c-2 is the post-run recomputation, PRR (§6.1; not the in-run control F3, K1 of 2026-12-21). Part 3c-1
+  depends on nothing in part 3c-2. Each part has its own implementation approval, review, closure and commit, and the two
+  are never committed together. Part 3c-2's acceptance, with its synthetic rehearsal, comes before the gate certificate
+  and the freeze (§6.1, §8 steps 7 and 9).
   - **The roles of the tools (technical condition 8.5):**
     - `audit/v06/prefreeze_check.py` (A58) checks the candidate working tree before the freeze.
       - Every check can be run alone.
@@ -4661,6 +4783,158 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The full test run on this tree:** 2,718 tests, OK, 5 skipped, no failure (the run of the record above). The tree tested differed from the commit only in the last 20 lines of the record of the transfer, written after the copy; none of them is in §9, in the table the tests read, or among the markers of Appendix A.
 - **After the commit:** every committed blob equals its working file; the working tree was clean. It was not pushed: `origin/main` remained `a309790`, ten local commits behind.
 - This record was written afterwards, with the author's separate approval, and is committed on its own. It changes none of the verifications of `a67bcc3`, neither the experimental ones nor those of the code: it only completes the history of decisions and checks. No push, no F3 or part 3c-2, and no freeze, salt or certificate.
+
+### The acceptance of B and the scope of part 3c-2 (2026-12-21)
+
+- **The commit of the record above (recorded afterwards):** with the author's approval, this file was committed locally as `7334302523323bb9f5e6523012dde8d9b8a3a096`, with the subject "Tesaron v0.6: the record of commit a67bcc3 (PREREG section 10)". Its parent is `a67bcc3`.
+  - Checked before the commit: only this file was staged, +21/−0, mode 100644; the staged blob had the SHA-256 of the working file, `726fb9d8881dc03c1c4e5dc7d71c4872da6c9d04309df81d101d1b7d9f67cb44`; `git diff --check` was clean; the 517 frozen entries were byte-identical.
+  - Not pushed: `origin/main` remained `a309790`, eleven local commits behind.
+- **The author's acceptance of B:** technically accepted and closed, and not to be reopened. The author's reasons:
+  - the old DENSITY reference is kept unchanged as pinned;
+  - r2 was verified by two productions and two comparators;
+  - `DEV_COUNTS_F4.json` is classified correctly;
+  - the real classification is clean, and each of the eleven JSON files is in exactly one class;
+  - the last full run gave 2,718 tests, 5 skipped, 0 failures;
+  - code, tests, reference data and the normative text are fixed in one commit.
+
+  The pinned class is an architectural gain: a historical artefact that cannot be reproduced can be kept without declaring it void. There is no reason or need to push now.
+- **Whether the tests consume §10 (the author's question):** they do not.
+  - **By reading:** the tests that read this file use §9 alone, Appendix A alone, or the first match of a phrase (which lies in §9). The one test that walks every line collects only table rows of the form of the §9 table of reproduced files, and no line of §10 has that form. The `assertNotIn` assertions of the report tests apply to the generated report text, not to this file.
+  - **By a run:** the eleven test modules that read this file ran on the committed text (HEAD `7334302`): 582 tests, OK, 3 skipped.
+  - A full run is therefore not repeated for an addition to the history alone.
+- **The scope of part 3c-2: the author's decisions K1–K4** (the designer's scope evaluation is in the wiki, `analyses/tesaron-v06-part3c2-scope-2026-12-21`):
+  - **K1, the name:** the post-run recomputation is called the **post-run recomputation (PRR)**.
+    - F3 stays the name of the in-run independent comparison of the claim scores in the table of §6.1 (A42).
+    - PRR is the recomputation after the run in the Independent session (A48). It is a separate stage of verification, not a new name for F3.
+    - The file names `INSTRUCTIONS_F3.md` and `OUTPUT_SCHEMA.json` do not change.
+  - **K2, the order:**
+    1. the record of `7334302` enters the next change of this file (this one);
+    2. part A is drafted: the provisions of §6.1 on PRR, a draft of `INSTRUCTIONS_F3.md` and a draft of `OUTPUT_SCHEMA.json`;
+    3. A is put to the author for review and approval;
+    4. part B (code) needs its own authorization;
+    5. part C (tests and the rehearsal) needs its own authorization.
+
+    Drafting A is authorized. That does not make the drafts normative or committable. B and C are not authorized.
+  - **K3, the rehearsal data:** a synthetic correctness function, as in v0.5, rather than hand-built fixtures only. PRR is not a check of a JSON format: the independent computation, the AUCs, the agreement with the schema and the comparison chain must be shown to work together. Three binding limits:
+    1. the synthetic correctness function is used on development worlds only;
+    2. an AUC computed from synthetic labels is no experimental result of Tesaron; it only shows that PRR's mechanism works in a world of synthetic correctness;
+    3. synthetic results are never mixed with confirmatory ones: no prospective test world, no real reference label and no experimental result is used.
+
+    The outputs of the rehearsal are kept apart from the canonical artefacts of the experiment and are never presented as a real `RESULTS.json` or `F3_INPUTS/`.
+  - **K4, the independent review:** a separate, narrow Independent review at the closure of part 3c-2. Its scope:
+    - the instructions carry the provisions of this file correctly;
+    - the JSON schema agrees with the instructions;
+    - `RESULTS.json` and `F3_INPUTS/` are produced from the canonical object as S1 (a) requires;
+    - the doubles are kept as strings;
+    - the field-wise scope agrees with S2 (b);
+    - the independent agent agrees with the instructions and the schema;
+    - the comparison script is exact and deterministic;
+    - the synthetic end-to-end rehearsal is kept apart from real results.
+
+    It does not reopen B. It does not replace the final blind review of §8 step 6: one is the technical acceptance of part 3c-2, the other the integrated audit before the freeze.
+- **The author's principle for A:** the instructions keep S1, S2 and S7 apart:
+  - S1: one canonical object, and the doubles as strings;
+  - S2: the field-wise scope with an explicit mapping to JSON paths;
+  - S7: the F3 instructions are the first work.
+
+  The instructions tell the agent not only what to recompute but also what not to compute. The schema is a machine-checkable contract, not left to an interpretation of the instructions. The aim: PRR is a reproducible chain of evidence that can be audited independently, not a calculation script only.
+- **Not authorised:** the code and tests of part 3c-2, any run, any commit, a push, and the freeze, salt or certificate.
+
+### The author's decisions P1–P6 for the PRR drafts, and draft A (2026-12-21)
+
+- **The basis:** a read-only inventory of the fields and the inputs. Every claim cites a file and line; the designer re-read the claims that matter in the code.
+- **The author's decisions** (P5 corrected; the others as proposed):
+  - **P1, p:** an absolute tolerance of 10⁻¹², for p only. Both values are finite and in [0, 1]; NaN and infinities are not accepted; never a relative tolerance. t, the SDs and every rational are compared exactly. The reason: the decision is made by the rational statistic and the pinned rule, never by p, and §3.2 allows an upper-tail function mathematically equal to 1 − F.
+  - **P2, the scope in outcomes 3 and 4:** every block of §4 with a computed value: block 3, the bootstrap discordance, H3 and H2. Excluded: the "Further descriptive analyses", the structure reports, the contested atoms outside outcome 2, and the Interpretation row (it depends on T-2). The E arm's common degree is the binary64 value (x[3] + x[4])/2, the addition first, then the division; no rewriting that changes the order of operations.
+  - **P3, the random streams:** the raw split permutations and the bootstrap index array are inputs. PRR does not reproduce them and uses neither NumPy nor PCG64. The step from a seed to an array is on the "Not covered" list. The agent does not accept the arrays blindly: the schema and the instructions define their sizes, element types, index ranges, the permutation condition, the length of a bootstrap row (resampling with replacement) and their provenance and hash.
+  - **P4, the inputs:** the PCM fit, the statuses `generation_failed` and `invalid` with their reasons, the `D_derive` rows, the reference truth and the two raw arrays are inputs. Never given: eligible or ineligible, the numbers of eligible worlds, AUCs, fold macros, M_w, the statistic and the decision fields. The labels are an input of eligibility, so PRR uses the raw truth, but eligibility is recomputed, never copied. Two trust boundaries: the provenance of the inherited inputs, and the results recomputed from them; the instructions state both.
+  - **P5, corrected by the author:** the bootstrap lower bound is descriptive. A confirmed disagreement in it withdraws the bound and block 5, and the H1 verdict stands: "a descriptive field whose disagreement would stop the H1 verdict would no longer be only descriptive". An incomplete PRR (an integrity or execution failure) is a different case and is not confused with a descriptive disagreement. `f6_ok` is taken from the in-run F6 and never recomputed; PRR never presents F6 as verified by itself.
+  - **P6, the H1 path:** the attempt- and fold-level intermediate values are in class H1: S-12, the universe and the common claim set, the component and group counts, the correct and wrong counts, the AUC numerators, the fold macros, M_w, eligibility and its failures. A confirmed disagreement in any of them withdraws the verdict. Rationals are integer numerators and denominators, doubles strings; no rounded intermediate value is used.
+- **The author's requirement for the architecture of A:**
+  - §6.1 is the normative frame: scope, classes, tolerance, the input boundary and the resolution;
+  - the instructions are the ordered procedure: the field mapping, the order of operations of the E arm, and what is not covered;
+  - the schema holds the machine-checkable fields, types, requirements, the H1/descriptive classes and the conditional H3 rules. It checks the instructions' output and does not repeat them.
+- **The author's source note:** a constraint in the designer's §6c that the decision text does not repeat is compared before the drafts are approved. The designer's comparison found none missing. One point is kept for the author: with `f6_ok` false, the draft follows this file's F6 rule (Q1 (a)), which also withholds the S-dependent quantities of the H2 block, not the H3 block only.
+- **Draft A (designer, 2026-12-21):** written outside the repository, in `E:\Claude Projects\Tesaron_taslak\prr_A_2026-12-21\`:
+  - `PREREG_6.1_PRR_draft.md`: the text that would replace the last two bullets of §6.1, and five fixed notices for §4;
+  - `INSTRUCTIONS_F3.md`;
+  - `OUTPUT_SCHEMA.json`;
+  - `README.md`.
+
+  The definitions in the instructions were checked one by one against `audit/v06/indep/`. The schema passes the draft-07 meta-validation and 20 of 20 form tests on synthetic documents. Two questions are open for the author:
+  - **Q-A1:** does a confirmed H1 disagreement also withdraw the descriptive blocks computed from the same values?
+  - **Q-A2:** an input failure against an incomplete PRR.
+
+  Nothing is normative before the author's approval.
+- **Not authorised:** B (code), C (tests and rehearsal), any run, any commit, a push, and the freeze, salt or certificate.
+
+### The author's decisions Q-A1 and Q-A2, and the approval of A (2026-12-21)
+
+- **Q-A1 (a):** a confirmed disagreement in an H1 field also withdraws the descriptive blocks computed from it.
+  - Example: if a fold's universe disagrees, and blocks 3, 6 and 7 are computed from that universe, the H1 verdict is withdrawn and blocks 3, 6 and 7 with it. The descriptive blocks that do not use that universe stand.
+  - What matters is the computational dependency, not the class label. The schema's block lists are therefore complete, direct and indirect dependencies included.
+  - The asymmetry stays: an H1 disagreement can withdraw dependent descriptive blocks; a descriptive disagreement never withdraws the H1 verdict.
+  - The author's reason: this keeps the different epistemic status of the H1 and descriptive fields, and prevents the publication of results produced from inconsistent data.
+- **Q-A2 (a):** the two cases are handled apart.
+  - **An input failure:**
+    - The Independent session repeats the input checks itself. If the failure is confirmed, the problem belongs to the run's input chain.
+    - The dependencies of the affected fields are determined, and the dependent blocks are withdrawn. If an H1 input or the eligibility computation is affected, the H1 verdict is withdrawn too.
+    - The whole report is not declared invalid automatically before the reach of the input failure is shown.
+  - **An incomplete PRR:**
+    - If the first agent does not complete, at most two fresh agents may be tried. Each uses the same frozen instructions, schema and inputs.
+    - The instructions and the schema are not changed between the attempts, and no result is chosen among the agents.
+    - If none of the three completes, the notice reads: "Not independently recomputed after the run." No result is withdrawn on the ground of the incompleteness alone, because no disagreement in a computation was found.
+  - **The author's operational limit:** "PRR tamamlanmadan gate certification ve freeze aşamasına geçilemez" (PRR must be complete before the gate certification and the freeze). The report may be published with an explicit audit status that PRR is not complete. It can never be presented as a final report whose independent recomputation was completed and accepted. "This keeps the mandatory audit gate without declaring the scientific result invalid."
+- **The other design readings, accepted:**
+  - `RESULTS.json` carries only the schema's object, and the excluded analyses stay in `REPORT.txt`.
+  - `INPUT_CHECKS.json` is kept apart, and the input checks do not enter the field-by-field comparison.
+  - The schema does not contain any recomputed value in advance.
+  - With `f6_ok` false, the Q1 (a) rule of this file is followed: the S-dependent quantities of H2 are withheld with the H3 block.
+- **The approval of A (the author's words, "A TASLAKLARI ONAYLANDI"):**
+  - Once Q-A1 and Q-A2 are worked into the texts, the author allows three things: the transfer of the draft's content to §6.1 as approved normative text; the placing of `INSTRUCTIONS_F3.md` under `audit/v06/f3/`; and the placing of `OUTPUT_SCHEMA.json` in the same directory.
+  - The README is kept as a design record. The approval covers the text and the placing of the files only.
+  - B and C are not started.
+- **The author's methodological assessment:** PRR now keeps three kinds of failure apart: a computational disagreement, a failure of input integrity, and an incomplete independent computation. Each has its own consequence. "A result that cannot be verified is not a result shown to be wrong. But passing to the freeze before the mandatory audit is complete is not acceptable either."
+- **Done (designer, 2026-12-21; nothing committed):**
+  - The PRR bullets of §6.1 replace the two earlier bullets, with Q-A1 and Q-A2 worked in.
+  - §4 gains "Post-run recomputation notices": five fixed notices, of which notice 5 begins with the author's sentence.
+  - `audit/v06/f3/INSTRUCTIONS_F3.md` (SHA-256 `33f9a0b67103d7e90836ba46fa7c677369000c7cbdd645ccfdd5727658030f33`).
+  - `audit/v06/f3/OUTPUT_SCHEMA.json` (SHA-256 `93c610836a93809d647c2554049b7688208ae3c9ec8a77d2ed9603e4604dc419`).
+  - The changes from the reviewed draft:
+    - the dependency wording;
+    - block lists on `worlds` and `partial`, so every property of the root object carries one;
+    - block 4 added to `h1.mean` and `h1.t`, because block 4 states 1 − a and −t;
+    - the fixed map from an input file to its blocks (`x-prr-input-blocks`) and the `file` field of an input check;
+    - the restart rules;
+    - the approval headers.
+  - The schema passes the draft-07 meta-validation, the 20 form tests and three new checks: every root property is annotated, the 39 annotations use only the blocks of the legend, and so does the input map. The reviewed drafts are kept unchanged outside the repository (`Tesaron_taslak/prr_A_2026-12-21/reviewed_draft/`).
+  - A full test run from a separate copy of the working tree (sealed files as empty placeholders), with the new §6.1, the §4 notices and the two files, before this record was written: 2,718 tests, OK, 5 skipped, 0 failures (2026-12-21, 11:43–12:22 UTC). The real repository is unchanged apart from these edits.
+- **One sentence not yet worked in (designer's question to the author):** the operational limit "PRR must be complete before the gate certification and the freeze".
+  - In §8 the gate certificate (step 7) and the freeze (step 9) come before the run (step 11), and the real PRR (step 13) comes after the run. Written as it stands, the sentence would make the order impossible.
+  - The part about the report is in §6.1. The timing of the limit waits for the author's reading.
+- **Not authorised:** B (code), C (tests and rehearsal), any run, any commit, a push, and the freeze, salt or certificate.
+
+### The author's decision on the timing of the PRR limit (2026-12-21): (a) and (b) together
+
+- **The decision:** both readings, (a) before the freeze and (b) after the run, are accepted. The two conditions belong to
+  different stages, and the text keeps them apart explicitly. Otherwise "PRR complete" could confuse the synthetic
+  rehearsal with the independent recomputation after the real run.
+- **The author's normative text for §6.1, worked in word for word:**
+  - "Before gate certification and freeze, the PRR implementation must have passed 3c-2 acceptance, including a successful end-to-end synthetic rehearsal in C by a fresh independent agent and a comparison yielding zero discrepancies. This pre-run qualification does not constitute completion of the run-specific PRR."
+  - The post-run limit stays in the same section: "The run-specific PRR must be completed before the report can be designated final and approved. If PRR cannot be completed after the permitted attempts, the report must carry the notice “Not independently recomputed after the run” and must not be designated final and approved."
+- **§8, as the author asked:** step 7 (the gate certificate) and step 9 (the freeze) name the acceptance of part 3c-2 and the successful rehearsal in C as explicit prerequisites. The real post-run PRR stays at step 13.
+- **The two guarantees (the author's words):**
+  1. Before the freeze, the independent recomputation is shown to work on synthetic data.
+  2. Before the final report, the results of the real run are recomputed independently.
+- **Q-A2 is unchanged:** an incomplete PRR does not withdraw results automatically.
+- **Done (designer, 2026-12-21; nothing committed):**
+  - §6.1: a new bullet "Two qualifications at two stages, kept apart", with the author's two passages in quotation marks. Its single quotes around the notice stand for the author's double quotes inside the quotation. The designer added the references that bind the terms to earlier decisions: 3c-2 acceptance is the author's acceptance after the narrow Independent review (K4); C is part 3c-2's tests and rehearsal; the rehearsal follows K3.
+  - §8: a prerequisite sentence at steps 7 and 9; at step 13, the sentence that it is the run-specific PRR and that the report of step 14 is designated final and approved only after it is completed.
+  - §9, the split of part 3c: the sentence "Part 3c-2 is the post-run recomputation F3" still used the old name. It now reads "the post-run recomputation, PRR (§6.1; not the in-run control F3, K1 of 2026-12-21)", and "Part 3c-1 depends on nothing in F3" became "nothing in part 3c-2". A cross-reference to the new prerequisite follows. This applies K1 ("PRR is not a new name of F3, and the distinction must be clear in PREREG"); the transfer of A had missed this line. The other mentions of F3 before §10 are the in-run control or the file names `F3_INPUTS/` and `INSTRUCTIONS_F3.md`, which K1 keeps, with one exception left unchanged: the list of what the coding approval of the S6 harness (K5, 2026-12-13) did not allow names "F3 or part 3c-2". It is a dated record of that approval's limits, written before K1, and it is not rewritten.
+  - The question left open in the previous record ("One sentence not yet worked in") is answered by this record.
+  - Tests with the final text of §6.1, §8 and §9: the seven test modules that read this file, run from a separate copy: 366 tests, OK, 3 skipped. No full run was made with the final text. The full run of 2,718 tests in the previous record was made with A's text before these edits. The two runs are kept apart and neither stands for the other. The author did not require a full run before the commit of A (2026-12-21), because the last edits are text only and every module that reads this file passed.
+- **The commit of A:** approved by the author afterwards (2026-12-21) as one local commit of this file and the two files of `audit/v06/f3/`, after four checks: the staged set, the SHA-256 of the files and blobs, the 517 frozen entries, and `git diff HEAD --check` with a last review of this file's diff. Its hash and parent are recorded in the next approved change of this file.
+- **Not authorised:** B (code), C (tests and rehearsal), any run, a push, and the freeze, salt or certificate.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 

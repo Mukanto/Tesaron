@@ -1,0 +1,434 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "audit/v06/f3/OUTPUT_SCHEMA.json (A48). Approved by the author on 2026-12-21 (part 3c-2, step A: decisions K1-K4, P1-P6, Q-A1 (a), Q-A2 (a)); frozen with the pre-registration (PREREG v0.6 section 9). The annotation x-prr-blocks is read from the raw schema, also where it stands beside a $ref.",
+  "title": "Tesaron v0.6 post-run recomputation (PRR): the agent's PRR_RESULT.json and INPUT_CHECKS.json, and the run's RESULTS.json (PREREG v0.6 section 6.1; read by audit/v06/f3/compare.py)",
+  "description": "Two documents. (1) prr_result_file: written by the PRR agent as PRR_RESULT.json and by the run as RESULTS.json; the two are compared exactly, field by field, at every depth (the same keys, list lengths, JSON types and values), except h1.p (both finite repr strings in [0, 1], absolute difference at most 1e-12, never a relative tolerance). (2) input_checks_file: written by the agent only, as INPUT_CHECKS.json. Number formats: a fraction is a string \"p/q\" in lowest terms with q >= 1 (an integer n is \"n/1\", zero \"0/1\", a negative value \"-p/q\"); a double is the shortest round-trip decimal string of the IEEE binary64 value (Python repr), \"inf\"/\"-inf\" only for t, never NaN, never \"-0.0\"; counts are JSON integers; an undefined value is null. Field classes and blocks: every field carries the blocks of the nearest enclosing schema node that has the annotation x-prr-blocks; every property of the root object is annotated. The list of a field holds every printed block computed from it, directly or through another field. A field is of class H1 iff its blocks contain \"V\", and of class descriptive otherwise. A confirmed disagreement in a field withdraws every block listed for it (PREREG section 6.1, author Q-A1 (a)): an H1 field withdraws the verdict and the descriptive blocks computed from it; a descriptive field never withdraws the verdict. The schema constrains form and the presence of sections only; it never encodes a value that PRR recomputes.",
+  "x-prr-blocks-legend": {
+    "V": "the verdict: in outcomes 3 and 4 the supported or not-supported sentence and the zero-variance line; in outcome 2 the sentence 'Not enough eligible worlds: ...'",
+    "B3": "the component AUCs (section 4 block 3; in outcome 2 the component lines of the descriptive report)",
+    "B4": "the mirror identity (block 4; in outcome 2 the mirror line)",
+    "B5": "the bootstrap: the lower bound <b> in the verdict sentence and block 5 (discordance)",
+    "B6": "H3, descriptive (block 6)",
+    "B7": "H2, descriptive (block 7)",
+    "C": "the contested-atom diagnostic of outcome 2",
+    "O2": "the outcome-2 lines: attempts, eligibility rate, rejection reasons, validity rejections by reason, ineligible worlds by component"
+  },
+  "definitions": {
+    "fraction": {"type": "string", "pattern": "^(0/1|-?[1-9][0-9]*/[1-9][0-9]*)$"},
+    "fractionNonNeg": {"type": "string", "pattern": "^(0/1|[1-9][0-9]*/[1-9][0-9]*)$"},
+    "fractionOrNull": {"oneOf": [{"$ref": "#/definitions/fraction"}, {"type": "null"}]},
+    "fractionNonNegOrNull": {"oneOf": [{"$ref": "#/definitions/fractionNonNeg"}, {"type": "null"}]},
+    "doublePositive": {"type": "string", "pattern": "^((0|[1-9][0-9]*)\\.[0-9]+|[1-9](\\.[0-9]+)?e[+-][0-9]+)$", "description": "repr of a finite binary64 value >= 0 (a score, a degree, an SD)"},
+    "doublePositiveOrNull": {"oneOf": [{"$ref": "#/definitions/doublePositive"}, {"type": "null"}]},
+    "tDouble": {"type": "string", "pattern": "^(-?((0|[1-9][0-9]*)\\.[0-9]+|[1-9](\\.[0-9]+)?e[+-][0-9]+)|inf|-inf)$", "not": {"const": "-0.0"}, "description": "repr of t: a finite binary64 value, \"inf\" or \"-inf\""},
+    "tDoubleOrNull": {"oneOf": [{"$ref": "#/definitions/tDouble"}, {"type": "null"}]},
+    "probability": {"type": "string", "pattern": "^((0|[1-9][0-9]*)\\.[0-9]+|[1-9](\\.[0-9]+)?e-[0-9]+)$", "description": "repr of a finite binary64 value; compare.py also checks 0 <= p <= 1"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "name": {"type": "string", "pattern": "^[^\\s(),]+$"},
+    "atomText": {"type": "string", "pattern": "^[^\\s(),]+\\([^\\s(),]+(,[^\\s(),]+)*\\)$"},
+    "claimText": {"type": "string", "pattern": "^(POS|NEG) [^\\s(),]+\\([^\\s(),]+(,[^\\s(),]+)*\\)$"},
+    "group": {"enum": ["OC", "OR", "D"]},
+    "fold": {"type": "integer", "minimum": 0, "maximum": 3},
+    "count": {"type": "integer", "minimum": 0},
+
+    "auc": {
+      "type": "object", "additionalProperties": false,
+      "required": ["n_correct", "n_wrong", "wins", "ties", "auc"],
+      "properties": {
+        "n_correct": {"$ref": "#/definitions/count"},
+        "n_wrong": {"$ref": "#/definitions/count"},
+        "wins": {"$ref": "#/definitions/count", "description": "pairs (correct, wrong) with the correct score strictly higher"},
+        "ties": {"$ref": "#/definitions/count", "description": "pairs with equal scores"},
+        "auc": {"$ref": "#/definitions/fractionNonNegOrNull", "description": "(2 wins + ties) / (2 n_correct n_wrong); null if a side is empty"}
+      }
+    },
+    "aucTriple": {
+      "type": "object", "additionalProperties": false, "required": ["OC", "OR", "D"],
+      "properties": {"OC": {"$ref": "#/definitions/auc"}, "OR": {"$ref": "#/definitions/auc"}, "D": {"$ref": "#/definitions/auc"}}
+    },
+    "fracTriple": {
+      "type": "object", "additionalProperties": false, "required": ["OC", "OR", "D"],
+      "properties": {"OC": {"$ref": "#/definitions/fractionOrNull"}, "OR": {"$ref": "#/definitions/fractionOrNull"}, "D": {"$ref": "#/definitions/fractionOrNull"}}
+    },
+    "fracQuad": {
+      "type": "object", "additionalProperties": false, "required": ["macro", "OC", "OR", "D"],
+      "properties": {"macro": {"$ref": "#/definitions/fractionOrNull"}, "OC": {"$ref": "#/definitions/fractionOrNull"},
+                     "OR": {"$ref": "#/definitions/fractionOrNull"}, "D": {"$ref": "#/definitions/fractionOrNull"}}
+    },
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["n", "mean", "variance", "sd", "median", "q1", "q3"],
+      "description": "U4 (PREREG section 4): n = 0 makes every other field null; n = 1 makes variance and sd null",
+      "properties": {
+        "n": {"$ref": "#/definitions/count"},
+        "mean": {"$ref": "#/definitions/fractionOrNull"},
+        "variance": {"$ref": "#/definitions/fractionNonNegOrNull"},
+        "sd": {"$ref": "#/definitions/doublePositiveOrNull", "description": "math.sqrt(float(variance))"},
+        "median": {"$ref": "#/definitions/fractionOrNull"},
+        "q1": {"$ref": "#/definitions/fractionOrNull"},
+        "q3": {"$ref": "#/definitions/fractionOrNull"}
+      }
+    },
+    "summaryQuad": {
+      "type": "object", "additionalProperties": false, "required": ["macro", "OC", "OR", "D"],
+      "properties": {"macro": {"$ref": "#/definitions/summary"}, "OC": {"$ref": "#/definitions/summary"},
+                     "OR": {"$ref": "#/definitions/summary"}, "D": {"$ref": "#/definitions/summary"}}
+    },
+    "interval": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/definitions/fraction"}, "description": "(b_[250], b_[9750])"},
+
+    "attemptPlain": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attempt", "status", "validity_reason", "assignment", "folds", "failures"],
+      "properties": {
+        "attempt": {"$ref": "#/definitions/count"},
+        "status": {"enum": ["generation_failed", "invalid"]},
+        "validity_reason": {"type": ["string", "null"], "description": "given input; a string iff status is invalid"},
+        "assignment": {"type": "null"}, "folds": {"type": "null"}, "failures": {"type": "null"}
+      }
+    },
+    "attemptValid": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attempt", "status", "validity_reason", "assignment", "folds", "failures"],
+      "properties": {
+        "attempt": {"$ref": "#/definitions/count"},
+        "status": {"enum": ["eligible", "ineligible"]},
+        "validity_reason": {"type": "null"},
+        "assignment": {"type": "object", "propertyNames": {"$ref": "#/definitions/atomText"}, "additionalProperties": {"$ref": "#/definitions/fold"}, "description": "{relation atom: fold} (section 6.1)"},
+        "folds": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["fold", "claims"],
+            "properties": {
+              "fold": {"$ref": "#/definitions/fold"},
+              "claims": {
+                "type": "object", "propertyNames": {"$ref": "#/definitions/claimText"},
+                "additionalProperties": {
+                  "type": "object", "additionalProperties": false, "required": ["group", "correct"],
+                  "properties": {"group": {"$ref": "#/definitions/group"}, "correct": {"type": "boolean"}}
+                },
+                "description": "the universe U_f with groups and labels (section 6.2)"
+              }
+            }
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": [{"$ref": "#/definitions/fold"}, {"$ref": "#/definitions/group"}]},
+          "description": "[fold, group] lacking a correct or a wrong claim; by fold, then OC, OR, D (section 6.3)"
+        }
+      }
+    },
+
+    "s12": {
+      "type": "object", "additionalProperties": false, "required": ["sources", "implicated"],
+      "properties": {
+        "sources": {
+          "type": "object", "minProperties": 8, "maxProperties": 8, "propertyNames": {"$ref": "#/definitions/name"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["n_s", "c_s", "d_s", "degree"],
+            "properties": {
+              "n_s": {"$ref": "#/definitions/count"}, "c_s": {"$ref": "#/definitions/count"},
+              "d_s": {"$ref": "#/definitions/fractionNonNeg"},
+              "degree": {"$ref": "#/definitions/doublePositive", "description": "float(d_s), the degree of the source in arm L"}
+            }
+          }
+        },
+        "implicated": {"type": "array", "items": {"type": "string"}, "description": "implicated row ids, code-point order"}
+      }
+    },
+    "sArm": {
+      "type": "object", "additionalProperties": false,
+      "required": ["features", "matching", "pair_distances", "total_distance", "permutations", "mean"],
+      "properties": {
+        "features": {
+          "type": "object", "additionalProperties": false, "required": ["M", "n", "rOC", "kOR", "kD"],
+          "properties": {
+            "M": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/definitions/count"}},
+            "n": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/definitions/count"}},
+            "rOC": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/definitions/count"}},
+            "kOR": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/definitions/count"}},
+            "kD": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/definitions/count"}}
+          }
+        },
+        "matching": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/definitions/name"}}},
+        "pair_distances": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/definitions/fractionNonNeg"}},
+        "total_distance": {"$ref": "#/definitions/fractionNonNeg"},
+        "permutations": {"type": "array", "minItems": 16, "maxItems": 16, "items": {"$ref": "#/definitions/fracQuad"}, "description": "choice c = 0 .. 15, pair j swapped iff bit j of c"},
+        "mean": {"$ref": "#/definitions/fracQuad", "description": "the exact mean over the 16"}
+      }
+    },
+    "worldFold": {
+      "type": "object", "additionalProperties": false,
+      "required": ["fold", "s12", "scores_L", "auc_L", "macro_L", "mirror", "E", "S"],
+      "properties": {
+        "fold": {"$ref": "#/definitions/fold"},
+        "s12": {"$ref": "#/definitions/s12", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"]},
+        "scores_L": {"type": "object", "propertyNames": {"$ref": "#/definitions/claimText"}, "additionalProperties": {"$ref": "#/definitions/doublePositive"},
+                     "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"]},
+        "auc_L": {"$ref": "#/definitions/aucTriple", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7"]},
+        "macro_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"]},
+        "mirror": {"$ref": "#/definitions/fracQuad", "description": "the reversed component AUCs and the reversed macro", "x-prr-blocks": ["V", "B4"]},
+        "E": {
+          "type": "object", "additionalProperties": false, "required": ["c", "auc", "macro"], "x-prr-blocks": ["B7"],
+          "properties": {
+            "c": {"$ref": "#/definitions/doublePositive", "description": "(x[3] + x[4]) / 2 of the sorted L degrees, binary64"},
+            "auc": {"$ref": "#/definitions/aucTriple"},
+            "macro": {"$ref": "#/definitions/fractionOrNull"}
+          }
+        },
+        "S": {"oneOf": [{"$ref": "#/definitions/sArm"}, {"type": "null"}], "x-prr-blocks": ["B6", "B7"]}
+      }
+    },
+    "h2Level": {
+      "type": "object", "additionalProperties": false, "required": ["H2", "H3", "Het"],
+      "properties": {"H2": {"$ref": "#/definitions/fractionOrNull"}, "H3": {"$ref": "#/definitions/fractionOrNull"}, "Het": {"$ref": "#/definitions/fractionOrNull"}}
+    },
+    "h2LevelNoS": {
+      "type": "object", "additionalProperties": false, "required": ["H2", "H3", "Het"],
+      "properties": {"H2": {"$ref": "#/definitions/fractionOrNull"}, "H3": {"type": "null"}, "Het": {"type": "null"}}
+    },
+    "contestedType": {
+      "type": "object", "additionalProperties": false, "required": ["n_atoms", "proportion"],
+      "properties": {"n_atoms": {"$ref": "#/definitions/count"}, "proportion": {"$ref": "#/definitions/fractionNonNegOrNull"}}
+    },
+    "world": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attempt", "folds", "M_L", "components_L", "mirror", "M_E", "components_E", "M_S", "components_S", "delta_h3", "h2", "contested"],
+      "properties": {
+        "attempt": {"$ref": "#/definitions/count", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "folds": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/definitions/worldFold"}},
+        "M_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"]},
+        "components_L": {"$ref": "#/definitions/fracTriple", "x-prr-blocks": ["B3", "B6", "B7"]},
+        "mirror": {"type": "object", "additionalProperties": false, "required": ["M_rev"], "properties": {"M_rev": {"$ref": "#/definitions/fractionOrNull"}},
+                   "x-prr-blocks": ["V", "B4"]},
+        "M_E": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["B7"]},
+        "components_E": {"$ref": "#/definitions/fracTriple", "x-prr-blocks": ["B7"]},
+        "M_S": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["B6", "B7"]},
+        "components_S": {"oneOf": [{"$ref": "#/definitions/fracTriple"}, {"type": "null"}], "x-prr-blocks": ["B6", "B7"]},
+        "delta_h3": {"oneOf": [{"$ref": "#/definitions/fracQuad"}, {"type": "null"}], "x-prr-blocks": ["B6", "B7"]},
+        "h2": {
+          "type": "object", "additionalProperties": false, "required": ["macro", "OC", "OR", "D"], "x-prr-blocks": ["B7"],
+          "properties": {"macro": {"$ref": "#/definitions/h2Level"}, "OC": {"$ref": "#/definitions/h2Level"},
+                         "OR": {"$ref": "#/definitions/h2Level"}, "D": {"$ref": "#/definitions/h2Level"}}
+        },
+        "contested": {
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["D|OC", "D|OR", "n_inconsistent"],
+             "properties": {"D|OC": {"$ref": "#/definitions/contestedType"}, "D|OR": {"$ref": "#/definitions/contestedType"},
+                            "n_inconsistent": {"$ref": "#/definitions/count"}}},
+            {"type": "null"}
+          ],
+          "x-prr-blocks": ["C"]
+        }
+      }
+    },
+
+    "h2Summaries": {
+      "type": "object", "additionalProperties": false, "required": ["H2", "H3", "Het"],
+      "properties": {"H2": {"$ref": "#/definitions/summary"},
+                     "H3": {"oneOf": [{"$ref": "#/definitions/summary"}, {"type": "null"}]},
+                     "Het": {"oneOf": [{"$ref": "#/definitions/summary"}, {"type": "null"}]}}
+    },
+    "h2Top": {
+      "type": "object", "additionalProperties": false, "required": ["n", "summaries", "mean_identity", "intervals"],
+      "properties": {
+        "n": {"$ref": "#/definitions/count"},
+        "summaries": {"type": "object", "additionalProperties": false, "required": ["macro", "OC", "OR", "D"],
+                      "properties": {"macro": {"$ref": "#/definitions/h2Summaries"}, "OC": {"$ref": "#/definitions/h2Summaries"},
+                                     "OR": {"$ref": "#/definitions/h2Summaries"}, "D": {"$ref": "#/definitions/h2Summaries"}}},
+        "mean_identity": {
+          "oneOf": [{"type": "object", "additionalProperties": false, "required": ["macro", "OC", "OR", "D"],
+                     "properties": {"macro": {"type": "boolean"}, "OC": {"type": "boolean"}, "OR": {"type": "boolean"}, "D": {"type": "boolean"}}},
+                    {"type": "null"}],
+          "description": "null if f6_ok is false or no world is selected"
+        },
+        "intervals": {
+          "oneOf": [{"type": "object", "additionalProperties": false, "required": ["H2", "Het"],
+                     "properties": {"H2": {"$ref": "#/definitions/interval"}, "Het": {"oneOf": [{"$ref": "#/definitions/interval"}, {"type": "null"}]}}},
+                    {"type": "null"}],
+          "description": "world level only; null in outcome 2; Het null if f6_ok is false"
+        }
+      }
+    },
+    "partial": {
+      "type": "object", "additionalProperties": false,
+      "required": ["eligibility_rate", "validity_reasons", "ineligible_components", "contested"],
+      "properties": {
+        "eligibility_rate": {"$ref": "#/definitions/fractionNonNegOrNull", "x-prr-blocks": ["O2"]},
+        "validity_reasons": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}, "x-prr-blocks": ["O2"]},
+        "ineligible_components": {"type": "object", "additionalProperties": false, "required": ["OC", "OR", "D"],
+                                  "properties": {"OC": {"$ref": "#/definitions/count"}, "OR": {"$ref": "#/definitions/count"}, "D": {"$ref": "#/definitions/count"}},
+                                  "x-prr-blocks": ["O2"]},
+        "contested": {
+          "type": "object", "additionalProperties": false, "required": ["D|OC", "D|OR"], "x-prr-blocks": ["C"],
+          "properties": {
+            "D|OC": {"type": "object", "additionalProperties": false, "required": ["n_evaluable", "summary"],
+                     "properties": {"n_evaluable": {"$ref": "#/definitions/count"}, "summary": {"$ref": "#/definitions/summary"}}},
+            "D|OR": {"type": "object", "additionalProperties": false, "required": ["n_evaluable", "summary"],
+                     "properties": {"n_evaluable": {"$ref": "#/definitions/count"}, "summary": {"$ref": "#/definitions/summary"}}}
+          }
+        }
+      }
+    },
+
+    "prr_result_file": {
+      "type": "object", "additionalProperties": false,
+      "required": ["format", "inputs_manifest_sha256", "f6_ok", "attempts", "selection", "outcome", "worlds", "h1", "mirror", "bootstrap", "components", "h3", "h2", "partial"],
+      "properties": {
+        "format": {"const": "tesaron-v0.6-prr-result-1", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "inputs_manifest_sha256": {"$ref": "#/definitions/sha256", "description": "the SHA-256 of F3_INPUTS/MANIFEST.json", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "f6_ok": {"type": "boolean", "description": "given input (the in-run F6 result), echoed; never recomputed", "x-prr-blocks": ["B6", "B7"]},
+        "attempts": {"type": "array", "maxItems": 64, "items": {"oneOf": [{"$ref": "#/definitions/attemptPlain"}, {"$ref": "#/definitions/attemptValid"}]},
+                     "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "selection": {
+          "type": "object", "additionalProperties": false, "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],
+          "required": ["selected", "n_attempts", "n_eligible", "n_required", "max_attempts", "counts", "stop_rule_holds"],
+          "properties": {
+            "selected": {"type": "array", "maxItems": 30, "items": {"$ref": "#/definitions/count"}},
+            "n_attempts": {"$ref": "#/definitions/count"},
+            "n_eligible": {"$ref": "#/definitions/count"},
+            "n_required": {"const": 30},
+            "max_attempts": {"const": 64},
+            "counts": {"type": "object", "additionalProperties": false, "required": ["generation_failed", "invalid", "ineligible", "eligible"],
+                       "properties": {"generation_failed": {"$ref": "#/definitions/count"}, "invalid": {"$ref": "#/definitions/count"},
+                                      "ineligible": {"$ref": "#/definitions/count"}, "eligible": {"$ref": "#/definitions/count"}}},
+            "stop_rule_holds": {"type": "boolean"}
+          }
+        },
+        "outcome": {"enum": ["supported", "not_supported", "not_enough_eligible_worlds"], "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "worlds": {"type": "array", "maxItems": 30, "items": {"$ref": "#/definitions/world"}, "description": "the selected worlds in selection order",
+                   "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "h1": {
+          "oneOf": [
+            {"type": "object", "additionalProperties": false,
+             "required": ["n", "df", "mean", "variance", "degenerate", "t_squared", "t", "p", "crit", "reject"],
+             "properties": {
+               "n": {"$ref": "#/definitions/count"}, "df": {"$ref": "#/definitions/count"},
+               "mean": {"$ref": "#/definitions/fraction", "description": "a; block 4 states 1 - a", "x-prr-blocks": ["V", "B4"]},
+               "variance": {"$ref": "#/definitions/fractionNonNeg"},
+               "degenerate": {"type": "boolean"},
+               "t_squared": {"$ref": "#/definitions/fractionNonNegOrNull"},
+               "t": {"$ref": "#/definitions/tDouble", "description": "block 4 states -t", "x-prr-blocks": ["V", "B4"]},
+               "p": {"$ref": "#/definitions/probability", "description": "the only field with a tolerance: absolute 1e-12 (P1)"},
+               "crit": {"const": "0x1.b2f9fd22b609ap+0"},
+               "reject": {"type": "boolean", "x-prr-blocks": ["V", "B5"]}
+             }},
+            {"type": "null"}
+          ],
+          "x-prr-blocks": ["V"]
+        },
+        "mirror": {
+          "type": "object", "additionalProperties": false, "required": ["status", "t_rev"], "x-prr-blocks": ["V", "B4"],
+          "properties": {"status": {"enum": ["PASS", "FAIL", "NOT_EVALUABLE"]}, "t_rev": {"$ref": "#/definitions/tDoubleOrNull"}}
+        },
+        "bootstrap": {
+          "oneOf": [{"type": "object", "additionalProperties": false, "required": ["lower_bound", "discordant"],
+                     "properties": {"lower_bound": {"$ref": "#/definitions/fractionNonNeg"}, "discordant": {"type": "boolean"}}},
+                    {"type": "null"}],
+          "x-prr-blocks": ["B5"]
+        },
+        "components": {
+          "type": "object", "additionalProperties": false, "required": ["OC", "OR", "D"], "x-prr-blocks": ["B3"],
+          "properties": {"OC": {"$ref": "#/definitions/summary"}, "OR": {"$ref": "#/definitions/summary"}, "D": {"$ref": "#/definitions/summary"}}
+        },
+        "h3": {
+          "oneOf": [{"type": "object", "additionalProperties": false, "required": ["n", "summaries"],
+                     "properties": {"n": {"$ref": "#/definitions/count"}, "summaries": {"$ref": "#/definitions/summaryQuad"}}},
+                    {"type": "null"}],
+          "x-prr-blocks": ["B6"]
+        },
+        "h2": {"$ref": "#/definitions/h2Top", "x-prr-blocks": ["B7"]},
+        "partial": {"oneOf": [{"$ref": "#/definitions/partial"}, {"type": "null"}], "x-prr-blocks": ["O2", "C"]}
+      },
+      "allOf": [
+        {
+          "$comment": "outcome 2 (fewer than 30 selected worlds): no H1 statistic, no t_rev, no bootstrap, no interval; the partial-sample report and the per-world contested values exist",
+          "if": {"properties": {"outcome": {"const": "not_enough_eligible_worlds"}}},
+          "then": {"properties": {
+            "h1": {"type": "null"}, "bootstrap": {"type": "null"}, "partial": {"type": "object"},
+            "mirror": {"properties": {"t_rev": {"type": "null"}}},
+            "h2": {"properties": {"intervals": {"type": "null"}}},
+            "worlds": {"items": {"properties": {"contested": {"type": "object"}}}}
+          }},
+          "else": {"properties": {
+            "h1": {"type": "object"}, "bootstrap": {"type": "object"}, "partial": {"type": "null"},
+            "mirror": {"properties": {"t_rev": {"type": "string"}}},
+            "h2": {"properties": {"intervals": {"type": "object"}}},
+            "worlds": {"items": {"properties": {"contested": {"type": "null"}}}}
+          }}
+        },
+        {
+          "$comment": "f6_ok false (PREREG section 6.1, F6 rule, author Q1 (a)): nothing that depends on the S arm exists; dH2 and its interval remain",
+          "if": {"properties": {"f6_ok": {"const": false}}},
+          "then": {"properties": {
+            "h3": {"type": "null"},
+            "worlds": {"items": {"properties": {
+              "M_S": {"type": "null"}, "components_S": {"type": "null"}, "delta_h3": {"type": "null"},
+              "folds": {"items": {"properties": {"S": {"type": "null"}}}},
+              "h2": {"properties": {"macro": {"$ref": "#/definitions/h2LevelNoS"}, "OC": {"$ref": "#/definitions/h2LevelNoS"},
+                                    "OR": {"$ref": "#/definitions/h2LevelNoS"}, "D": {"$ref": "#/definitions/h2LevelNoS"}}}
+            }}},
+            "h2": {"properties": {
+              "summaries": {"properties": {
+                "macro": {"properties": {"H3": {"type": "null"}, "Het": {"type": "null"}}},
+                "OC": {"properties": {"H3": {"type": "null"}, "Het": {"type": "null"}}},
+                "OR": {"properties": {"H3": {"type": "null"}, "Het": {"type": "null"}}},
+                "D": {"properties": {"H3": {"type": "null"}, "Het": {"type": "null"}}}
+              }},
+              "mean_identity": {"type": "null"},
+              "intervals": {"oneOf": [{"type": "null"}, {"type": "object", "properties": {"Het": {"type": "null"}}}]}
+            }}
+          }},
+          "else": {"properties": {
+            "h3": {"type": "object"},
+            "worlds": {"items": {"properties": {
+              "components_S": {"type": "object"}, "delta_h3": {"type": "object"},
+              "folds": {"items": {"properties": {"S": {"type": "object"}}}}
+            }}},
+            "h2": {"properties": {
+              "summaries": {"properties": {
+                "macro": {"properties": {"H3": {"type": "object"}, "Het": {"type": "object"}}},
+                "OC": {"properties": {"H3": {"type": "object"}, "Het": {"type": "object"}}},
+                "OR": {"properties": {"H3": {"type": "object"}, "Het": {"type": "object"}}},
+                "D": {"properties": {"H3": {"type": "object"}, "Het": {"type": "object"}}}
+              }},
+              "intervals": {"oneOf": [{"type": "null"}, {"type": "object", "properties": {"Het": {"type": "array"}}}]}
+            }}
+          }}
+        }
+      ]
+    },
+
+    "input_checks_file": {
+      "type": "object", "additionalProperties": false, "required": ["format", "manifest_sha256", "checks"],
+      "description": "written by the agent only; a false check is an input failure (PREREG section 6.1, author Q-A2 (a)), not a field disagreement and never compared field by field. The Independent session repeats a failed check itself; a confirmed failure withdraws the blocks of x-prr-input-blocks for the input file concerned (the verdict included where listed), never the whole report by default.",
+      "x-prr-input-blocks": {
+        "MANIFEST.json": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],
+        "RUN.json": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],
+        "attempt_NN.json": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],
+        "BOOTSTRAP.json": ["B5", "B7"]
+      },
+      "properties": {
+        "format": {"const": "tesaron-v0.6-prr-input-checks-1"},
+        "manifest_sha256": {"$ref": "#/definitions/sha256"},
+        "checks": {
+          "type": "array", "minItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["check", "file", "attempt", "passed", "reason"],
+            "properties": {
+              "check": {"enum": ["manifest", "attempt_files", "bootstrap", "split_permutation", "reports", "truth", "rules", "sources"]},
+              "file": {"type": ["string", "null"], "description": "the input file a failed check concerns (for the manifest check: the file whose digest or presence fails); null when passed"},
+              "attempt": {"oneOf": [{"$ref": "#/definitions/count"}, {"type": "null"}], "description": "null for manifest, attempt_files and bootstrap"},
+              "passed": {"type": "boolean"},
+              "reason": {"type": ["string", "null"], "description": "a short reason iff passed is false"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/definitions/prr_result_file"},
+    {"$ref": "#/definitions/input_checks_file"}
+  ]
+}
