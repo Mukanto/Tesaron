@@ -347,11 +347,18 @@ class OutputPathTests(FixtureCase):
             self.assertIn("outside the repository", self.problem(folder / "DEV_COUNTS_F4.json"), folder)
 
     def test_the_canonical_record_itself_is_refused_in_the_fixture_and_in_the_real_repository(self):
+        def state(path):  # "absent", or the SHA-256 of the bytes
+            return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "absent"
+
+        record = ROOT / "prereg" / "v06" / "DEV_COUNTS_F4.json"
+        record_before = state(record)
         self.assertIn("outside the repository", self.problem(self.repo_root / "prereg" / "v06" / "DEV_COUNTS_F4.json"))
         before = real_state()
         self.assertIn("outside", DC.output_problem(ROOT, ROOT / "prereg" / "v06" / "DEV_COUNTS_F4.json"))
         self.assertIn("outside", DC.output_problem(DC.REPO, ROOT / "prereg" / "v06" / "NEW.json"))
-        self.assertFalse((ROOT / "prereg" / "v06" / "DEV_COUNTS_F4.json").exists())
+        # The limit of this check (the author, 2026-12-21): it proves that the call made no lasting change to the file (no creation, no deletion, no change of content). On its own it
+        # does not prove that the file was never rewritten with the same bytes.
+        self.assertEqual(state(record), record_before)
         self.assertEqual(real_state(), before)
 
     def test_a_path_that_climbs_back_into_the_repository_is_refused(self):
@@ -480,12 +487,18 @@ class CommandTests(FixtureCase):
                 DC.main(argv)
 
     def test_an_output_inside_the_repository_is_refused_with_exit_2_before_any_world(self):
+        def state(path):  # "absent", or the SHA-256 of the bytes
+            return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "absent"
+
         for rel in ("prereg/v06/DEV_COUNTS_F4.json", "audit/v06/DEV_COUNTS_F4.json", "x.json"):
+            before = state(ROOT / rel)
             with mock.patch.object(gate_common, "world_record", never):
                 code, _, err = self.run_main(["--n", "100", "--out", str(ROOT / rel)])
             self.assertEqual(code, 2, rel)
             self.assertIn("outside the repository", err)
-            self.assertFalse((ROOT / rel).exists())
+            # The limit of this check (the author, 2026-12-21): it proves that the tool made no lasting change to the file (no creation, no deletion, no change of content). On its own
+            # it does not prove that the file was never rewritten with the same bytes.
+            self.assertEqual(state(ROOT / rel), before, rel)
 
     def test_an_existing_output_is_refused_with_exit_2(self):
         target = self.tmp / "exists.json"

@@ -20,7 +20,7 @@ from audit.prefreeze_check import gate_file_hashes
 from audit.v06 import freeze as F
 from audit.v06 import prefreeze_check as PF
 from tests.test_v06_gate_lock import Repo as KapiRepo
-from tests.test_v06_prefreeze_fixture import (FROZEN_STATUS, REPRODUCED, ROOT, SEALED, VOID_NAME, VOID_SHA, FixtureCase, commit_all, git, git_state, put,
+from tests.test_v06_prefreeze_fixture import (FROZEN_STATUS, PINNED_NAME, PINNED_ROW, REPRODUCED, ROOT, SEALED, VOID_NAME, VOID_SHA, FixtureCase, commit_all, git, git_state, put,
                                               real_state, tree_state)
 
 HEX = "ab" * 20
@@ -495,6 +495,10 @@ class ReproduceTests(FixtureCase):
         patch = mock.patch.object(PF, "VOID", ((VOID_NAME, VOID_SHA),))
         patch.start()
         self.addCleanup(patch.stop)
+        self.real_pinned = PF.PINNED
+        patch = mock.patch.object(PF, "PINNED", PINNED_ROW)  # the fixture's pinned file has its own bytes, as the fixture's void file does
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_a_fixture_that_reproduces_apart_from_the_runtime_passes(self):
         repo = self.repo()
@@ -571,13 +575,13 @@ class ReproduceTests(FixtureCase):
     def test_only_selects_files_and_never_runs_the_others(self):
         repo = self.repo()
         calls = []
-        self.assertEqual(self.run_repro(repo, only=["FOLD_STUDY_train.json", "DENSITY_STUDY_omega.json"], calls=calls), [])
-        self.assertEqual(sorted(c[0] for c in calls), ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"])
+        self.assertEqual(self.run_repro(repo, only=["FOLD_STUDY_train.json", "DENSITY_STUDY_omega_r2.json"], calls=calls), [])
+        self.assertEqual(sorted(c[0] for c in calls), ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"])
 
     def test_a_name_that_is_not_a_reproduced_file_is_refused_and_nothing_runs(self):
         repo = self.repo()
         calls = []
-        for bad in ("FOLD_STUDY_eval_sealed.json", VOID_NAME, "nothing.json", "../x.json"):
+        for bad in ("FOLD_STUDY_eval_sealed.json", VOID_NAME, PINNED_NAME, "nothing.json", "../x.json"):
             with self.assertRaises(ValueError):
                 self.run_repro(repo, only=[bad], calls=calls)
         self.assertEqual(calls, [])
@@ -586,7 +590,7 @@ class ReproduceTests(FixtureCase):
         repo = self.repo()
         (repo / STUDY / "DEV_COUNTS_F4.json").unlink()
         calls = []
-        problems = self.run_repro(repo, only=["DENSITY_STUDY_omega.json"], calls=calls)
+        problems = self.run_repro(repo, only=["DENSITY_STUDY_omega_r2.json"], calls=calls)
         self.assertEqual(problems, [])
         problems = self.run_repro(repo, only=["DEV_COUNTS_F4.json"], calls=calls)
         self.assertEqual(problems, ["the selected file is missing: prereg/v06/DEV_COUNTS_F4.json"])
@@ -597,8 +601,8 @@ class ReproduceTests(FixtureCase):
         put(repo, f"{STUDY}/NEW_STUDY.json", "{}\n")
         self.assertEqual(self.run_repro(repo), ["prereg/v06/NEW_STUDY.json is in none of the lists of the reproduction check"])
         repo2 = self.repo()
-        with mock.patch.object(PF, "SEALED", PF.SEALED + ("DENSITY_STUDY_omega.json",)):
-            self.assertEqual(self.run_repro(repo2), ["DENSITY_STUDY_omega.json is in more than one list"])
+        with mock.patch.object(PF, "SEALED", PF.SEALED + ("DENSITY_STUDY_omega_r2.json",)):
+            self.assertEqual(self.run_repro(repo2), ["DENSITY_STUDY_omega_r2.json is in more than one list"])
 
     def test_the_manifest_and_the_provenance_file_are_outside_the_three_lists(self):
         repo = self.repo()
@@ -684,9 +688,9 @@ class ReproduceTests(FixtureCase):
 
     def test_the_real_classification_covers_the_real_files_exactly(self):
         names = sorted(p.name for p in (ROOT / STUDY).glob("*.json"))
-        listed = sorted([r[0] for r in PF.REPRODUCED] + list(PF.SEALED) + [v[0] for v in self.real_void] + list(PF.UNLISTED_JSON))
+        listed = sorted([r[0] for r in PF.REPRODUCED] + list(PF.SEALED) + [v[0] for v in self.real_void] + [p[0] for p in self.real_pinned] + list(PF.UNLISTED_JSON))
         self.assertEqual([n for n in names if n not in listed], [])
-        for name in PF.SEALED + tuple(v[0] for v in self.real_void):
+        for name in PF.SEALED + tuple(v[0] for v in self.real_void) + tuple(p[0] for p in self.real_pinned):
             self.assertIn(name, names)
 
 

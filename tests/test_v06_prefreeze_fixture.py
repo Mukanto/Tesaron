@@ -36,10 +36,14 @@ APPENDIX = """## Appendix A. Text–code mapping table
 | A4 | §1 | an old module | `mod.z` (frozen) | a → b | t |
 """
 SEALED = ("FOLD_STUDY_eval_sealed.json", "PLASMODE_sealed.json", "PLASMODE_sealed_run2.json", "PLASMODE_sealed_run3.json")
-REPRODUCED = ("DENSITY_STUDY_omega.json", "DIAGNOSIS_blame.json", "FOLD_STUDY_train.json", "PAIRS_SUPPORT_AUDIT.json", "DEV_COUNTS_F4.json")
+REPRODUCED = ("DENSITY_STUDY_omega_r2.json", "DIAGNOSIS_blame.json", "FOLD_STUDY_train.json", "PAIRS_SUPPORT_AUDIT.json", "DEV_COUNTS_F4.json")
 VOID_NAME = "DENSITY_STUDY_m_grid_void.json"
 VOID_TEXT = '{"void": 1}\n'
 VOID_SHA = hashlib.sha256(VOID_TEXT.encode("utf-8")).hexdigest()
+PINNED_NAME = "DENSITY_STUDY_omega.json"  # the pinned file (PREREG section 9, check 4): kept with its bytes, never reproduced; its successor is the first REPRODUCED name
+PINNED_TEXT = '{"pinned": 1}\n'
+PINNED_SHA = hashlib.sha256(PINNED_TEXT.encode("utf-8")).hexdigest()
+PINNED_ROW = ((PINNED_NAME, PINNED_SHA, REPRODUCED[0]),)
 
 
 def rmtree(path) -> None:
@@ -98,6 +102,7 @@ def build_repo(base_dir: Path, name: str = "fx", status: str = DRAFT_STATUS, wit
     for name_ in SEALED:
         put(repo, f"prereg/v06/{name_}", '{"sealed": 1}\n')
     put(repo, f"prereg/v06/{VOID_NAME}", VOID_TEXT)
+    put(repo, f"prereg/v06/{PINNED_NAME}", PINNED_TEXT)
     if with_earlier:
         for rel, files in (("prereg/FREEZE_v0.2.json", ("tesaron/mod.py",)), ("prereg/v03/FREEZE_v0.3.json", ("tesaron/mod.py",)),
                            ("prereg/v05/FREEZE_v0.5.json", ("audit/old.py", "audit/freeze.py"))):

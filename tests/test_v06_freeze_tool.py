@@ -27,7 +27,7 @@ class ManifestFilesTests(FixtureCase):
         expected = {"prereg/PREREG_v0.6.md", "SPEC.md", "SPEC_v0.3.md", "SPEC_v0.5.md", "prereg/v06/PLAN_v0.6_A7b.md", "pyproject.toml",
                     "tesaron/__init__.py", "tesaron/mod.py", "audit/newmod.py", "audit/old.py", "tests/test_x.py",
                     "audit/__init__.py", "audit/freeze.py", "audit/prefreeze_check.py", "audit/v06/__init__.py", "audit/v06/freeze.py",
-                    "prereg/v06/DENSITY_STUDY_omega.json", "prereg/v06/DIAGNOSIS_blame.json", "prereg/v06/FOLD_STUDY_train.json",
+                    "prereg/v06/DENSITY_STUDY_omega.json", "prereg/v06/DENSITY_STUDY_omega_r2.json", "prereg/v06/DIAGNOSIS_blame.json", "prereg/v06/FOLD_STUDY_train.json",
                     "prereg/v06/PAIRS_SUPPORT_AUDIT.json", "prereg/v06/DEV_COUNTS_F4.json", "prereg/v06/DENSITY_STUDY_m_grid_void.json",
                     *(f"prereg/v06/{n}" for n in ("FOLD_STUDY_eval_sealed.json", "PLASMODE_sealed.json", "PLASMODE_sealed_run2.json", "PLASMODE_sealed_run3.json"))}
         self.assertEqual(set(files), expected)

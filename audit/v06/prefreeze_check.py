@@ -19,9 +19,10 @@ differs, 2 a usage or I/O error.
    separately, not as problems.
 3. `--status`: line 3 of PREREG_v0.6.md is exactly the frozen status line (`STATUS_LINE`), line 4 is empty, and the first 12 lines contain neither "not frozen" (any
    case) nor "DRAFT" (capitals).
-4. `--reproduce [--only FILE ...]`: the classification of the `.json` files directly in prereg/v06/ (REPRODUCED, SEALED, VOID; each file in exactly one list, a file
-   in none or in two is a problem); the sealed files must exist and are never opened; the void file must exist with its pinned SHA-256 and is never reproduced; each
-   selected reproduced file is rerun in a fresh interpreter (`-B`, `PYTHONDONTWRITEBYTECODE=1`, the repository as the only added import path, the working directory
+4. `--reproduce [--only FILE ...]`: the classification of the `.json` files directly in prereg/v06/ (REPRODUCED, SEALED, VOID, PINNED; each file in exactly one list, a
+   file in none or in two is a problem); the sealed files must exist and are never opened; the void file must exist with its pinned SHA-256 and is never reproduced; the
+   pinned file must exist with its pinned SHA-256, is only hashed (never parsed, reproduced or written: `--only` refuses its name) and its successor must be one of the
+   reproduced files and be present (PREREG section 9, "The pinned file"); each selected reproduced file is rerun in a fresh interpreter (`-B`, `PYTHONDONTWRITEBYTECODE=1`, the repository as the only added import path, the working directory
    and the output in a temporary directory outside the repository, deleted afterwards) and compared recursively and type-exactly, with no tolerance, ignoring only the
    listed full paths. With `--keep-dir PATH` (PREREG section 9, "Keeping the evidence") nothing is deleted: each selected file gets a new folder `PATH/<file name>/`, the
    rerun's working directory, which holds `produced.json`, `stdout.txt` and `stderr.txt`. stdout and stderr go straight to their files while the rerun runs, so a failed,
@@ -80,7 +81,7 @@ TIMEOUT = 6 * 3600  # as wide as v0.5's DENSITY_TIMEOUT: the real reruns take ho
 IGNORED_RUNTIME = (("runtime_seconds",),)
 # (file, module, arguments, ignored full paths): PREREG section 9, check 4
 REPRODUCED = (
-    ("DENSITY_STUDY_omega.json", "audit.v06.dev_runner", ("density", "--n", "100"), IGNORED_RUNTIME),
+    ("DENSITY_STUDY_omega_r2.json", "audit.v06.dev_runner", ("density", "--n", "100"), IGNORED_RUNTIME),
     ("DIAGNOSIS_blame.json", "audit.v06.dev_runner", ("diagnose", "--n", "100"), IGNORED_RUNTIME),
     ("FOLD_STUDY_train.json", "audit.v06.dev_runner", ("folds", "--n", "100"), IGNORED_RUNTIME),
     ("PAIRS_SUPPORT_AUDIT.json", "audit.v06.dev_runner", ("pairs", "--n", "100"), IGNORED_RUNTIME),
@@ -88,7 +89,10 @@ REPRODUCED = (
 )
 SEALED = ("FOLD_STUDY_eval_sealed.json", "PLASMODE_sealed.json", "PLASMODE_sealed_run2.json", "PLASMODE_sealed_run3.json")
 VOID = (("DENSITY_STUDY_m_grid_void.json", "f831c5610c05620d557cdd5e978c68ae52365cb4c1f7320de58fdbd27e49dc60"),)
-UNLISTED_JSON = ("FREEZE_v0.6.json", "PROVENANCE_v0.6.json")  # directly in prereg/v06/, outside the three lists
+# (file, pinned SHA-256, successor): PREREG section 9, check 4, "The pinned file" (author, 2026-12-21, approach B). The file is kept with its name and bytes, is only hashed (never
+# parsed, reproduced or written) and its successor must be one of the REPRODUCED names and be present in prereg/v06/.
+PINNED = (("DENSITY_STUDY_omega.json", "0639676eba68d1d733256041878486156007a2aa15b5edf6989ca9d5bbf37551", "DENSITY_STUDY_omega_r2.json"),)
+UNLISTED_JSON = ("FREEZE_v0.6.json", "PROVENANCE_v0.6.json")  # directly in prereg/v06/, outside the four lists
 
 
 # ------------------------------------------------------------------------------------------------ 1. the gate
@@ -275,8 +279,8 @@ def run_in_fresh_interpreter(repo: Path, module: str, args, out: Path, cwd: Path
 
 
 def classification_problems(repo: Path) -> list:
-    """Every `.json` directly in prereg/v06/ (the manifest and PROVENANCE_v0.6.json apart) is in exactly one of REPRODUCED, SEALED and VOID."""
-    lists = {"reproduced": [r[0] for r in REPRODUCED], "sealed": list(SEALED), "void": [v[0] for v in VOID]}
+    """Every `.json` directly in prereg/v06/ (the manifest and PROVENANCE_v0.6.json apart) is in exactly one of four lists: REPRODUCED, SEALED, VOID and PINNED."""
+    lists = {"reproduced": [r[0] for r in REPRODUCED], "sealed": list(SEALED), "void": [v[0] for v in VOID], "pinned": [p[0] for p in PINNED]}
     problems = []
     names = [n for lst in lists.values() for n in lst]
     for name in sorted({n for n in names if names.count(n) > 1}):
@@ -356,7 +360,9 @@ def _rerun_and_keep(root: Path, keep_dir, name: str, module: str, args, ignored,
 
 
 def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_fresh_interpreter, keep_dir=None, *, created=None) -> list:
-    """Problems of the classification, the sealed and void files, and the reproduction of the selected reproduced files (all five if `only` is None). `starter(repo,
+    """Problems of the classification (four lists: reproduced, sealed, void, pinned), the sealed, void and pinned files, and the reproduction of the selected reproduced files
+    (all five if `only` is None). The pinned file is only hashed: never parsed, never passed to the starter, never written; its successor must be a reproduced file and be
+    present. `starter(repo,
     module, args, out, cwd)` is for tests. A selected file that is not in prereg/v06/ is a problem; a name that is not a reproduced file is a ValueError.
     `keep_dir` (a folder outside the repository; None: the temporary directory, deleted afterwards): only with exactly one selected file (`only` a list of one name, counted
     as given, so the same name twice is two; otherwise a ValueError before anything else); the evidence of the rerun is kept in `keep_dir/<file name>/` and the starter also
@@ -384,6 +390,16 @@ def check_reproduce(repo: Path = REPO, only=None, tmp_root=None, starter=run_in_
             problems.append(f"the void file is missing: {STUDY_FOLDER}/{name}")
         elif base.sha256_file(str(path)) != digest:
             problems.append(f"the void file's SHA-256 is not the pinned one: {STUDY_FOLDER}/{name}")
+    for name, digest, successor in PINNED:
+        path = root / STUDY_FOLDER / name
+        if not path.is_file():
+            problems.append(f"the pinned file is missing: {STUDY_FOLDER}/{name}")
+        elif base.sha256_file(str(path)) != digest:
+            problems.append(f"the pinned file's SHA-256 is not the pinned one: {STUDY_FOLDER}/{name}")
+        if successor not in known:
+            problems.append(f"the successor of the pinned file {name} is not a reproduced file: {successor}")
+        if not (root / STUDY_FOLDER / successor).is_file():
+            problems.append(f"the successor of the pinned file {name} is missing: {STUDY_FOLDER}/{successor}")
     for name, module, args, ignored in REPRODUCED:
         if name not in selected:
             continue

@@ -31,7 +31,7 @@ from unittest import mock
 
 from audit.v06 import devcounts as DC
 from audit.v06 import prefreeze_check as PF
-from tests.test_v06_prefreeze_fixture import (REPRODUCED, ROOT, VOID_NAME, VOID_SHA, FixtureCase, git_state, put, real_state, tree_state)
+from tests.test_v06_prefreeze_fixture import (PINNED_ROW, REPRODUCED, ROOT, VOID_NAME, VOID_SHA, FixtureCase, git_state, put, real_state, tree_state)
 
 STUDY = "prereg/v06"
 COMMITTED = {"a": 1, "runtime_seconds": 1.5}
@@ -154,6 +154,9 @@ class KeepCase(FixtureCase):
         patch = mock.patch.object(PF, "VOID", ((VOID_NAME, VOID_SHA),))
         patch.start()
         self.addCleanup(patch.stop)
+        patch = mock.patch.object(PF, "PINNED", PINNED_ROW)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.root = self.repo()
         self.keep = self.tmp / "keep"
         self.keep.mkdir()
@@ -243,7 +246,9 @@ class UnchangedCodeTests(unittest.TestCase):
 
     PINNED = {"strip_paths": "4abaae30cb6dee336a23f3d560eff5355f564951d788f2d059900d1e843eca0d",
               "compare_documents": "8d7812cc04fd906f03a99fcf93ae25588dded09632b7a446ce1c94c87110ba00",
-              "classification_problems": "b6111d1a88da23d10e6d0c9ef12b2e4dbf8f1581944bc984a0b9d11f41f0b6af",
+              # `classification_problems` is the one pinned function that changed after cbe707d, on purpose: the fourth list, PINNED (author, 2026-12-21, approach B; PREREG
+              # section 9, check 4); the hash is that of the version with the four lists, and the other four are still those of cbe707d
+              "classification_problems": "bd7f4ee8907465f83c166f5b9f1edb1e5fa1676b9006ec4d93d1c4371885999c",
               "check_earlier": "1e08c15d9fa1af93a8663f948c14683e8608b3b2ed893fcaf34457f209c5158d",
               "write_provenance": "e3c373297f8d1c4f6abcd99b64fdb0b38dd2d8b2a8cd32b1054eb2dc8c66e247"}
 
@@ -260,13 +265,14 @@ class UnchangedCodeTests(unittest.TestCase):
 
     def test_the_lists_and_constants_are_unchanged(self):
         self.assertEqual(PF.REPRODUCED, (
-            ("DENSITY_STUDY_omega.json", "audit.v06.dev_runner", ("density", "--n", "100"), (("runtime_seconds",),)),
+            ("DENSITY_STUDY_omega_r2.json", "audit.v06.dev_runner", ("density", "--n", "100"), (("runtime_seconds",),)),
             ("DIAGNOSIS_blame.json", "audit.v06.dev_runner", ("diagnose", "--n", "100"), (("runtime_seconds",),)),
             ("FOLD_STUDY_train.json", "audit.v06.dev_runner", ("folds", "--n", "100"), (("runtime_seconds",),)),
             ("PAIRS_SUPPORT_AUDIT.json", "audit.v06.dev_runner", ("pairs", "--n", "100"), (("runtime_seconds",),)),
             ("DEV_COUNTS_F4.json", "audit.v06.devcounts", ("--n", "100"), (("runtime_seconds",),))))
         self.assertEqual(PF.SEALED, ("FOLD_STUDY_eval_sealed.json", "PLASMODE_sealed.json", "PLASMODE_sealed_run2.json", "PLASMODE_sealed_run3.json"))
         self.assertEqual(PF.VOID, (("DENSITY_STUDY_m_grid_void.json", "f831c5610c05620d557cdd5e978c68ae52365cb4c1f7320de58fdbd27e49dc60"),))
+        self.assertEqual(PF.PINNED, (("DENSITY_STUDY_omega.json", "0639676eba68d1d733256041878486156007a2aa15b5edf6989ca9d5bbf37551", "DENSITY_STUDY_omega_r2.json"),))
         self.assertEqual(PF.UNLISTED_JSON, ("FREEZE_v0.6.json", "PROVENANCE_v0.6.json"))
         self.assertEqual(PF.TIMEOUT, 6 * 3600)
         self.assertEqual(PF.CHECKS, ("gate", "tracked", "status", "reproduce", "earlier", "provenance"))
@@ -553,9 +559,9 @@ class FailureEvidenceTests(KeepCase):
 
     def test_a_timeout_is_still_a_problem_in_the_keep_mode_with_the_one_file_and_the_evidence_stays(self):
         starter = Starter(raises=subprocess.TimeoutExpired("x", 1), partial="so far")
-        problems = self.reproduce(starter, ["DENSITY_STUDY_omega.json"])
-        folder = (self.keep / "DENSITY_STUDY_omega.json").resolve()
-        self.assertEqual(problems, [f"DENSITY_STUDY_omega.json: the rerun did not finish within {PF.TIMEOUT} s (kept in {folder})"])
+        problems = self.reproduce(starter, ["DENSITY_STUDY_omega_r2.json"])
+        folder = (self.keep / "DENSITY_STUDY_omega_r2.json").resolve()
+        self.assertEqual(problems, [f"DENSITY_STUDY_omega_r2.json: the rerun did not finish within {PF.TIMEOUT} s (kept in {folder})"])
         self.assertEqual((folder / "stdout.txt").read_text(encoding="utf-8"), "so far")
 
     def test_without_keep_dir_a_timeout_is_a_problem_and_the_next_file_is_still_tried_as_before(self):
@@ -568,9 +574,9 @@ class FailureEvidenceTests(KeepCase):
             out.write_text(json.dumps({"a": 1, "runtime_seconds": 2.0}), encoding="utf-8")
             return 0, ""
 
-        problems = PF.check_reproduce(self.root, ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], self.tmp, starter)
+        problems = PF.check_reproduce(self.root, ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], self.tmp, starter)
         self.assertEqual(len(problems), 1)
-        self.assertIn(f"DENSITY_STUDY_omega.json: the rerun did not finish within {PF.TIMEOUT} s", problems[0])
+        self.assertIn(f"DENSITY_STUDY_omega_r2.json: the rerun did not finish within {PF.TIMEOUT} s", problems[0])
         self.assertEqual(calls, ["density", "folds"])
 
     def test_a_keyboard_interrupt_is_not_swallowed_and_the_folder_stays(self):
@@ -666,12 +672,12 @@ class NoOverwriteTests(KeepCase):
         self.assert_untouched(target)
 
     def test_no_selection_with_keep_dir_is_refused_whatever_exists_in_the_keep_folder(self):
-        self.existing_dir("DENSITY_STUDY_omega.json")
+        self.existing_dir("DENSITY_STUDY_omega_r2.json")
         starter = Starter()
         with self.assertRaises(ValueError) as ctx:
             self.reproduce(starter)
         self.assertIn("exactly one file", str(ctx.exception))
-        self.assertEqual((starter.calls, self.folders()), ([], ["DENSITY_STUDY_omega.json"]))
+        self.assertEqual((starter.calls, self.folders()), ([], ["DENSITY_STUDY_omega_r2.json"]))
 
     def test_running_the_command_twice_with_the_same_folder_refuses_the_second_time(self):
         first = Starter()
@@ -716,8 +722,8 @@ class NoOverwriteTests(KeepCase):
             out.write_text(json.dumps({"a": 1, "runtime_seconds": 1.0}), encoding="utf-8")
             return 0, ""
 
-        self.assertEqual(self.reproduce(starter, ["DENSITY_STUDY_omega.json"]), [])
-        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"])
+        self.assertEqual(self.reproduce(starter, ["DENSITY_STUDY_omega_r2.json"]), [])
+        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"])
         self.assert_untouched(late)
 
     def test_the_command_refuses_with_exit_2_and_no_check_starts_when_a_target_exists(self):
@@ -780,7 +786,7 @@ class PathSafetyTests(KeepCase):
     def test_the_real_repository_and_its_study_folder_are_refused_read_only(self):
         before = real_state()
         for folder in (ROOT, ROOT / "prereg" / "v06", ROOT / "tests"):
-            problems = PF.keep_dir_problems(ROOT, folder, ["DENSITY_STUDY_omega.json"])
+            problems = PF.keep_dir_problems(ROOT, folder, ["DENSITY_STUDY_omega_r2.json"])
             self.assertEqual(len(problems), 1, folder)
             self.assertIn("must be outside the repository", problems[0])
         self.assertEqual(real_state(), before)
@@ -797,22 +803,22 @@ class PathSafetyTests(KeepCase):
         self.assertNotIn("samefile", Path(PF.__file__).read_text(encoding="utf-8").replace("`os.path.samefile`", "").replace("os.path.samefile", ""))
 
     def test_keep_dir_problems_asks_the_one_function_once_per_name_with_the_repository_and_the_target(self):
-        names = ["DENSITY_STUDY_omega.json", "DEV_COUNTS_F4.json"]
+        names = ["DENSITY_STUDY_omega_r2.json", "DEV_COUNTS_F4.json"]
         with mock.patch.object(DC, "output_problem", wraps=DC.output_problem) as spy:
             self.assertEqual(PF.keep_dir_problems(self.root, self.keep, names), [])
         self.assertEqual([c.args for c in spy.call_args_list], [(self.root, self.keep / n) for n in names])
 
     def test_the_problems_name_the_file_and_all_refused_names_are_listed(self):
-        for name in ("DENSITY_STUDY_omega.json", "PAIRS_SUPPORT_AUDIT.json"):
+        for name in ("DENSITY_STUDY_omega_r2.json", "PAIRS_SUPPORT_AUDIT.json"):
             (self.keep / name).mkdir()
         problems = PF.keep_dir_problems(self.root, self.keep, list(REPRODUCED))
-        self.assertEqual([p.split(":")[0] for p in problems], ["DENSITY_STUDY_omega.json", "PAIRS_SUPPORT_AUDIT.json"])
+        self.assertEqual([p.split(":")[0] for p in problems], ["DENSITY_STUDY_omega_r2.json", "PAIRS_SUPPORT_AUDIT.json"])
 
     def test_the_target_folder_name_is_the_file_name_itself(self):
-        self.assertIsNone(DC.output_problem(self.root, self.keep / "DENSITY_STUDY_omega.json"))
+        self.assertIsNone(DC.output_problem(self.root, self.keep / "DENSITY_STUDY_omega_r2.json"))
         starter = Starter()
-        self.reproduce(starter, ["DENSITY_STUDY_omega.json"])
-        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega.json"])
+        self.reproduce(starter, ["DENSITY_STUDY_omega_r2.json"])
+        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega_r2.json"])
 
     def test_the_closure_of_the_tool_gained_the_development_counts_and_nothing_forbidden(self):
         from tests.test_v06_confirm_boundary import import_closure, project_modules
@@ -1083,19 +1089,19 @@ class StopOnErrorTests(KeepCase):
             self.assertEqual(self.folders(), [])
 
     def test_an_error_on_the_one_file_stops_the_command_and_nothing_is_opened_or_touched(self):
-        target = self.keep / "DENSITY_STUDY_omega.json"
+        target = self.keep / "DENSITY_STUDY_omega_r2.json"
         target.mkdir()
         (target / "sentinel.txt").write_text("keep me", encoding="utf-8")
         starter = Starter()
         with mock.patch.object(PF, "keep_dir_problems", return_value=[]), self.assertRaises(ValueError):
-            self.reproduce(starter, ["DENSITY_STUDY_omega.json"])
+            self.reproduce(starter, ["DENSITY_STUDY_omega_r2.json"])
         self.assertEqual(starter.calls, [])
-        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega.json"])
+        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega_r2.json"])
         self.assertEqual([p.name for p in target.iterdir()], ["sentinel.txt"])
         self.assertEqual((target / "sentinel.txt").read_text(encoding="utf-8"), "keep me")
 
     def test_the_command_catches_the_cases_exits_2_says_cannot_check_and_does_not_continue(self):
-        existing = self.keep / "DENSITY_STUDY_omega.json"
+        existing = self.keep / "DENSITY_STUDY_omega_r2.json"
         existing.mkdir()
         (existing / "sentinel.txt").write_text("keep me", encoding="utf-8")
         starter = Starter()
@@ -1107,7 +1113,7 @@ class StopOnErrorTests(KeepCase):
                 for patch in patches:
                     patch.start()
                 try:
-                    code = PF.main(["--reproduce", "--only", "DENSITY_STUDY_omega.json", "--keep-dir", str(self.keep), "--repo", str(self.root)])
+                    code = PF.main(["--reproduce", "--only", "DENSITY_STUDY_omega_r2.json", "--keep-dir", str(self.keep), "--repo", str(self.root)])
                 finally:
                     for patch in patches:
                         patch.stop()
@@ -1116,7 +1122,7 @@ class StopOnErrorTests(KeepCase):
             self.assertIn("no evidence folder was created by this run", err.getvalue())  # the existing folder is not this run's evidence
             self.assertNotIn("kept in", err.getvalue())
         self.assertEqual(starter.calls, [])
-        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega.json"])
+        self.assertEqual(self.folders(), ["DENSITY_STUDY_omega_r2.json"])
         self.assertEqual((existing / "sentinel.txt").read_text(encoding="utf-8"), "keep me")
 
 
@@ -1150,7 +1156,7 @@ class LazyDevcountsTests(KeepCase):
         self.assertEqual(out["after"], ["audit.v06.devcounts", "audit.v06.gate.common", "audit.v06.confirm.structure"])
         self.assertEqual(out["problems"], [])
         with mock.patch.object(DC, "output_problem", wraps=DC.output_problem) as spy:
-            PF.keep_dir_problems(self.root, self.keep, ["DEV_COUNTS_F4.json", "DENSITY_STUDY_omega.json"])
+            PF.keep_dir_problems(self.root, self.keep, ["DEV_COUNTS_F4.json", "DENSITY_STUDY_omega_r2.json"])
             (self.keep / "FOLD_STUDY_train.json").mkdir()
             with mock.patch.object(PF, "keep_dir_problems", return_value=[]), self.assertRaises(ValueError):
                 self.reproduce(Starter(), ["FOLD_STUDY_train.json"])  # the second check, in `_rerun_and_keep`
@@ -1437,13 +1443,13 @@ class OutcomeClassTests(OutcomeCase):
         from audit.v06 import prefreeze_check as PF
         def starter(repo, module, args, out, cwd, stdout_path=None, stderr_path=None):
             raise {exc}
-        with mock.patch.object(PF.run_checks, "__defaults__", (None, None, starter, print, None)), mock.patch.object(PF, "VOID", ((PF.VOID[0][0], {sha!r}),)):
+        with mock.patch.object(PF.run_checks, "__defaults__", (None, None, starter, print, None)), mock.patch.object(PF, "VOID", ((PF.VOID[0][0], {sha!r}),)), mock.patch.object(PF, "PINNED", {pinned!r}):
             sys.exit(PF.main({argv!r}))
     """)
 
     def process(self, exc: str, keep: bool):
         argv = ["--reproduce", "--only", "DEV_COUNTS_F4.json", "--repo", str(self.root)] + (["--keep-dir", str(self.keep)] if keep else [])
-        driver = self.DRIVER.format(root=str(ROOT), exc=exc, argv=argv, sha=VOID_SHA)
+        driver = self.DRIVER.format(root=str(ROOT), exc=exc, argv=argv, sha=VOID_SHA, pinned=PINNED_ROW)
         return subprocess.run([sys.executable, "-B", "-c", driver], capture_output=True, text=True, cwd=str(self.tmp))
 
     def fresh_keep(self, label):
@@ -1516,7 +1522,7 @@ class OutcomeClassTests(OutcomeCase):
     def test_a_timeout_is_a_problem_exit_1_in_both_modes(self):
         for keep in (False, True):
             self.fresh_keep(f"to{keep}")
-            code, out, err = self.run_main(Starter(raises=subprocess.TimeoutExpired("x", 1), partial="so far"), keep, only=("DENSITY_STUDY_omega.json",))
+            code, out, err = self.run_main(Starter(raises=subprocess.TimeoutExpired("x", 1), partial="so far"), keep, only=("DENSITY_STUDY_omega_r2.json",))
             self.assertEqual(code, 1, keep)
             self.assertIn("did not finish within", out)
             self.assertIn("PRE-FREEZE CHECK FAILED", out)
@@ -1532,7 +1538,7 @@ class OutcomeClassTests(OutcomeCase):
             out.write_text(json.dumps({"a": 1, "runtime_seconds": 2.0}), encoding="utf-8")
             return 0, ""
 
-        code, out, err = self.run_main(starter, False, only=("DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"))
+        code, out, err = self.run_main(starter, False, only=("DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"))
         self.assertEqual(code, 1)
         self.assertIn("did not finish within", out)
         self.assertEqual(calls, ["density", "folds"])
@@ -1542,18 +1548,18 @@ class OutcomeClassTests(OutcomeCase):
             keep_dir = self.fresh_keep(f"stop{type(exc).__name__}")
             starter = Starter(raises=exc, partial="so far")
             with self.assertRaises(type(exc)):
-                PF.check_reproduce(self.root, ["DENSITY_STUDY_omega.json"], self.tmp, starter, keep_dir=keep_dir)
+                PF.check_reproduce(self.root, ["DENSITY_STUDY_omega_r2.json"], self.tmp, starter, keep_dir=keep_dir)
             self.assertEqual(len(starter.calls), 1, type(exc).__name__)
-            self.assertEqual(sorted(p.name for p in keep_dir.iterdir()), ["DENSITY_STUDY_omega.json"])
-            self.assertEqual((keep_dir / "DENSITY_STUDY_omega.json" / "stdout.txt").read_text(encoding="utf-8"), "so far")
+            self.assertEqual(sorted(p.name for p in keep_dir.iterdir()), ["DENSITY_STUDY_omega_r2.json"])
+            self.assertEqual((keep_dir / "DENSITY_STUDY_omega_r2.json" / "stdout.txt").read_text(encoding="utf-8"), "so far")
 
     def test_the_same_classes_through_the_command_in_the_keep_mode_keep_the_evidence_and_the_exit_class(self):
         for exc, caught in ((OSError("io"), True), (ValueError("v"), True), (RuntimeError("r"), False), (KeyboardInterrupt(), False)):
             keep_dir = self.fresh_keep(f"cmd{type(exc).__name__}")
             starter = Starter(raises=exc)
-            code, out, err = self.run_main(starter, True, only=("DENSITY_STUDY_omega.json",))
+            code, out, err = self.run_main(starter, True, only=("DENSITY_STUDY_omega_r2.json",))
             self.assertEqual(len(starter.calls), 1, type(exc).__name__)
-            self.assertEqual([p.name for p in keep_dir.iterdir()], ["DENSITY_STUDY_omega.json"])
+            self.assertEqual([p.name for p in keep_dir.iterdir()], ["DENSITY_STUDY_omega_r2.json"])
             if caught:
                 self.assertEqual(code, 2)
             else:
@@ -1607,7 +1613,7 @@ class OneFileOnlyTests(OutcomeCase):
         self.assertEqual(self.folders(), [])
 
     def test_several_files_are_refused_with_exit_2_and_a_clear_message(self):
-        for only in (["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], list(REPRODUCED)):
+        for only in (["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], list(REPRODUCED)):
             code, started, err, out = self.command(only)
             self.assertEqual(code, 2, only)
             self.assertIn(self.MESSAGE, err)
@@ -1623,7 +1629,7 @@ class OneFileOnlyTests(OutcomeCase):
 
     def test_an_invalid_selection_starts_no_child_process_and_makes_no_folder_in_any_of_the_three_forms(self):
         starter = Starter()
-        for only in (None, ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], ["DEV_COUNTS_F4.json", "DEV_COUNTS_F4.json"]):
+        for only in (None, ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], ["DEV_COUNTS_F4.json", "DEV_COUNTS_F4.json"]):
             with self.assertRaises(ValueError) as ctx:
                 PF.check_reproduce(self.root, only, self.tmp, starter, keep_dir=self.keep)
             self.assertIn("exactly one file", str(ctx.exception))
@@ -1634,22 +1640,22 @@ class OneFileOnlyTests(OutcomeCase):
     def test_the_refusal_comes_before_everything_in_check_reproduce_and_before_the_path_check_in_the_command(self):
         boom = mock.Mock(side_effect=AssertionError("reached"))
         with mock.patch.object(PF, "keep_dir_problems", boom), mock.patch.object(PF, "classification_problems", boom), mock.patch.object(PF, "_output_problem", boom):
-            for only in (None, ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], ["nothing.json", "nothing2.json"]):
+            for only in (None, ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], ["nothing.json", "nothing2.json"]):
                 with self.assertRaises(ValueError) as ctx:
                     PF.check_reproduce(self.root, only, self.tmp, Starter(), keep_dir=self.keep)
                 self.assertIn("exactly one file", str(ctx.exception))  # even before the unknown names are looked at
             err = io.StringIO()
             with redirect_stderr(err):
-                self.assertEqual(PF.main(["--reproduce", "--only", "DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json", "--keep-dir", str(self.keep), "--repo", str(self.root)]), 2)
+                self.assertEqual(PF.main(["--reproduce", "--only", "DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json", "--keep-dir", str(self.keep), "--repo", str(self.root)]), 2)
             self.assertIn(self.MESSAGE, err.getvalue())
         boom.assert_not_called()
 
     def test_a_refused_selection_leaves_the_fixture_repository_and_the_keep_folder_as_they_were(self):
         files, state, keep_before = tree_state(self.root), git_state(self.root), tree_state(self.keep)
-        (self.keep / "DENSITY_STUDY_omega.json").mkdir()  # an existing target: refused by the count, not looked at, not touched
-        (self.keep / "DENSITY_STUDY_omega.json" / "sentinel.txt").write_text("keep me", encoding="utf-8")
+        (self.keep / "DENSITY_STUDY_omega_r2.json").mkdir()  # an existing target: refused by the count, not looked at, not touched
+        (self.keep / "DENSITY_STUDY_omega_r2.json" / "sentinel.txt").write_text("keep me", encoding="utf-8")
         keep_before = tree_state(self.keep)
-        for only in (None, ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], ["DENSITY_STUDY_omega.json", "DENSITY_STUDY_omega.json"]):
+        for only in (None, ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], ["DENSITY_STUDY_omega_r2.json", "DENSITY_STUDY_omega_r2.json"]):
             self.command(only)
             with self.assertRaises(ValueError):
                 PF.check_reproduce(self.root, only, self.tmp, Starter(), keep_dir=self.keep)
@@ -1720,9 +1726,9 @@ class OneFileOnlyTests(OutcomeCase):
             self.assertEqual(started.call_args.args[2], ["DEV_COUNTS_F4.json"])
 
     def test_without_keep_dir_a_repeated_only_option_is_as_before_the_last_list_wins(self):
-        for tail, expected in ((["--only", "DENSITY_STUDY_omega.json", "--only", "FOLD_STUDY_train.json"], ["FOLD_STUDY_train.json"]),
-                               (["--only", "DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json", "--only", "PAIRS_SUPPORT_AUDIT.json"], ["PAIRS_SUPPORT_AUDIT.json"]),
-                               (["--on", "DENSITY_STUDY_omega.json", "PAIRS_SUPPORT_AUDIT.json"], ["DENSITY_STUDY_omega.json", "PAIRS_SUPPORT_AUDIT.json"])):
+        for tail, expected in ((["--only", "DENSITY_STUDY_omega_r2.json", "--only", "FOLD_STUDY_train.json"], ["FOLD_STUDY_train.json"]),
+                               (["--only", "DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json", "--only", "PAIRS_SUPPORT_AUDIT.json"], ["PAIRS_SUPPORT_AUDIT.json"]),
+                               (["--on", "DENSITY_STUDY_omega_r2.json", "PAIRS_SUPPORT_AUDIT.json"], ["DENSITY_STUDY_omega_r2.json", "PAIRS_SUPPORT_AUDIT.json"])):
             started = mock.Mock(return_value=[])
             with mock.patch.object(PF, "run_checks", started), redirect_stdout(io.StringIO()):
                 self.assertEqual(PF.main(["--reproduce", *tail, "--repo", str(self.root)]), 0)
@@ -1780,7 +1786,7 @@ class OneFileOnlyTests(OutcomeCase):
 
     def test_without_keep_dir_a_selection_of_several_files_or_none_is_unchanged(self):
         starter = Starter()
-        self.assertEqual(PF.check_reproduce(self.root, ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], self.tmp, starter), [])
+        self.assertEqual(PF.check_reproduce(self.root, ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], self.tmp, starter), [])
         self.assertEqual(len(starter.calls), 2)
         starter = Starter()
         self.assertEqual(PF.check_reproduce(self.root, ["DEV_COUNTS_F4.json", "DEV_COUNTS_F4.json"], self.tmp, starter), [])
@@ -1788,10 +1794,10 @@ class OneFileOnlyTests(OutcomeCase):
         starter = Starter()
         self.assertEqual(PF.check_reproduce(self.root, None, self.tmp, starter), [])
         self.assertEqual(len(starter.calls), 5)
-        code, started, err, out = self.command(["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"], keep=False)
+        code, started, err, out = self.command(["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"], keep=False)
         self.assertEqual(code, 0)
         started.assert_called_once()
-        self.assertEqual(started.call_args.args[2], ["DENSITY_STUDY_omega.json", "FOLD_STUDY_train.json"])
+        self.assertEqual(started.call_args.args[2], ["DENSITY_STUDY_omega_r2.json", "FOLD_STUDY_train.json"])
         self.assertIsNone(started.call_args.kwargs["keep_dir"])
         code, started, err, out = self.command(None, keep=False)
         self.assertEqual(code, 0)

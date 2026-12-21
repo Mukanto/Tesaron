@@ -85,7 +85,7 @@ The run is labelled a **model test of a confirmatory hypothesis on new synthetic
 | v0.5's post-run audit on development worlds | known | the T-2 rule was met at m = 5 (47 of 50) and with two bands (49 of 50). These are post hoc analyses; v0.6 does not adopt them as parameters. |
 | AUCs on v0.5 worlds | not computed by anyone | `run/v05/PER_WORLD.json` holds every statement's degree and correctness, so such an AUC could be computed from public data. No v0.6 performance metric is computed on v0.5's test or development worlds before the v0.6 freeze; a new inspection would be a documented protocol change with independent review (author, R1-7). |
 | The plan (`prereg/v06/PLAN_v0.6_A7b.md`) and its blind review 1 | known; public | the decisions of §1; blind review 1 (`tesaron_v06_plan_review1`): 1 blocking, 9 major, 7 minor findings, all addressed in the plan. |
-| **Truth-free development studies** (100 development worlds, world seeds 700000 + i, encoder seeds 710000 + i, split seeds 720000 + i; no AUC, no truth label) | known to the designer and the author; public | the density review (PLAN §5, D4): m = 12 selected numerically in the invalid region of the generator and voided, m ≤ 16/3 valid, the standard of five kept; the ω study (`DENSITY_STUDY_omega.json`): no ω of the grid met the two-fold training condition (median C 3.0 / 3.0 at ω = 1); the blame diagnosis (`DIAGNOSIS_blame.json`): the volume effect dominates, the atom-cluster cut is secondary but real; the F study's training part (`FOLD_STUDY_train.json`): the minimum over folds of median_w C_{w,f} is 2.5, 4.25, 5.0, 5.75, 6.0, 6.5, 6.5 for F = 2…8, so F* = 4 with no margin (two folds exactly at 5.0); the matched-pair support audit (`PAIRS_SUPPORT_AUDIT.json`): 16 within-pair permutations in all 400 world-folds, a moderate, not tight, matching. |
+| **Truth-free development studies** (100 development worlds, world seeds 700000 + i, encoder seeds 710000 + i, split seeds 720000 + i; no AUC, no truth label) | known to the designer and the author; public | the density review (PLAN §5, D4): m = 12 selected numerically in the invalid region of the generator and voided, m ≤ 16/3 valid, the standard of five kept; the ω study (`DENSITY_STUDY_omega.json`): no ω of the grid met the two-fold training condition (median C 3.0 / 3.0 at ω = 1) — a design input from the development phase to the decision ω = 1, never a confirmatory result (author, 2026-12-21); the file is pinned by its SHA-256 and `DENSITY_STUDY_omega_r2.json` is its reproduction with recorded provenance (§9, §10); the blame diagnosis (`DIAGNOSIS_blame.json`): the volume effect dominates, the atom-cluster cut is secondary but real; the F study's training part (`FOLD_STUDY_train.json`): the minimum over folds of median_w C_{w,f} is 2.5, 4.25, 5.0, 5.75, 6.0, 6.5, 6.5 for F = 2…8, so F* = 4 with no margin (two folds exactly at 5.0); the matched-pair support audit (`PAIRS_SUPPORT_AUDIT.json`): 16 within-pair permutations in all 400 world-folds, a moderate, not tight, matching. |
 | **Sealed studies with real labels** (sealed runners; open outputs only) | known: only their open outputs | the F study's evaluation part (`FOLD_STUDY_eval_sealed.json`): 100 of 100 development worlds eligible at F = 4 (also the first 100 raw draws: no generation failure, no validity rejection), so p_L = 0.94337; plasmode runs 1–3 (`PLASMODE_sealed.json`, `PLASMODE_sealed_run2.json`, `PLASMODE_sealed_run3.json`): synthetic scores on the real structure and labels; the open outputs are the flags, N values, rejection curves and the K0 screen (below). The synthetic intermediates (synthetic AUCs, κ, λ_T, π, the calibration history, the bank sizes) stay sealed. |
 | Plasmode run 3 (the design's last run) | known: open outputs | N_H1 = 30 (H1-only scenario at the smallest effect 0.556: P(R1) = 1.000 at N = 30, Wilson lower bound 0.9986); the H1 boundary HB: 111 of 2,000 rejections at N = 30 (0.0555), 6,005 of 110,000 over the grid (0.0546), grid points not independent; K0: the historical sequential rule R1 ∩ R3 met in 763 of 2,000 simulated experiments at N = 30 (0.3815, Wilson upper bound 0.3995 > 0.10); its one-sided Wilson lower bound stays at or above 0.80 from N = 95. The K0 screen failed, which led to H3's descriptive status (§1). |
 | **No real performance before the freeze** | a design decision, enforced in code | Before the freeze nobody computes, reads, prints, stores or reports a real AUC of any arm or component, an arm difference or an individual permutation AUC on any v0.6 world (the redaction boundary, PLAN §7, as revised after R1-4). The development runner has no access to the AUC functions; the sealed runners release only their prespecified open outputs. The equal-reliability null family, the only planned exception, was retired with H3's confirmatory status and was never run. |
@@ -1001,9 +1001,11 @@ derived from these numbers. The binomial model assumes independent attempts with
 8. **Just before the freeze:** this file's status line becomes the frozen status line (as v0.5); `certify --verify`;
    the full test suite on the tree to be frozen; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
    the certificate fields of §6.3, tracked files, status lines,
-   reproduction of every truth-free development JSON in `prereg/v06/` apart from timing fields, the v0.2, v0.3 and v0.5
-   manifests still verifying). The details of part 3c-1 are in §9: the classification lists, with the one void file that
-   cannot be reproduced and is fixed by its SHA-256 instead, and the full ignored paths.
+   reproduction of every truth-free development JSON in `prereg/v06/` apart from timing fields, except the void file and
+   the pinned file, the v0.2, v0.3 and v0.5 manifests still verifying). The details of part 3c-1 are in §9: the four
+   classification lists, with the void file that cannot be reproduced and the pinned file whose producing state was
+   never committed (author, 2026-12-21), each fixed by its SHA-256 instead and never reproduced, and the full ignored
+   paths.
 9. **The author's approval, then the freeze:** the manifest written and verified with coverage; the freeze record
    outside the manifest; committed, verified in a fresh clone, pushed with the author's OK; exactly one commit ever
    touches the manifest.
@@ -1608,13 +1610,14 @@ derived from these numbers. The binomial model assumes independent attempts with
        - v0.6 has no separate SPEC, so only this file is checked.
     4. **The reproduction of the truth-free development JSONs (S3 (a), technical condition 8.3).**
        - **The classification.** Every `.json` file directly in `prereg/v06/` (except the manifest and
-         `PROVENANCE_v0.6.json`) is in exactly one of three lists. A file in none of them, or in more than one, is a
-         problem.
+         `PROVENANCE_v0.6.json`) is in exactly one of four lists: the reproduced files, the sealed files, the void file
+         and the pinned file (the fourth list: author, 2026-12-21, approach B). A file in none of them, or in more than
+         one, is a problem.
        - **The reproduced files:**
 
          | File | Command (`py -B -m …`) | Ignored paths |
          |---|---|---|
-         | `DENSITY_STUDY_omega.json` | `audit.v06.dev_runner density --n 100` | `runtime_seconds` |
+         | `DENSITY_STUDY_omega_r2.json` (the successor of the pinned file, below) | `audit.v06.dev_runner density --n 100` | `runtime_seconds` |
          | `DIAGNOSIS_blame.json` | `audit.v06.dev_runner diagnose --n 100` | `runtime_seconds` |
          | `FOLD_STUDY_train.json` | `audit.v06.dev_runner folds --n 100` | `runtime_seconds` |
          | `PAIRS_SUPPORT_AUDIT.json` | `audit.v06.dev_runner pairs --n 100` | `runtime_seconds` |
@@ -1685,7 +1688,7 @@ derived from these numbers. The binomial model assumes independent attempts with
        - **The sealed files, not reproduced and not read:** `FOLD_STUDY_eval_sealed.json`, `PLASMODE_sealed.json`,
          `PLASMODE_sealed_run2.json`, `PLASMODE_sealed_run3.json`. They came from sealed runners with real development
          labels, so they are not truth-free. They are in the manifest, and the check only requires them to be present.
-       - **The void file, the one exception:** `prereg/v06/DENSITY_STUDY_m_grid_void.json`.
+       - **The void file:** `prereg/v06/DENSITY_STUDY_m_grid_void.json`.
          - It is outside the reproduction list, because it cannot be reproduced. The m-grid study was declared void
            on 2026-11-30 (PLAN, "Author's decision (2026-11-30): m = 12 is rejected"); its code was never committed
            and has no code path. The result was kept because it revealed the generator's silent saturation.
@@ -1693,6 +1696,20 @@ derived from these numbers. The binomial model assumes independent attempts with
            `f831c5610c05620d557cdd5e978c68ae52365cb4c1f7320de58fdbd27e49dc60`, and never tries to reproduce it.
          - A file that cannot be reproduced is still not exempt from the integrity check: its content is fixed
            exactly.
+       - **The pinned file (author, 2026-12-21, approach B):** `prereg/v06/DENSITY_STUDY_omega.json`.
+         - It is the historical artefact of a valid development study, the ω study, whose result was a design input
+           of the decision ω = 1 (§2). It is not void. No committed version of the code writes it byte for byte: the
+           state of code that produced it was never committed (§10, "After S6").
+         - It is kept with its name and its bytes and is never overwritten. The check requires it to be present and
+           its SHA-256 to be `0639676eba68d1d733256041878486156007a2aa15b5edf6989ca9d5bbf37551`. It is never
+           reproduced, under any option: it is not a reproduced file, so `--only DENSITY_STUDY_omega.json` is refused.
+         - **Its successor** is `DENSITY_STUDY_omega_r2.json`, which the same study writes with the committed code.
+           The check requires the successor to be one of the reproduced files and to be present in `prereg/v06/`.
+           Its provenance is in §10: the first production is S6's 03a output, designated after its content was seen;
+           the second is an independent production from a clean clone at `137a10e` on the same machine, equal apart
+           from `runtime_seconds`.
+         - The successor is compared like every reproduced file: `runtime_seconds` is the only ignored path, and
+           `seeds.half_base` is compared.
     5. **The earlier manifests:** the v0.2, v0.3 and v0.5 manifests still verify (the plain verification of
        `audit/freeze.py`).
     6. **The provenance (S4 (a), technical condition 8.4).**
@@ -4485,6 +4502,145 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 
   This record gives no authority for a push, F3 or part 3c-2, or the freeze, salt or certificate.
 
+### The transfer of the development counts and the status of the DENSITY reference (2026-12-21)
+
+- **The commit of the record above (recorded afterwards):** with the author's approval, this file was committed locally as `172cfa5b177b311fc93abdda9f9f948f4e040203`, with the subject "Tesaron v0.6: after S6, the git history of 03a's reference (PREREG section 10)". Its parent is `b83d373`; +36/−0; the staged and the committed blob have the SHA-256 of the working file, `f4948eff999dc7c45729fae99b8d1362523e6d09d0b406a2300960d6450b43ef`; no CR, `git diff --check` clean; the 517 frozen entries byte-identical. Not pushed: `origin/main` remained `a309790`, nine local commits behind.
+- **The transfer of `DEV_COUNTS_F4.json` (the author's explicit approval, 2026-12-21).** The approval covers the copy only; the commit of the file needs a separate approval. Six steps, all held:
+  1. the target `prereg/v06/DEV_COUNTS_F4.json` did not exist;
+  2. the source `Tesaron_arsiv\2026-12-21_s6\01_devcounts\DEV_COUNTS_F4.json` had the SHA-256 `e1c6b67aeaf03d382df48105f9c6182c6c55c4b1e4aaf1918af9dbbe086d6942`, the value of the S6 record and of the stdout of 01;
+  3. the bytes were copied into a new file, created exclusively (103,338 bytes);
+  4. the target has the same SHA-256;
+  5. the source was unchanged afterwards: hash, size, time and mode;
+  6. nothing was staged or committed. The file is untracked in the working tree.
+- **The normative status of `DENSITY_STUDY_omega.json` (the author's decision, 2026-12-21):** it is a reference for development and reproduction, not a confirmatory reference. The author's reasons:
+  - §2 places it among the truth-free development studies;
+  - it holds no real label and no AUC;
+  - the confirmatory results come from the prospective test worlds fixed after the freeze;
+  - being an input to design decisions does not make it confirmatory evidence.
+- **A duty of record (the author):** the role of the density study in the decision ω = 1 stays recorded as a design input from the development phase. It is never presented afterwards as a confirmatory result.
+- **Approach B, to be designed:** the old reference is kept and never overwritten; a new reference version with recorded provenance is made; the deviation of 03a in S6 stays unchanged. The decision on the status does not approve any change of the file classification or of the policy of production: each change of code needs its own approval.
+- **The designer's draft of B** is in the wiki (`analyses/tesaron-v06-density-r2-design-2026-12-21`) and waits for the author's approval. Its points: a fourth list `PINNED` for the old file (its SHA-256 `0639676eba68d1d733256041878486156007a2aa15b5edf6989ca9d5bbf37551`, never reproduced, its successor named); the new file `DENSITY_STUDY_omega_r2.json` in `REPRODUCED`; the production of S6's 03a (`fdd8d184273bd5b98c32c5d63cae5e18992264da81b8f39cc817605609197a46`) as the first production; one independent second production from a fresh clone at `137a10e`, compared by two comparators, with no retry; then the change of `prefreeze_check` and its tests, the transfer and the commits, each approved separately.
+
+### Approach B approved; the second production of r2 (2026-12-21)
+
+- **The author's approval of B and of its three choices:**
+  - the new reference is named `DENSITY_STUDY_omega_r2.json`;
+  - the old reference goes into a new class `PINNED`, not into `VOID`. Its name and bytes are kept, its SHA-256 `0639676e…7551` is pinned, it is never reproduced, and its relation to the new reference is recorded. The author's reason: the old file does not come from an invalid study; it is a historical artefact of a valid development study whose origin of production cannot be rebuilt;
+  - S6's 03a output counts as the first production of r2. It is tied to the source commit `137a10e`, the check of the process identity, the hash-chained event log, the independent comparison and the read-only archive.
+- **A nuance of record (the author):** S6's output was designated the first production of r2 **after its content had been seen**. This is a design decision, acceptable for a development reference. It is never presented as a blind or pre-specified production.
+- **The author's explicit approval of one second production,** with these limits:
+  - a new clone fixed at `137a10e`;
+  - the source repository stays read-only and unchanged before and after the clone;
+  - no ignored file, cache or earlier output enters the clone;
+  - S6's recorded command and environment are used;
+  - `dev_runner density --n 100` runs once, with no retry;
+  - the evidence is kept in a new archive folder;
+  - the acceptance needs equality from both comparators, `s6.jsoncmp` and the `compare_documents` of §8 step 8, under the existing rule. No exception besides `runtime_seconds`; in particular `half_base` is not left out;
+  - any mismatch, failing exit code or unverifiable condition makes the production a failure: r2 is not made, nothing is rerun, and the decision returns to the author.
+- **A precision of record (the author):** being on the same machine and operating system, this is not a replication on another machine or environment. It is an independent reproduction attempt with a separate clean clone and a separate production process.
+- **The run** (evidence and its own record: `Tesaron_arsiv\2026-12-21_density_r2\`, `RECORD.md` SHA-256 `406f7d8e7510a2d485dbedb4d08e92eb83e20ac9c350ac16a0a95f034f5c2c60`; 11 evidence files, all read-only):
+  - **The clone:** `git clone --no-hardlinks --no-checkout` of the local repository, then a detached checkout of `137a10e`. Before the run its status with ignored files was empty and it held no `__pycache__`; the same after.
+  - **The production:** a small launcher (`run_r2_launcher.py`) calls the clone's own `prefreeze_check.run_in_fresh_interpreter`, the function that made 03a's production, with `audit.v06.dev_runner density --n 100`.
+    - The environment: the inherited one without `PYTHONPATH`, `PYTHONSTARTUP` and `PYTHONHOME` (none was set), plus `PYTHONPATH` = the clone, `PYTHONDONTWRITEBYTECODE=1` and `PYTHONUNBUFFERED=1`. The names the harness records in plain had the values of 03a's `launch_intent`.
+    - 07:07:50–07:15:08 UTC, exit code 0, stdout empty, no traceback; Python 3.14.2 and numpy 2.4.1.
+  - **The comparisons:** the first production (SHA-256 `fdd8d184…7a46`, as S6 recorded it) against the second (`32f858be27c551031bdde628c2f1b1d23847a83f8b0e4311e3a0e964f914904b`):
+    - `s6.jsoncmp`, from the S6 archive's own tools copy: exit code 0, "0 difference(s) outside runtime_seconds";
+    - the clone's `compare_documents` with `(("runtime_seconds",),)` only: no difference.
+
+    `seeds.half_base` is 750000 in both files and was compared.
+  - **The result: the second production equals the first apart from `runtime_seconds`** (507.3 s and 436.6 s). The condition of B holds.
+  - **Unchanged afterwards:** the source repository (HEADs and both `.git/index` files, checked without git), the S6 archive (event log and record), no `__pycache__`, and no Python process left.
+- **The classification of `DEV_COUNTS_F4.json` (the author's requirement):** the transferred file is in exactly one list, `REPRODUCED`, today and under B. `classification_problems` on the real `prereg/v06/` returns no problem. The coding round of B keeps this, with a test.
+- **Still waiting, each a separate approval:** the coding round of B and its tests; the changes of §8 and §9; the transfer of r2 into `prereg/v06/`; the commits. No push, no F3 or part 3c-2, and no freeze, salt or certificate.
+
+### The coding round of B (2026-12-21)
+
+- **The author's acceptance of the second production:** the pre-set technical condition of B holds. It is recorded as a successful independent reproduction on the same machine, not as a replication on another machine.
+- **The author's approval of the coding round, in three stages:**
+  - **A, the text first:** §9 check 4 (four lists; the old DENSITY reference pinned; the new `DENSITY_STUDY_omega_r2.json` reproduced); §8 step 8 and row A58 of Appendix A; in §2, the decision ω = 1 kept as a design input from the development phase. This text is the coder's normative specification. Done: §2, §8 step 8, §9 check 4 and row A58 now say so.
+  - **B, then the code:** `audit/v06/prefreeze_check.py` and the tests it needs. Binding conditions:
+    1. the SHA-256 of the old DENSITY file stays `0639676e…7551`;
+    2. the pinned file is never reproduced, under any condition;
+    3. the new r2 file never overwrites the old file;
+    4. every JSON is in exactly one class;
+    5. a test fixes `DEV_COUNTS_F4.json` in the reproduced class;
+    6. `half_base` stays compared;
+    7. no new exception of comparison besides `runtime_seconds`.
+
+    If the coder sees a need to go beyond the files or functions fixed beforehand, it stops; no scope is added of its own accord.
+  - **C, the verification:** the full list of changed files with their hashes; a reading of the changes of this text; the full test run from a separate copy; positive and negative tests of the four classes; a check that the real repository has no unexpected change.
+- **Outside this approval:** the transfer of r2 into `prereg/v06/` (both productions stay in their archives, read-only), every commit, a push, F3 or part 3c-2, and the freeze, salt or certificate.
+- **The author's methodological note:** the distinction between reproduced and pinned files lets Tesaron classify its reference artefacts by their historical provenance, so that a development artefact that cannot be reproduced but is historically valid does not silently disappear.
+- **Until the transfer of r2:** on the real repository the check reports that the successor `DENSITY_STUDY_omega_r2.json` is missing. That is expected and is no defect of the code.
+- **The code and the tests (the coder, then the designer's verification, 2026-12-21):**
+  - **Changed files** (SHA-256 after):
+    - `audit/v06/prefreeze_check.py` `356cc32db8b20129e8952d03c1dc81368fda85b060e1eb10dc4b2da502fe0f0a`;
+    - `tests/test_v06_prefreeze_checks.py` `515d3eec62201f9e27327f19a4279cf617ed450e36019b81e671a24aca6b2db7`;
+    - `tests/test_v06_prefreeze_fixture.py` `07b44da6eeb0a38f17ce655e6c5845cdbb8ade97d03563be49f3c783b1770247`;
+    - `tests/test_v06_prefreeze_keepdir.py` `4636c3be9a924d677d4127bf31bcfcd8a8c3109e7220d3c284acb97bb5209107`;
+    - `tests/test_v06_prefreeze_boundary.py` `89a8cc31b11618e2e0ab3634132e578f1d774c8b4de4a62d6ed13826df09dc07`;
+    - `tests/test_v06_freeze_tool.py` `9feaf7c536a6b1460a5f1b20dcfc80c7d6df121eef7ac2e7cb5973fffd32520c`;
+    - new: `tests/test_v06_prefreeze_pinned.py` `be791d32c1f67131e1dd21d33b61124544e55979f7331d801e503347b41b5990`.
+
+    Unchanged: `audit/v06/provenance.py`, `tests/test_v06_confirm_chain.py`, and every file of `prereg/v06/`.
+  - **The code** (read by the designer in the diff):
+    - the density row of `REPRODUCED` is named `DENSITY_STUDY_omega_r2.json`; its module, arguments and ignored paths are unchanged;
+    - `PINNED` holds the old file, its full SHA-256 and its successor;
+    - `classification_problems` uses four lists;
+    - `check_reproduce` checks the pinned file's presence and hash, and its successor's membership and presence. It only hashes the pinned file, never parses or reproduces it;
+    - the module docstring and the comments describe the four lists;
+    - no new function. `compare_documents`, `strip_paths`, `IGNORED_RUNTIME`, `main` and the keep-dir logic are unchanged.
+  - **One pinned hash changed on purpose:** the test that pins the `ast.dump` hashes of five functions as of `cbe707d` now pins the new hash of `classification_problems` (`bd7f4ee8…999c`), with a comment giving the reason. `compare_documents`, `strip_paths` and the others keep their old hashes.
+  - **The tests of the seven conditions** (`test_v06_prefreeze_pinned`, 33 tests): the exact `PINNED`; the old name never passed to the starter and refused by `--only`, with and without `--keep-dir` (exit 2, no folder); every file of the study folder unchanged after a full check; no name in two of the four lists, and the fixture's positive case and negatives (a JSON in no list, the pinned name also in another list, the pinned file missing or with one byte changed, the successor missing or not reproduced); `DEV_COUNTS_F4.json` once in `REPRODUCED` and nowhere else; `half_base` compared (a difference only there is found; present in one file only is a difference); only `runtime_seconds` ignored, by every reproduced row.
+  - **The full run** from a separate copy of the working tree (the four sealed files replaced by empty placeholders, so that they were not read; `run_dev/` and byte code left out; `-B`, `PYTHONDONTWRITEBYTECODE=1`): 2,718 tests in 2,830 s, 5 skipped, **2 failures**. Both are in `tests/test_v06_devcounts_tool.py`, a file this round did not touch:
+    - `test_an_output_inside_the_repository_is_refused_with_exit_2_before_any_world`;
+    - `test_the_canonical_record_itself_is_refused_in_the_fixture_and_in_the_real_repository`.
+
+    Both fail only at `assertFalse((ROOT / "prereg/v06/DEV_COUNTS_F4.json").exists())`. Their earlier assertions hold: the tool refuses that output with exit code 2, as "outside the repository". The approved transfer made the file exist, so absence no longer stands for "the tool did not write it". In the copy without the transferred file, both pass (2 tests, OK). The cause is the transfer, not B.
+  - **The real repository after the round:** HEAD `172cfa5` and `.git/index` as before; only the listed files changed, plus the untracked `DEV_COUNTS_F4.json` from the transfer; no new byte code; no CR; `git diff --check` clean; no Python process left.
+- **The fix of the two stale tests (the author's explicit approval, 2026-12-21, option (a)):**
+  - The failure is no defect of B's code. `DEV_COUNTS_F4.json`, absent before, was brought into the repository by a separate, approved operation, and the tests' old assumption no longer held.
+  - **The change:** only the two assertions `assertFalse(... DEV_COUNTS_F4.json ... .exists())` in `tests/test_v06_devcounts_tool.py`. Each test now records the target's state before the call ("absent", or the SHA-256 of its bytes), determines it again afterwards, and requires the two to be equal. A creation, a deletion and a change of content are therefore caught. Their other checks are kept: exit code 2, "outside the repository", `real_state()` before and after.
+  - **The limit, in the author's words, also as a comment in the test:** the check proves that the tool made no lasting change to the file. On its own it does not prove that the file was never rewritten with the same bytes.
+  - **Boundaries kept:** no production code, no change of `prefreeze_check.py` or of this file by the fix, no other test; the AST hash already accepted was not reopened.
+  - **The file:** SHA-256 `7e3f78f34d5c3007897502676d51035502d8472443d5010e5d5fb78a9bfaaa3c` before, `1aebecc7475f2c49c7620e90fa411b592f96819f522c2676de6aa18d0a7bdc2c` after. The designer read the diff: two local functions `state`, two states taken before, two `assertEqual`, two comments.
+  - **The verification:** the whole module `test_v06_devcounts_tool`, from the designer's separate copy holding the transferred file: 50 tests, OK, none skipped. The coder's own run gave the same. `DEV_COUNTS_F4.json` still has the SHA-256 `e1c6b67a…6942`. HEAD and `.git/index` are as before; no byte code; no CR; `git diff --check` clean.
+  - **Two records, kept apart:**
+    - the full run (before this fix) gave 2,716 passing tests, 5 skipped and the 2 failures above;
+    - the new versions of the two tests were verified separately, in the module run.
+
+    No full run has been made since the fix, so this is not reported as 2,718 tests passing in one run.
+- **Not authorised by this approval:** a commit, the transfer of r2, a push, the freeze.
+
+### The transfer of r2 and the check of the real classification (2026-12-21)
+
+- **The author's explicit approval:** the transfer of r2 by the six steps, with the full 64-character SHA-256 of the archive's record, not an abbreviation. The old DENSITY file stays pinned and is never overwritten. Then two checks: the classification of the real `prereg/v06/`, and a new full test run.
+- **The transfer (six steps, all held):**
+  0. The S6 event log's "hashed" event of 03a records `fdd8d184273bd5b98c32c5d63cae5e18992264da81b8f39cc817605609197a46` for `keep/DENSITY_STUDY_omega.json/produced.json`.
+  1. The target `prereg/v06/DENSITY_STUDY_omega_r2.json` did not exist.
+  2. The source, `Tesaron_arsiv\2026-12-21_s6\03a_DENSITY_STUDY_omega\keep\DENSITY_STUDY_omega.json\produced.json`, has that full SHA-256.
+  3. Its bytes were copied into a new file, created exclusively (3,826 bytes).
+  4. The target has the same full SHA-256.
+  5. The source was unchanged afterwards: hash, size, time and mode.
+  6. Nothing was staged or committed; the file is untracked.
+
+  The old `DENSITY_STUDY_omega.json` had its pinned SHA-256 `0639676e…7551` before and after.
+- **The check of the real classification** (`prefreeze_check` from the real repository, `-B -I`; no reproduction: `check_reproduce` with an empty selection and a starter that fails if it is ever called):
+  - `classification_problems` returned no problem;
+  - the sealed, void and pinned checks returned no problem: the pinned file has its SHA-256, and its successor is present and reproduced;
+  - every JSON is in exactly one list: `DENSITY_STUDY_omega.json` pinned; `DENSITY_STUDY_omega_r2.json`, `DEV_COUNTS_F4.json`, `DIAGNOSIS_blame.json`, `FOLD_STUDY_train.json` and `PAIRS_SUPPORT_AUDIT.json` reproduced; the four sealed files sealed; `DENSITY_STUDY_m_grid_void.json` void;
+  - `DEV_COUNTS_F4.json` is once in the reproduced list and nowhere else;
+  - the eight files of `prereg/v06/` other than the sealed ones had the same names and SHA-256 before and after. The sealed files were never opened: only their presence is checked.
+- **The new full run** (2026-12-21, 09:01:56–09:48:32 UTC): a fresh copy of the working tree, holding the current code, the current tests, `DENSITY_STUDY_omega_r2.json` and `DEV_COUNTS_F4.json`. As before, the four sealed files were empty placeholders, `run_dev/` and byte code were left out, and the run used `-B` and `PYTHONDONTWRITEBYTECODE=1`.
+  - **Result: 2,718 tests, OK, 5 skipped, no failure, no error.** It covers B's new tests and the two corrected tests together.
+  - Every code, test and data file of the copy equalled the working tree's. Only this file differed: the copy lacks the 20 lines of the record just above, which were added after the copy was made. No line of §9, of the table the tests read, or of the markers of Appendix A is among them.
+  - **The three results, kept apart:**
+    - the earlier full run: 2,716 passing, 5 skipped, 2 failures;
+    - the corrected module: 50 passing;
+    - this full run: 2,718, all passing apart from the 5 skipped.
+  - **The real repository afterwards:** HEAD `172cfa5` and `.git/index` as before; the pinned file `0639676e…`, r2 `fdd8d184…` and `DEV_COUNTS_F4.json` `e1c6b67a…`; no byte code; no Python process. The working tree holds only the expected changes: eight modified files and three new ones (the new test file, r2, `DEV_COUNTS_F4.json`).
+- **What this supports, and what it does not:** a strong basis for the technical acceptance of B's code and of the r2 reference. It is no approval of a commit or of the freeze. The commit boundaries of the code and tests, the data files and this text are decided next, together.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -4619,7 +4775,7 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|
 | A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
-| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the three classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else into the repository; with `--keep-dir PATH` (author, 2026-12-08, S6 decision 1 (a)) it keeps each reproduction's produced JSON, stdout and stderr in a new folder outside the repository, also on failure |
+| A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the four classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256; the one pinned file with its pinned SHA-256 and its reproduced successor, never reproduced itself: author, 2026-12-21, approach B); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else into the repository; with `--keep-dir PATH` (author, 2026-12-08, S6 decision 1 (a)) it keeps each reproduction's produced JSON, stdout and stderr in a new folder outside the repository, also on failure |
 | A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |
 | A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
 

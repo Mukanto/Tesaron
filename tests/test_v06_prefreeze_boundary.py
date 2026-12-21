@@ -253,9 +253,9 @@ class RealRepositoryTests(unittest.TestCase):
         from audit.v06 import prefreeze_check
 
         before = real_state()
-        problems = prefreeze_check.keep_dir_problems(ROOT, ROOT / "prereg" / "v06", ["DENSITY_STUDY_omega.json"])
+        problems = prefreeze_check.keep_dir_problems(ROOT, ROOT / "prereg" / "v06", ["DENSITY_STUDY_omega_r2.json"])
         self.assertEqual(len(problems), 1)
-        self.assertIn("DENSITY_STUDY_omega.json: the output must be outside the repository", problems[0])
+        self.assertIn("DENSITY_STUDY_omega_r2.json: the output must be outside the repository", problems[0])
         self.assertEqual(real_state(), before)
 
 
