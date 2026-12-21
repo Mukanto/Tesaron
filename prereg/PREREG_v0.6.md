@@ -4371,6 +4371,84 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 
   No push, no transfer of DEV_COUNTS, no F3 and no freeze, salt or certificate.
 
+### The author's acceptance of U-1 and the commit of its record (2026-12-21, recorded afterwards)
+
+- **The author's acceptance:** U-1 is a success by its pre-written criteria.
+  - The `.pth` files are no finding. They are the concrete record of the limit of isolation that `-s` does not remove, and they are to be kept in mind when the results of S6 are read.
+  - No new design round and no new independent review.
+  - The order the author set: first the commit of the U-1 record as a separate commit, then a separate decision on the real S6.
+- **The commit:** with the author's approval, this file was committed locally as `137a10e3ffe545754c097998273f729f1ad5ea1f`, with the subject "Tesaron v0.6: U-1 read-only trial record (PREREG section 10)". Its parent is `f82e116`; `f82e116` was not changed.
+  - The commit holds exactly this one file: +126/−0. The staged and the committed blob have the SHA-256 of the working file, `6935b1cd13fb97bcaebdb0b3cedae58930f94fdcb18792034ecc59720cfc8a7d`.
+  - No frozen path changed (115, 177 and 225 entries, byte-identical); no CR; `git diff --check` is clean.
+  - It was not pushed: `origin/main` remained `a309790`, seven local commits behind.
+- Like the record of `f82e116`, this record was not written right after the commit, so that the working tree stayed clean for S6. It enters with the next approved commit.
+
+### The real S6 (2026-12-20 23:49 UTC to 2026-12-21 03:55 UTC)
+
+- **The author's approval (2026-12-21):** the full chain, run by the designer from a visible terminal tab.
+  - The next operation may start only if every check of the previous one holds. Any deviation stops the chain.
+  - The value `all_at_least_two` appears for the first time inside the real S6. The evidence of the preparation and the evidence of the experiment are therefore kept apart: the synthetic gate values of U-1 are in `Tesaron_arsiv\2026-12-21_u1_trial`, the real S6 is in `Tesaron_arsiv\2026-12-21_s6`.
+- **The designer's checks before the start, without git:**
+  - the harness's files are those of round fourteen;
+  - the HEADs are `137a10e` (Tesaron) and `41967f5` (kapi-oss); the files of `prereg/v06/` are in place.
+- **How:** `s6 baseline`, then each operation by its own `launch` and its own `close`, from `…\2026-12-21_s6\00_baseline\tools`. No Ctrl+C, and no git command in either repository while the archive was open.
+- **The operations** (times UTC; the conditions are those of the harness's record):
+
+  | Operation | Launched – ended | Duration | Exit code | Verdict | Conditions |
+  |---|---|---|---|---|---|
+  | 01_devcounts | 23:50:16 – 00:03:49 | 812 s | 0 | success | 17 of 17 |
+  | 02_dryrun | 00:05:06 – 00:09:00 | 234 s | 0 | success | 18 of 18 |
+  | 03a_DENSITY_STUDY_omega | 00:09:57 – 00:18:25 | 508 s | 1 | **deviation** | 8 of 11 |
+  | 03b_PAIRS_SUPPORT_AUDIT | 00:37:22 – 00:49:06 | 704 s | 0 | success | 11 of 11 |
+  | 03c_DIAGNOSIS_blame | 00:50:54 – 02:05:53 | 4499 s | 0 | success | 11 of 11 |
+  | 03d_FOLD_STUDY_train | 02:08:06 – 03:53:22 | 6315 s | 0 | success | 11 of 11 |
+
+- **01, the development counts (the result of the experiment):**
+  - `all_at_least_two` is 1, and the harness's fresh evaluation verified it. `overall_min_claims` is 35; `component_folds_below_two` is 0. The gate is clear.
+  - `DEV_COUNTS_F4.json` has the SHA-256 `e1c6b67aeaf03d382df48105f9c6182c6c55c4b1e4aaf1918af9dbbe086d6942`. It stays in the archive. Its transfer to `prereg/v06/` needs the author's separate approval.
+- **02, the dry run:** every check held, and the `.git/index` of kapi-oss did not change.
+- **03a, the deviation:**
+  - The reproduction ended with "PRE-FREEZE CHECK FAILED" and exit code 1. Three conditions do not hold: `exit_code_0`, `stdout_exactly_the_three_lines`, `independent_comparison_no_difference`. Every other condition held: the content of both repositories was unchanged, the process check passed, stderr was empty.
+  - The independent comparison found exactly one difference outside `runtime_seconds`: `$.seeds.half_base: only in the second`. The rerun holds `seeds.half_base: 750000`; the committed file does not.
+  - **The designer's reading of the cause** (an interpretation from the available evidence, not a proven root cause): the shared seed note `SEED_NOTE` of `audit/v06/dev_runner.py` holds `"half_base": SEEDS.HALF_BASE`. The committed `DENSITY_STUDY_omega.json` (file time 2026-11-30 22:21 local) does not hold the key; the other three committed files of 03 hold it. The fields of the study's results (`per_omega`, `chosen_omega` and the others) are identical. During S6 this rested on the file times and the code only: no git ran while the archive was open. The git history was read after the chain; that reading is recorded separately.
+  - The comparison has no tolerance by the pre-registration, so the verdict "deviation" is right. The sequence stopped (event 43) and waited for the author's decision.
+- **The author's decision after 03a: continue** (event 46). The decision file is `Tesaron_arsiv\2026-12-21_s6_decisions\DECISION_1_after_03a.txt`, SHA-256 `4a5eb0a10966aa5cd97cb85b715be4525de3a41d23fae02825e3e4bda55f7f24`; its first line is `DECISION: continue`, followed by the author's words. Its binding conditions:
+  - 01 and 02 are kept as successes; 03a is kept as a deviation;
+  - the "PRE-FREEZE CHECK FAILED" of 03a is never turned into a success;
+  - the expected file and the criterion of comparison are not changed;
+  - the field `half_base` in the output of 03a is never deleted;
+  - 03b starts by its own command; 03c only if 03b succeeds; 03d only if 03c succeeds;
+  - every new reproduction passes its own checks of integrity, process, stdout/stderr and pre-freeze;
+  - any new deviation stops the sequence again and waits for a new decision;
+  - the whole S6 chain may not be called an unconditional success; the root cause of 03a is a separate design decision.
+
+  The designer did not offer an exception for `half_base` in the comparison: added after the result, it would change a criterion after seeing an outcome.
+- **03b, 03c and 03d:** each succeeded by its own checks. The independent comparison found "0 difference(s) outside runtime_seconds" in each.
+- **After the chain:**
+  - `s6 verify`: "91 events, chain ok, 0 problem(s)".
+  - The record: accepted `01_devcounts`, `02_dryrun`, `03b_PAIRS_SUPPORT_AUDIT`, `03c_DIAGNOSIS_blame`, `03d_FOLD_STUDY_train`; skipped `03a_DENSITY_STUDY_omega`; gate clear; no evaluation pending; no next operation; no pending decision; no final stop.
+  - At this point, `control\S6_EVENTS.jsonl` has the SHA-256 `89b0fbf48bab181701ab62b662d021a8d99873927c69bd41fff682971918d966` and `control\S6_RECORD.json` has `25e4f60b73789a8973095a954a857ebc6ff1fc8bed610ac5a208155fa8123a21`.
+  - The archive holds 93 files. The 90 files of the operations' folders are read-only; the lock, the event log and the record in `control\` stay writable by the harness's design.
+- **The designer's own checks afterwards, without git:**
+  - in both repositories, HEAD, the branch ref, and the bytes, size and time of `.git/index` equal the state before the start;
+  - no Python process was left;
+  - no `__pycache__` entry is newer than the baseline: the newest is from 2026-12-07 in Tesaron and from 2026-11-18 in kapi-oss.
+- **The result, as the author asked it to be reported:**
+  - 01: success;
+  - 02: success;
+  - 03a: pre-freeze deviation, kept as such;
+  - 03b, 03c, 03d: success, each by its own checks.
+
+  The S6 chain as a whole is **not** an unconditional success.
+- **To keep in mind when the results are read:** the `.pth` files of the system site-packages run at the start of every interpreter, also in every child of S6 (see U-1).
+- **Not verified:** the cause of 03a. It is an interpretation, not a proven root cause; during S6 it rested on the file times and the code.
+- **Next, each a separate decision of the author:**
+  - the commit of this record;
+  - the design decision on the root cause of 03a;
+  - the transfer of `DEV_COUNTS_F4.json` to `prereg/v06/`.
+
+  No push, no F3 and no freeze, salt or certificate.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
