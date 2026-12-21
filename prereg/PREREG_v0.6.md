@@ -4641,6 +4641,27 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
   - **The real repository afterwards:** HEAD `172cfa5` and `.git/index` as before; the pinned file `0639676e…`, r2 `fdd8d184…` and `DEV_COUNTS_F4.json` `e1c6b67a…`; no byte code; no Python process. The working tree holds only the expected changes: eight modified files and three new ones (the new test file, r2, `DEV_COUNTS_F4.json`).
 - **What this supports, and what it does not:** a strong basis for the technical acceptance of B's code and of the r2 reference. It is no approval of a commit or of the freeze. The commit boundaries of the code and tests, the data files and this text are decided next, together.
 
+### The commit of approach B (2026-12-21, recorded afterwards)
+
+- **The author's decision: one commit of eleven files** (option (a)). The code, the tests, the normative text of this file and the reference data depend on each other. The code expects four lists; the text defines the new name, the pinned class and the rules of the check; the data complete the classification of the real folder. Two commits would have left a first commit that reports a missing successor and that no full run had verified. The atomic unit lets a later reviewer find the working code, the text that defines it and the reference data at one point of git.
+- **The commit:** `a67bcc355c22ad64a0ac5a4acc08035a2f340b94`, with the subject "Tesaron v0.6: approach B, the pinned DENSITY reference and its reproducible successor". Its parent is `172cfa5`.
+  - **Eleven files.** Eight changed: `audit/v06/prefreeze_check.py`, `prereg/PREREG_v0.6.md`, `tests/test_v06_devcounts_tool.py`, `tests/test_v06_freeze_tool.py`, `tests/test_v06_prefreeze_boundary.py`, `tests/test_v06_prefreeze_checks.py`, `tests/test_v06_prefreeze_fixture.py`, `tests/test_v06_prefreeze_keepdir.py`. Three new: `prereg/v06/DENSITY_STUDY_omega_r2.json`, `prereg/v06/DEV_COUNTS_F4.json`, `tests/test_v06_prefreeze_pinned.py`.
+- **The nine checks before the commit, all held:**
+  1. the staged set was exactly the eleven files;
+  2. all eleven had mode 100644;
+  3. every staged blob equalled its working file byte for byte;
+  4. r2 had `fdd8d184273bd5b98c32c5d63cae5e18992264da81b8f39cc817605609197a46`;
+  5. `DEV_COUNTS_F4.json` had `e1c6b67aeaf03d382df48105f9c6182c6c55c4b1e4aaf1918af9dbbe086d6942`, the full value of the S6 event log;
+  6. the old `DENSITY_STUDY_omega.json` was not staged, and its index entry equalled HEAD's;
+  7. its pinned SHA-256 `0639676eba68d1d733256041878486156007a2aa15b5edf6989ca9d5bbf37551` was unchanged;
+  8. the 517 frozen entries (115, 177 and 225) were byte-identical, and none of the eleven paths is in a manifest;
+  9. `git diff --cached --check` was clean.
+
+  No file of the commit holds a CR. The repository's `.gitattributes` (`* text=auto eol=lf`) therefore changes no byte.
+- **The full test run on this tree:** 2,718 tests, OK, 5 skipped, no failure (the run of the record above). The tree tested differed from the commit only in the last 20 lines of the record of the transfer, written after the copy; none of them is in §9, in the table the tests read, or among the markers of Appendix A.
+- **After the commit:** every committed blob equals its working file; the working tree was clean. It was not pushed: `origin/main` remained `a309790`, ten local commits behind.
+- This record was written afterwards, with the author's separate approval, and is committed on its own. It changes none of the verifications of `a67bcc3`, neither the experimental ones nor those of the code: it only completes the history of decisions and checks. No push, no F3 or part 3c-2, and no freeze, salt or certificate.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
