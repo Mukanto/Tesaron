@@ -399,7 +399,9 @@ closure; it does not establish independence.
 2. **T-2-S and T-2-Flat:** T-2-L's degrees shuffled among the sources, 20 uniform permutations per world (the seeds of
    the `perm` role, §7; 2b-1), with the
    one-sided Poisson-binomial probability at h̃_w = (H_w + 1)/21; v0.5's exact flat-profile benchmark. Not arms of H1
-   or H3; T-2-Flat uses no common degree.
+   or H3; T-2-Flat uses no common degree. Where the report prints the probability of T-2-S, the next line is (author,
+   2026-12-22): "This probability is a descriptive summary, not a randomization test: it treats each world's corrected
+   share as exact, and the correction counts the observed assignment as a success in every world."
 3. **The cross-fitted T-2:** T-2 per evaluation fold with the cross-fitted degrees, descriptive, not compared directly
    with v0.5. **Computation (author, 2026-12-07, 2b-2 (a)):** for each evaluation fold f separately, each world's cross-fitted
    degrees of fold f and only the statements of the atoms in fold f; v0.5's T-2 rule (band outcome) per world; then,
@@ -1163,7 +1165,8 @@ derived from these numbers. The binomial model assumes independent attempts with
    again after the repairs; a second review if the author or the first review asks for it.
 7. **Gate certificate** (§6.3), on the code tree after the review's repairs; a later code change requires a new
    certificate. Prerequisite (author, 2026-12-21): part 3c-2 accepted, with its end-to-end synthetic rehearsal in C
-   successful (§6.1). This pre-run qualification is not the run-specific PRR of step 13.
+   successful (§6.1). The rehearsal must still stand for the code of this step (§9, part 3c-2, C, "A later change of the
+   code"). This pre-run qualification is not the run-specific PRR of step 13.
 8. **Just before the freeze:** this file's status line becomes the frozen status line (as v0.5); `certify --verify`;
    the full test suite on the tree to be frozen; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
    the certificate fields of §6.3, tracked files, status lines,
@@ -1174,7 +1177,8 @@ derived from these numbers. The binomial model assumes independent attempts with
    paths.
 9. **The author's approval, then the freeze:** the manifest written and verified with coverage; the freeze record
    outside the manifest; committed, verified in a fresh clone, pushed with the author's OK; exactly one commit ever
-   touches the manifest. Prerequisite, as for step 7: part 3c-2 accepted, with its rehearsal in C successful (§6.1).
+   touches the manifest. Prerequisite, as for step 7: part 3c-2 accepted, with its rehearsal in C successful (§6.1) and
+   still standing for the code of this step (§9, part 3c-2, C).
 10. **The salt (author's decision, 2026-12-06):**
     > Post-freeze salt generation. The v0.6 confirmatory seed procedure follows the v0.5 post-freeze procedure.
     > 1. The complete protocol and implementation are frozen in a public commit before salt generation.
@@ -3288,6 +3292,52 @@ derived from these numbers. The binomial model assumes independent attempts with
         stay outside the boundary.
     - **Acceptance:** the eleven criteria of the designer's scope, with the author's binding conditions (§10, B-K1–B-K7).
       The effect on the running time is reported; with no limit fixed in advance it is not a gate on its own.
+- **Part 3c-2, C: the synthetic end-to-end rehearsal (author, 2026-12-22: C1–C3, option (a) each; K3 and the timing rule
+  of §6.1).** It shows before the freeze that a fresh agent, with the frozen instructions only, reproduces every number
+  that the run's side writes. It uses synthetic correctness. No AUC, statistic or decision of it is a result of Tesaron,
+  and it does not stand for the run-specific PRR (§6.1).
+  - **The data.** Development worlds only (§7). The correctness of an atom is a fixed function of a text that names the
+    world's seed and the atom; it depends on no real truth, report, score or degree. A few attempts are given another
+    status by construction, since the development draws have none of it. No reference label, sealed file, salt or test
+    world is used. The function, the constructed attempts and the seeds are fixed in the commit of the driver, before any
+    agent starts, and are not changed after a result is seen. This text does not state them, because the agent reads this
+    file; §10 records them after the rehearsal. Which decision H1 gives there is no criterion.
+  - **Two rehearsals (C1 (a)),** each with its own fresh agent: one of the size of the real run (`n_required` selected
+    worlds), and one in which fewer worlds are selected (outcome 2), whose fields the first never has.
+  - **The production.** The driver `audit/v06/prr_rehearsal.py` runs the production code of the attempts, the analysis,
+    `RESULTS.json`, `F3_INPUTS/`, the manifest and the package writing. Only the labels, the true-reliability arm, the
+    seeds, the constructed attempts and the identity fields of the chain are replaced. It builds its own synthetic access
+    and never calls `grant`. The production validity check reads the truth of a world, for |H| only; right after it the
+    driver removes the truth and the reliabilities from the world, so that any later read stops the production. A test
+    shows this. The driver imports none of `seal`, `runner`, `sealed_labels` and `sealed_eligibility`, no production
+    module imports it, and it refuses to write inside the repository. Each package is
+    produced twice, and the two must be byte-identical. The outputs stay outside the repository, in a folder marked
+    synthetic, and are never presented as a real `RESULTS.json` or `F3_INPUTS/` (K3).
+  - **The agent.** The procedure of §6.1, in the Independent session. Its task folder holds the instructions, the schema,
+    this file and the inputs, read-only and with their SHA-256 recorded, and nothing else. The agent is told that the data
+    are synthetic. It is not told the function, the constructed attempts, the expected results or the run's side.
+  - **Success (C2 (a)).** For each rehearsal, all of these hold:
+    1. the two productions are byte-identical, and the planned statuses occurred;
+    2. `check_inputs.py` reports no failure and no forbidden field;
+    3. the first complete agent's `PRR_RESULT.json` validates, and `compare.py` finds no disagreement (exit status 0);
+    4. the agent's `INPUT_CHECKS.json` is valid and every check in it is true. If it is missing or invalid, the PRR is
+       still complete (the correction round of B), but this part was not shown, and the author decides;
+    5. on a copy of `RESULTS.json` with two values changed on purpose, one of class H1 and one descriptive,
+       `compare.py` finds both;
+    6. the transcript shows that the agent read only its task folder and used only the standard library.
+  - **A disagreement.** The single resolution agent of §6.1 is started, to find on which side the error lies. The rehearsal
+    is not successful in either case, also when the agent erred. The cause is recorded. A new rehearsal needs the author's
+    decision; agents are never started one after another until a comparison is clean. An incomplete PRR follows Q-A2: at
+    most two further agents with the same material.
+  - **A later change of the code (C3 (a)).** The driver produces both packages again. The rehearsal stands if
+    `INSTRUCTIONS_F3.md`, `OUTPUT_SCHEMA.json`, `compare.py`, `check_inputs.py` and `requirements.lock` are unchanged and
+    every file of `F3_INPUTS/` and `RESULTS.json` are byte-identical in both packages, and if no rule of §3, §4 or §6.1 that
+    the instructions use has changed (the agent reads these sections). Otherwise it is repeated. A change of wording there
+    is recorded and put to the author. This is checked before the gate certificate and again before the freeze (§8 steps 7 and 9).
+  - **Files:** new `audit/v06/prr_rehearsal.py` and `tests/test_v06_prr_c_rehearsal.py`. Every other file is unchanged; a
+    need to change one stops the work and goes to the author.
+  - **What it does not show:** the chain, the salt, the seal and the reading of real labels; the branch `f6_ok` false (only
+    B's tests cover it); a decision other than the one that occurs; another machine.
 
 ## 10. Changes, drafts and repairs
 
@@ -5321,6 +5371,24 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The designer's verification.** Ten reports of all outcomes with a printed scope or reading table were printed from hand-made fixtures with the code of `7a43e4c` and with the new code. They differ only in the approved lines, and every changed line stands in this file word by word, except the heading named above. The syntax trees of the two modules are equal apart from strings. The coder's eight mutants were all caught.
 - **The full test run:** 2026-12-22T06:12:31Z to 2026-12-22T06:23:43Z, six parallel copies of the working tree (sealed files as empty placeholders): 2933 tests, the number that `discover` counts (2928 before, and the 5 new ones), none failed, 5 skipped. The working tree also held the corrections of four public documents (`README.md`, `LIMITATIONS.md`, `REPORT_v0.4.md`, `REPORT_v0.5.md`), which the author approved separately and which are not part of this change; no test reads them. This record was added after the run.
 
+### Part 3c-2, C: the plan and the author's decisions (2026-12-22)
+
+- **C1 (a):** two rehearsals with two fresh agents. **C2 (a):** a disagreement means that the rehearsal is not successful, also when the agent erred; a new one needs the author's decision. **C3 (a):** after a later change of the code the packages are produced again, and the rehearsal stands only if the frozen material is unchanged and the outputs are byte-identical.
+- **The order:** the writing of the run package first (above); then the driver and its tests, committed before any agent starts; the production; the agents; the comparison; the narrow Independent review (K4); the author's acceptance of part 3c-2.
+- **The commits before this text:** `1e793041cd8ec699fe196be4d2898cee1ede4ecb` (V1 to V4, 6 files, parent `7a43e4c`) and `fdc6127dfa092329af423b3a960ee0b67bc4cb54` (the corrections of `README.md`, `LIMITATIONS.md`, `REPORT_v0.4.md` and `REPORT_v0.5.md`, 4 files, parent `1e79304`), both approved with "İki yerel commit'i onaylıyorum" (I approve the two local commits). Before them the tree held exactly the ten approved files, equal to the tested copy; every staged blob equalled its file; the 517 frozen entries were unchanged. After them the tree was clean. The 52 modules that name this file ran on its committed text: 1504 tests, none failed, 5 skipped. Not pushed.
+- **Separate approvals:** the driver's code, the production of the data, and the start of the agents.
+- **The approval of the text and of the driver's code (author, 2026-12-22):** "C metnini ve kodunu onaylıyorum, uyarı da girsin" (I approve C's text and code, and let the caution go in). It does not cover the production of the data, the start of the agents or a commit.
+- **A sentence made exact after the approval (to be approved with the commit).** The approved text said that a read of a world's real truth stops the driver. The production validity check reads it once, for |H|. The text now says that the driver removes the truth and the reliabilities from the world right after that check, and that any later read stops the production.
+- **The code.** A new coder wrote `audit/v06/prr_rehearsal.py` and `tests/test_v06_prr_c_rehearsal.py` (42 tests); no other file changed for it. The commands: `produce`, `verify`, `task` (the agent's folder) and `tamper` (the two changed values). After the designer's reading, three gaps were closed in the same round: `verify` accepted the same folder twice; it did not compare the commit and the driver of the two productions; `task` could hand the agent a text of another commit than the one that made the inputs.
+- **The designer's verification.** A check written from the text and the specification before the code was seen, on a small plan (two selected worlds): the plans and the seeds are the fixed ones; the truth maps and 2,435 claim labels equal the designer's own computation; every constructed attempt has its planned status; nothing sealed is loaded; `check_inputs.py` finds nothing at that size; `compare.py` finds exactly the two changed values. The encoding context still holds the real reliabilities, as in the real run; with them shut as well, the production ran to its end, so nothing reads them after the validity check. On the real repository the command refused a changed tree and a folder inside the repository, and wrote nothing. The coder's 30 mutants were all caught (the first 23 before the three gaps were closed).
+- **Not done:** the two rehearsals were not produced. Whether they meet the conditions of §9, and how long a production takes, is known only then. What this file must not tell the agent (the constructed attempts, the function, the expected results) is added here after the rehearsal.
+
+### A caution with the probability of T-2-S (2026-12-22)
+
+- The corrections of `REPORT_v0.5.md` (its §10, C2) say that the probability 0.0158 is not a randomization test. The report of v0.6 prints a probability by the same formula, (H_w + 1)/21, without saying so. The author approved one sentence (quoted above): §3.3, item 2, and one more line in the report. No number changes.
+- The code: one constant and one line in `audit/v06/confirm/report.py`, one test in `tests/test_v06_confirm_further.py`. Printed with the old and the new code, the ten fixture reports of the round before differ in this line only, directly after the probability.
+- **The full test run** for this and for the driver of C: 2026-12-22T07:21:28Z to 2026-12-22T07:33:02Z, six parallel copies of the working tree (sealed files as empty placeholders): 2976 tests, the number that `discover` counts (2933 before; 42 of the driver and 1 of this line are new), none failed, 5 skipped. The records above were added after it.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -5459,6 +5527,7 @@ production function against itself, is not a verification. The boundary cases of
 | A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the four classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256; the one pinned file with its pinned SHA-256 and its reproduced successor, never reproduced itself: author, 2026-12-21, approach B); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else into the repository; with `--keep-dir PATH` (author, 2026-12-08, S6 decision 1 (a)) it keeps each reproduction's produced JSON, stdout and stderr in a new folder outside the repository, also on failure |
 | A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |
 | A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
+| A61 | §9, part 3c-2, C | the synthetic rehearsal of PRR | `audit/v06/prr_rehearsal.py` (new; not part of the run) | the development seeds, the synthetic correctness and the constructed attempts → a run package outside the repository, by the production code | two productions byte-identical; the planned statuses occurred; a read of the real truth after the validity check stops it; none of the sealed modules is imported |
 
 ### A.8 Text items found while mapping
 

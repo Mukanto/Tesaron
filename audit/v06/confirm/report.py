@@ -30,7 +30,7 @@ from fractions import Fraction
 from audit.v06.confirm import t2 as T2
 from audit.v06.confirm.verdict import INVALID, NOT_ENOUGH, NOT_SUPPORTED, SUPPORTED
 
-__all__ = ["DEGENERATE_NOTE", "F6_WITHHELD_NOTICE", "H2_IDENTITY_TEXT", "H3_MANDATORY_TEXT", "H3_NO_INFERENCE_TEXT", "K0_NOTE", "NOT_EVALUATED",
+__all__ = ["DEGENERATE_NOTE", "F6_WITHHELD_NOTICE", "H2_IDENTITY_TEXT", "H3_MANDATORY_TEXT", "H3_NO_INFERENCE_TEXT", "K0_NOTE", "NOT_EVALUATED", "T2_S_PROBABILITY_NOTE",
            "ReportData", "contested_block", "further_lines", "interpretation_lines", "fmt_auc", "fmt_count", "fmt_p", "fmt_rate", "fmt_summary", "fmt_t", "h2_block", "h3_block", "lines",
            "p_clause", "subset_zero_variance_line", "zero_variance_line"]
 
@@ -138,6 +138,9 @@ H2_IDENTITY_TEXT = ("ΔH2 = ΔH3 + ΔHeterogeneity on the same worlds (an identi
                     "pure architectural effect.")
 H2_MEANING_TEXT = ("ΔHeterogeneity is the contribution of degree heterogeneity under random within-pair assignment and max "
                    "aggregation.")
+# The line after the printed probability of T-2-S (section 3.3, item 2; author, 2026-12-22).
+T2_S_PROBABILITY_NOTE = ("This probability is a descriptive summary, not a randomization test: it treats each world's corrected share as "
+                         "exact, and the correction counts the observed assignment as a success in every world.")
 
 
 # ------------------------------------------------------------------------------------------------------ formatting
@@ -406,6 +409,7 @@ def _t2_lines(data: ReportData) -> list:
                    f"{sh['n_defined_t2']} worlds with a defined T-2-L, HOLDS in {sh['n_holds']}; sum of h_w = H_w / 20 "
                    f"{float(sh['sum_h']):.2f}; undefined permutations {sh['sum_u']}; one-sided Poisson-binomial probability of at least "
                    f"{sh['n_holds']} HOLDS (corrected probabilities (H_w + 1) / 21) {fmt_rate(sh['p_at_least'])}")
+        out.append(T2_S_PROBABILITY_NOTE)
     if t2.cross_fitted is None:
         out.append("The cross-fitted T-2: not available (a world carries no fold outcome).")
     else:

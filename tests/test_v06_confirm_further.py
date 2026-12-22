@@ -2,6 +2,7 @@
 Hand-built fixtures (the fixture world: L 5/6, S 1/2, E 1/2); every expected value worked out on paper; no real label."""
 
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 from types import SimpleNamespace
 from unittest import mock
@@ -392,6 +393,21 @@ class LayoutTests(unittest.TestCase):
                       f"{lower(0, 2)}; descriptive; not a T-2 decision; not compared with v0.5", lines)
         self.assertIn("  fold 3: HOLDS 0, FAILS 0, undefined 2, evaluable 0; Wilson lower bound of the HOLDS proportion over the defined results "
                       "not computable; descriptive; not a T-2 decision; not compared with v0.5", lines)
+
+    def test_the_sentence_follows_the_t2_s_probability_and_only_a_printed_probability(self):
+        note = R.T2_S_PROBABILITY_NOTE
+        self.assertIn(norm(note), PREREG_N)
+        res, lines = run(2, 2)
+        self.assertEqual((chr(10).join(lines).count(note), lines.count(note)), (1, 1))
+        before = lines[lines.index(note) - 1]
+        self.assertTrue(before.startswith("T-2-S (") and "Poisson-binomial probability of at least" in before, before)
+        data = P.report_data(res)
+        world = lambda outcome, s: T2.WorldT2(outcome, (20, 20, 20), None, 60, 0, F(1), s_outcomes=s)
+        for w, start, reason in ((world("HOLDS", ()), "T-2-S: not available", "permutation outcome"),
+                                 (world(T2.A.UNDEFINED, ("HOLDS",) * 20), "T-2-S (", "not computable")):
+            other = R.lines(res.outcome, replace(data, further=replace(data.further, t2=T2.run([w]))))
+            self.assertEqual([reason in x for x in other if x.startswith(start)], [True])
+            self.assertNotIn(note, chr(10).join(other))
 
     def test_the_four_interpretation_cases_by_fixture(self):
         # 1. a row applies: 30 worlds of which 28 HOLDS (T-2-L holds) with H1 supported -> row (supported, holds)
