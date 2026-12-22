@@ -25,7 +25,7 @@ and (b) **confidence and accuracy go together**. v0.5 tests reading (b) (PREREG 
   - T-2 asks whether statements of higher degree are not less often correct than statements of lower degree.
 - **The system learns its source degrees (decisions 3 and 4).**
   - The source reliabilities are no longer given to the system. It estimates them from rule consistency (SPEC_v0.5
-    S-12).
+    S-12) [corrected: §10, C1].
   - The evidence is the reports of D_derive and the class facts with μ⁺ ≥ 0.7.
   - A report is implicated if it is supplied by its source alone and removing it changes the conflict set.
   - The estimated degree is d_s = (n_s − c_s + 1)/(n_s + 2).
@@ -255,7 +255,8 @@ every other opposite reading the learned system does not hold either. None of th
   worlds; post hoc, §5).
 - **Against a flat error profile and against shuffled degrees.**
   - The learned system's 40 HOLDS are above the flat profile's 95% quantile (36).
-  - They are above what the same degrees shuffled among the sources give (expected 32.30; probability 0.0158).
+  - They are above what the same degrees shuffled among the sources give (expected 32.30; probability 0.0158
+    [note: §10, C2]).
   - Both are descriptive.
 - **Sensitivity.**
   - Only the two-band arm (B2) holds with the learned degrees. B2 asks whether the upper half's error is at most the
@@ -296,7 +297,7 @@ every other opposite reading the learned system does not hold either. None of th
     and reliabilities stay the same, but the encoder draws its sample anew, so the class evidence changes as well as
     the reports. The frozen expected-verdict paragraph says that "arm M1 separates the change of worlds"; that
     overstates it.
-- **T-2 is an ordering with a tolerance.** It is not calibration.
+- **T-2 is an ordering with a tolerance.** It is not calibration. It compares three band averages only (§10, C4).
   - Its outcome here depends on the number of bands: B2 holds and B5 does not.
   - No tolerance above 1/20 was run. With no tolerance (Z), the learned system does not hold either (audit B3).
   - The tolerance applies to each pair of adjacent bands, so the highest band's error may exceed the lowest band's by
@@ -306,7 +307,7 @@ every other opposite reading the learned system does not hold either. None of th
   error by at most 1/20 therefore understates how much a single report can move it.
 - **The flat-profile benchmark places wrong statements independently** (audit A4). Real errors cluster in tie groups,
   so the benchmark overstates how often a clustered but degree-independent error profile would hold. "Above a flat
-  error profile" is therefore conservative; a "not above" sentence could have been printed where a clustered flat
+  error profile" is therefore conservative [corrected: §10, C3]; a "not above" sentence could have been printed where a clustered flat
   profile is exceeded. Only "above" was printed here.
 - **The real run's numbers come from 50 worlds.** The Wilson bound is one-sided, at about 95%.
 
@@ -372,3 +373,27 @@ No finding changes the verdict. The findings, and what was done:
 - Once, in its last step, it ran `git status` in its Part 1 copy, outside the allowed clone. It is a read-only command,
   and it returned "not a git repository".
 - Its inputs were unchanged. Besides its task folder it read only the two records it was allowed.
+
+## 10. Corrections (2026-12-22)
+
+These corrections change wording only. The verdict and every number stay as they are. The original sentences stay in
+place and are marked; the audit's findings in §9 are quoted as the auditor wrote them. The defects were found by two
+reviews by a model of another family (GPT-6.3 Astra). The designer checked them against the code and the definitions and
+reproduced the numerical examples with v0.5's own functions on synthetic flags.
+
+- **C1 (§1, what the system learns).** The learned degree is not an estimate of a source's reliability. It is the
+  smoothed share of the source's reports that are not individually responsible for a conflict (`prereg/v05/PLAN.md` §2).
+  Conflicts include direct contradictions between sources, which need no rule, and a report confirmed by another source
+  is not blamed. The signal is therefore not rule consistency alone; it also uses agreement among sources. How much of
+  it comes from the rules was not measured in v0.5.
+- **C2 (§3, §7, the probability 0.0158).** This is a descriptive summary, not a randomization test. It treats each
+  world's corrected share as exact, and the correction (H + 1)/21 counts the observed assignment as a success in every
+  world, also in those where it failed. The comparison of 40 with 32.30 stands as reported.
+- **C3 (§8, "conservative").** The claim does not hold in general. Clustered, degree-independent errors can also make a
+  HOLDS more likely. Example: tie groups of 10, 10, 11, 11, 13 and 13 statements, with 34 wrong statements that fill
+  three whole groups. T-2 then always holds, while independent placement of the same 34 gives 0.38. The direction of the
+  effect on the real worlds was not measured. The benchmark also does not show direction: errors that rise slightly from
+  band to band can exceed it. The direction is seen in the pooled band errors (§7).
+- **C4 (§8, inside a band).** T-2 cannot see a reversal inside a band. With band errors of 40%, 20% and 10%, T-2 holds
+  even if the wrong statements of the top band are its most confident ones. A HOLDS is a statement about the three
+  averages only.

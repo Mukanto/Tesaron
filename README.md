@@ -92,13 +92,16 @@ blind.
   - With the true reliabilities, a reference arm without a verdict, it held on 49 of 50.
   - The learned ordering is above a flat error profile, and above the same degrees shuffled among the sources
     (descriptive).
+  - The flat-profile benchmark does not show direction: it counts worlds that meet the tolerance rule, and errors that
+    rise slightly from band to band can also exceed it. The direction is seen in the pooled band errors, which fall from
+    the lowest to the highest band (0.507, 0.367, 0.179; descriptive). The verdict is unchanged.
   - The verdict sits at the threshold. The post-run audit found that, on development worlds, the pre-registered rule is
     met with two bands instead of three, or at the next report density (m = 5).
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
 - aggregation of evidence other than max, and models of source dependence;
-- error signals other than conflict with the rules;
+- error signals other than conflicts (with the rules or between sources);
 - reference worlds that are themselves incomplete (open world);
 - learning or validating rules instead of receiving them;
 - natural-language input, real knowledge graphs, and language models as sources.

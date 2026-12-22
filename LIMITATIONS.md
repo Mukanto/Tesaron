@@ -64,16 +64,20 @@ The support of a relation atom is the largest support among its reports, separat
   not been tested. A probabilistic aggregation would also need a new meaning for the degrees, which are memberships,
   not probabilities.
 
-### 5.3 Consistency as the only learning signal (v0.5)
+### 5.3 Conflict as the only learning signal (v0.5)
 
 The v0.5 estimator lowers a source's degree only through reports that are the only report supplying their fact and
 whose removal changes the set of conflicts (`SPEC_v0.5.md`, implicated report). A wrong report that never meets a conflict is not seen.
 
+Conflicts include direct contradictions between sources, which need no rule, and a report confirmed by another source is
+not blamed. The estimator therefore already uses agreement among sources in part. How much of its learning comes from
+the rules was not measured in v0.5.
+
 - v0.4 found that only about a fifth of the wrong relation evidence ever becomes visible as a conflict.
 - In v0.5 the learned ordering was above the same degrees shuffled among the sources (descriptive), but T-2 was not
   demonstrated.
-- Other error signals have not been tested: agreement among sources, an external reference, a source's past record,
-  temporal consistency, richer ontological constraints. Some of them need truth labels.
+- Other error signals have not been tested: agreement as a signal of its own, an external reference, a source's past
+  record, temporal consistency, richer ontological constraints. Some of them need truth labels.
 
 ### 5.4 Class evidence depends on the number of rows
 
@@ -107,6 +111,9 @@ passes the check, and class labels follow the order of the initial centers.
 - When all encoded evidence is positive, the criterion's constraints cannot exclude the strategy "answer T
   everywhere". In v0.3 the all_true baseline scored on 22 of 30 development worlds, so G7a was narrowed to four
   baselines.
+- T-1's new_false is a share whose population changes with α: an atom that gains direct evidence leaves it. The share can
+  therefore rise without any new wrong conclusion (for example from 1/11 to 1/6 when five correct decisions leave), and
+  it can fall without a correction. How often this happened in v0.2 and v0.3 was not measured.
 
 ### 5.8 Statistical power
 
