@@ -169,9 +169,11 @@ author):
   - The split isolates direct reports, not derived facts: the training closure can derive facts on atoms that fold f
     scores, and a unique claim can be scored in more than one pass (R1-2). The four fold values are not independent
     replicates; they are averaged into one world value.
-  - An R4 inference (two relation premises) is possible in an evaluation pass only when both premise atoms lie in that
-    fold. (Designer's update of D3 for F = 4: for two independently assigned premise atoms this probability is 1/16 for
-    a given fold and 1/4 for some fold; the balanced assignment changes it slightly.)
+  - An R4 inference (two relation premises) from two directly reported premises is possible in an evaluation pass only
+    when both premise atoms lie in that fold. (Designer's update of D3 for F = 4: for two independently assigned premise
+    atoms this probability is 1/16 for a given fold and 1/4 for some fold; the balanced assignment changes it slightly.)
+    A premise can also be a fact derived in the same pass, and its atom may lie in another fold: the rules apply to
+    every fact of the closure, without a condition on folds.
 - **Arms** (the same claim universe in every arm; §3.1, universe):
   - **learned (L):** the S-12 estimator (`SPEC_v0.5.md`) run on the training folds −f, with the shared class facts of
     μ⁺ ≥ α_e = 0.7; d_s = (n_s − c_s + 1)/(n_s + 2); applied as the source support of the evaluation fold's relation
@@ -3299,9 +3301,10 @@ derived from these numbers. The binomial model assumes independent attempts with
   - **The data.** Development worlds only (§7). The correctness of an atom is a fixed function of a text that names the
     world's seed and the atom; it depends on no real truth, report, score or degree. A few attempts are given another
     status by construction, since the development draws have none of it. No reference label, sealed file, salt or test
-    world is used. The function, the constructed attempts and the seeds are fixed in the commit of the driver, before any
-    agent starts, and are not changed after a result is seen. This text does not state them, because the agent reads this
-    file; §10 records them after the rehearsal. Which decision H1 gives there is no criterion.
+    world is used. The function, the constructed attempts and the seeds are fixed in the commit of the driver, before
+    any agent starts, and are not changed after a result is seen. This text does not state them, because the agent reads
+    this file; §10 records them when no further rehearsal is expected, at the latest before the gate certificate. Which
+    decision H1 gives there is no criterion.
   - **Two rehearsals (C1 (a)),** each with its own fresh agent: one of the size of the real run (`n_required` selected
     worlds), and one in which fewer worlds are selected (outcome 2), whose fields the first never has.
   - **The production.** The driver `audit/v06/prr_rehearsal.py` runs the production code of the attempts, the analysis,
@@ -5388,6 +5391,35 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - The corrections of `REPORT_v0.5.md` (its §10, C2) say that the probability 0.0158 is not a randomization test. The report of v0.6 prints a probability by the same formula, (H_w + 1)/21, without saying so. The author approved one sentence (quoted above): §3.3, item 2, and one more line in the report. No number changes.
 - The code: one constant and one line in `audit/v06/confirm/report.py`, one test in `tests/test_v06_confirm_further.py`. Printed with the old and the new code, the ten fixture reports of the round before differ in this line only, directly after the probability.
 - **The full test run** for this and for the driver of C: 2026-12-22T07:21:28Z to 2026-12-22T07:33:02Z, six parallel copies of the working tree (sealed files as empty placeholders): 2976 tests, the number that `discover` counts (2933 before; 42 of the driver and 1 of this line are new), none failed, 5 skipped. The records above were added after it.
+
+### The commit of C's driver (2026-12-22, recorded afterwards)
+
+- **The author's approval:** "Commit'i ve prova verisinin üretilmesini onaylıyorum" (I approve the commit and the production of the rehearsal data). It includes the sentence made exact after the approval of the text.
+- **The commit:** `f38d550e5a3f36d7e97f2caf02ee544f4df81b65`, parent `fdc6127dfa092329af423b3a960ee0b67bc4cb54`: 5 files (2 new, 3 changed). Not pushed. After it the tree was clean and the 517 frozen entries were unchanged.
+
+### Part 3c-2, C: the two rehearsals (2026-12-22)
+
+- **The production.** Each package was produced twice from `f38d550`, in four processes at the same time. Both pairs are byte-identical, and every planned status occurred. The large one took 1,329 and 1,327 seconds, the small one 540 and 542.
+- **The author's approval of the agents:** "Mesajı ve ajanların başlatılmasını onaylıyorum; Astra provadan sonra aynı hesabı bağımsız yapsın" (I approve the message and the start of the agents; let Astra make the same computation independently after the rehearsal).
+- **The agents.** Two new opus agents of the Independent session, one after the other: `a642eede3cf25c007` (the small rehearsal) and `a0df3fb16e9df0f6b` (the large one). Each got the approved message word for word. A plug-in of the machine added its general tool text to it, which names a search in earlier sessions; it holds nothing of the project, and neither agent used it.
+- **The result: both rehearsals are successful by the six conditions of §9.**
+  - `check_inputs.py`, run by the Independent session: no failure and no forbidden field in either.
+  - The first agent's result validates in both, and `compare.py` finds no disagreement. A second comparison of the designer over every value: all 74,634 of the small one are equal; of the 151,490 of the large one only p differs, by about 1e-15 (tolerance 1e-12, P1).
+  - Every check in the agents' `INPUT_CHECKS.json` is true. On the changed copies `compare.py` finds exactly the two changed values.
+  - The transcripts: both agents read only their task folder and used only the standard library.
+- **A deviation without effect.** Section 1 of the instructions lists the allowed modules. The agents also used three standard modules that it does not list: `glob` in a first look at the inputs, and `re` and `sys` in the large rehearsal's program.
+- **What it does not show** is in §9. No value of these packages is a result of Tesaron.
+
+### An independent recomputation by another model family (2026-12-22)
+
+- **What it is.** Separate evidence, not a condition of C. The external model named above (requested `gpt-6.3-astra`) got the instructions, the schema and §3, §4 and §6.1 of this file, but no data, no result and no code. It cannot run anything; it returned one program and a list of doubtful places. The rule for differences was written before its answer was opened.
+- **The result.** The program was read and then run here unchanged on both inputs. `compare.py` finds no disagreement; every value is equal except p of the large one, again by about 1e-15.
+- **What it shows.** The instructions are enough for a model of another family to reach the same numbers. They were written on the designer's side, so it does not show that they ask for the right thing.
+- **Its list has 46 points.** Two are errors of our texts, and neither changes a number:
+  - §3.1 said that an R4 inference needs both premise atoms in the fold. That holds for reported premises only. In the 188 evaluation passes of the two rehearsals, 6,929 of the 8,367 R4 instances have a premise atom outside the fold, and 5,104 of the 43,578 claims need such an instance (counted without labels). The code and the instructions were right; the sentence is corrected (author's approval with this record).
+  - Section 4 of `INSTRUCTIONS_F3.md` refers to section 7.2 for p; it is section 8.2, which defines p. The file is unchanged: a change would repeat both rehearsals (C3). Whether to correct it, together with the list of modules, is decided after K4.
+  - The other points concern inputs that break the format or that the generator does not produce, or places where the text fixes one reading and the model chose it.
+- **C3.** The correction of §3.1 is a change of wording. No rule that the instructions use changes, so the rehearsals stand.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
