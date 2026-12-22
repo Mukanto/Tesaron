@@ -6,8 +6,12 @@ salt digest, the seed table (role, index, k, seed) of all 1,473 seeds, the run c
 `canonical_bytes`: UTF-8 JSON, sorted keys, LF line ends, a fixed indentation of two spaces, one final line feed; the file entries are sorted by
 path. The manifest is not listed in itself, and nothing in it is time-dependent, so a recomputation of the same run gives the same bytes.
 
-`write_package` is the ONLY function that writes anything of a package: it creates the run directory (refusing an existing one: an attempt is
-never overwritten), writes every file once with exclusive creation, then the manifest, and makes every file read-only. `recompute_manifest` (PREREG
+`write_package` is the ONLY function that writes anything of a package (PREREG 8 step 12, "Writing the run package"): it creates the run directory
+(refusing an existing one: an attempt is never overwritten), writes the manifest first and syncs it to the disk, calls `after_manifest` (the caller
+records there that the writing started), writes the other files in path order except those of `RESULT_NAMES`, and last those of `RESULT_NAMES`, in
+that order; every file is created once with exclusive creation and made read-only. The writing is NOT atomic. An interrupted writing leaves an
+incomplete package: what was written stays (nothing is removed, renamed or rewritten) and is made read-only as far as possible, and a result file
+that was written in full before the interruption stays readable. `recompute_manifest` (PREREG
 8.12, "The run log, the receipt and the platform", 3a-2) rebuilds the file entries from every file present in the run directory except the manifest
 and the receipt, serializes the manifest again in the canonical form with its recorded non-file fields, and requires these bytes to equal
 RUN_MANIFEST.json; a missing, modified or unlisted file, a manifest that lists the receipt, and a manifest that is not in canonical form all fail;
@@ -24,14 +28,16 @@ import os
 import re
 import stat
 from pathlib import Path
+from typing import Callable
 
 __all__ = ["MANIFEST_NAME", "PackageProblem", "RECEIPT_NAME", "RECORD_FIELDS", "RECORD_NAME", "RUN_ROOT", "SCHEMA", "build_manifest", "canonical_bytes", "check_receipt", "check_record",
-           "file_entries", "recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt", "write_receipt_files"]
+           "RESULT_NAMES", "file_entries","recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt", "write_receipt_files"]
 
 SCHEMA = "tesaron-v06-run-manifest/1"
 MANIFEST_NAME = "RUN_MANIFEST.json"
 RECEIPT_NAME = "RECEIPT.json"
 RUN_ROOT = "run/v06"
+RESULT_NAMES = ("RUN_STATUS.json", "RESULTS.json", "REPORT.txt")  # they state the result: written last, in this order (those the package has)
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)")
 RECEIPT_FIELDS = ("manifest_sha256", "received_by", "received_utc")
@@ -85,28 +91,53 @@ def _read_only(path: Path) -> None:
     os.chmod(path, stat.S_IREAD)
 
 
-def write_package(run_dir: Path, files: dict, manifest: bytes) -> list:
-    """Write the package once and return the paths written (the files in path order, then the manifest). Refuses an existing run directory
-    and a manifest that does not list exactly `files`."""
+def _create(target: Path, data: bytes, sync: bool = False) -> None:
+    """One file of a package: exclusive creation, the bytes (synced to the disk if `sync`), read-only."""
+    with open(target, "xb") as fh:
+        fh.write(data)
+        if sync:
+            fh.flush()
+            os.fsync(fh.fileno())
+    _read_only(target)
+
+
+def _seal_incomplete(run_dir: Path) -> None:
+    """After an interrupted writing: every file present in the run directory, a half-written one included, is made read-only. Best effort: an error
+    here never hides the error that interrupted the writing."""
+    try:
+        present = [p for p in run_dir.rglob("*") if p.is_file()]
+    except BaseException:  # noqa: BLE001  the caller raises the first error
+        return
+    for path in present:
+        try:
+            _read_only(path)
+        except BaseException:  # noqa: BLE001  the other files are still tried
+            pass
+
+
+def write_package(run_dir: Path, files: dict, manifest: bytes, after_manifest: Callable[[], None] | None = None) -> list:
+    """Write the package once and return the paths written (the files in path order, then the manifest; this is not the order of writing). Refuses an
+    existing run directory, in which nothing is touched, and a manifest that does not list exactly `files`. The order of writing: the manifest, synced;
+    `after_manifest()`; the other files in path order; those of `RESULT_NAMES`, in that order. Whatever stops the writing (any BaseException, one of
+    `after_manifest` included) is raised again after the files present have been made read-only; nothing is removed."""
     listed = json.loads(manifest.decode("utf-8"))["files"]
     if [e["path"] for e in listed] != sorted(files) or any(e["sha256"] != sha256_hex(files[e["path"]]) for e in listed):
         raise PackageProblem("the manifest does not list exactly the files to write")
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=False)  # an attempt is never overwritten
-    written = []
-    for rel in sorted(files):
-        target = run_dir / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with open(target, "xb") as fh:
-            fh.write(files[rel])
-        _read_only(target)
-        written.append(target)
-    target = run_dir / MANIFEST_NAME
-    with open(target, "xb") as fh:
-        fh.write(manifest)
-    _read_only(target)
-    written.append(target)
-    return written
+    try:
+        _create(run_dir / MANIFEST_NAME, manifest, sync=True)
+        if after_manifest is not None:
+            after_manifest()
+        order = [rel for rel in sorted(files) if rel not in RESULT_NAMES] + [rel for rel in RESULT_NAMES if rel in files]
+        for rel in order:
+            target = run_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _create(target, files[rel])
+    except BaseException:  # noqa: BLE001  KeyboardInterrupt included; raised again
+        _seal_incomplete(run_dir)
+        raise
+    return [run_dir / rel for rel in sorted(files)] + [run_dir / MANIFEST_NAME]
 
 
 def recompute_manifest(run_dir: Path) -> tuple:

@@ -4,7 +4,9 @@ command, and the started marker.
 The log is `run/v06/RUN_LOG.jsonl`: an append-only file of one JSON object per line, written only through `RunLog.append` (a file opened with the
 mode "ab", flushed and synced; nothing in this package unlinks, truncates, rewrites or opens the log for writing in any other way: a test scans
 the sources for it). It records STRUCTURAL events only: the pre-run checks and their outcomes, the start of confirmatory execution, the seed
-derivation, one line per attempt with its structural status, the failure location and the written package. Every event is validated against
+derivation, one line per attempt with its structural status, the failure location, the start of the writing of the package (`package_started`: the
+manifest is on disk, no other file yet) and the written package (`written`: after the last file). A package whose writing is not closed by `written`
+is incomplete (PREREG 8 step 12, "Writing the run package"). Every event is validated against
 `audit.v06.allowlist` with the key list `LOG_KEYS` before it is written, so no AUC, t, p, correctness count or label can enter it, and an injected
 key outside the list is refused. The time stamp and the sequence number are added by the log, not by the caller.
 
@@ -16,7 +18,8 @@ OUTSIDE the repository, at the path of its mandatory `--repro-log` (PREREG 8.10.
 only the run log itself may be ignored). Development mode never writes a run log.
 
 `started(salt_digest)`: whether a `started` event with that salt digest exists. PREREG 8.12: once the start is recorded for a given freeze and salt no
-later `test` is allowed; `run_v06.run_test` refuses on it. `check_published` is the reading check of `reproduce` on the published log.
+later `test` is allowed; `run_v06.run_test` refuses on it. `check_published` is the reading check of `reproduce` on the published log,
+`check_written` the one of `report` on the log beside the run directory.
 """
 
 from __future__ import annotations
@@ -30,11 +33,13 @@ from typing import Callable
 
 from audit.v06.allowlist import validate
 
-__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "check_receipt_prefix", "default_log_path"]
+__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "check_receipt_prefix", "check_written",
+           "default_log_path"]
 
 LOG_NAME = "RUN_LOG.jsonl"
 LOG_REL = "run/v06/RUN_LOG.jsonl"  # tracked only by the explicit publication; listed in .gitignore
-EVENTS = ("check", "pre_run_failure", "refused", "started", "seeds", "attempt", "failure", "written", "interrupted_before_start", "reproduce")
+EVENTS = ("check", "pre_run_failure", "refused", "started", "seeds", "attempt", "failure", "package_started", "written", "interrupted_before_start",
+          "reproduce")
 LOG_KEYS = frozenset({"event", "seq", "utc", "check", "passed", "code", "stage", "mode", "salt_digest", "attempt", "status", "fold",
                       "exit_status", "n_seeds", "manifest_sha256", "outcome_kind", "location", "exception_type", "n_files"})
 
@@ -110,6 +115,15 @@ def check_published(log: RunLog, salt_digest: str, manifest_sha256: str) -> None
     if not any(e["event"] == "written" and e["seq"] > starts[0] and e.get("outcome_kind") == "run" and e.get("manifest_sha256") == manifest_sha256
                for e in events):
         raise RunLogError("the published log has no later written event of a run package with the recorded manifest hash")
+
+
+def check_written(log: RunLog, salt_digest: str, manifest_sha256: str) -> None:
+    """`report`'s reading check (PREREG 8 step 12, "Writing the run package"): the log holds a `started` event with the salt digest and, later, a
+    `written` event naming the recomputed manifest hash, of a run package or a failure package. RunLogError otherwise. Nothing is written."""
+    events = log.events()
+    first = next((i for i, e in enumerate(events) if e["event"] == "started" and e.get("salt_digest") == salt_digest), None)
+    if first is None or not any(e["event"] == "written" and e.get("manifest_sha256") == manifest_sha256 for e in events[first + 1:]):
+        raise RunLogError("the run log has no written event with the recomputed manifest hash after the start of the attempt")
 
 
 def check_receipt_prefix(path, sha256_hex: str, length: int) -> list:

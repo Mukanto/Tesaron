@@ -1433,7 +1433,8 @@ derived from these numbers. The binomial model assumes independent attempts with
     5. On the selected worlds: F5, the H1 statistic and F7, then every descriptive analysis of §3.3 (or, with fewer than
        30 eligible worlds, the partial-sample report of §4, outcome 2).
 
-    Everything is held in memory and written only at the end. Immediately after the run, before any result is read,
+    Everything is held in memory and written only at the end. The order of the writing and the rule for an incomplete
+    package are in step 12, "Writing the run package". Immediately after the run, before any result is read,
     the SHA-256 of the canonical run manifest (step 10.7) goes to the Independent session; the `test` command prints
     only the output paths and that digest, and a separate `report` command prints the report after the digest is
     recorded (the receipt gate of step 12, 3a-2).
@@ -1464,6 +1465,48 @@ derived from these numbers. The binomial model assumes independent attempts with
       confirmatory and reads no label; if it was caused by a state of the repository that needs no code or protocol
       change (for example a working tree that is not clean, or a fetch not yet done), the checks may be run again with
       the same freeze and salt; every such failed check is still recorded in the run log.
+    - **Writing the run package (author, 2026-12-22, option (a); the designer's completions accepted with this text).**
+      - **The order:**
+        1. The whole package and its manifest are built in memory. An exception or an interruption during this step is a
+           crash or an interruption of the run like any other: the failure package follows, without `RESULTS.json` and
+           `F3_INPUTS/`.
+        2. The run directory is created; an existing one is refused. `RUN_MANIFEST.json` is written first and synced to
+           the disk.
+        3. The run log records the event `package_started` with the SHA-256 of the manifest, the kind of the package and
+           the number of its files. If the log cannot take this event, the writing of a complete run stops here: the
+           package is incomplete and no file with a result is written. A failure package is written on, since it holds no
+           result and is evidence.
+        4. The other files are written in path order, except `RUN_STATUS.json`, `RESULTS.json` and `REPORT.txt`. These
+           three state the result; they are written last, in this order.
+        5. The run log records `written`. Only then does `test` print the output paths and the digest.
+      - **What does not change:** the bytes of every file of a complete package, the manifest and its hash, and what
+        `test` prints.
+      - **An incomplete package.** The writing is complete when the log holds, after `package_started`, the event
+        `written` with the same manifest hash (for a failure package whose `package_started` the log could not take,
+        `written` alone). A start without it is an incomplete package. The author's normative text
+        above applies: the attempt is invalid, with no continuation, restart or retry. This holds whatever files exist,
+        even if all of them do.
+        - What was written stays as it is, read-only. Nothing is completed, rewritten, renamed or deleted, and no second
+          package is written for the salt.
+        - If the command can still act, it records `failure` with the code PACKAGE_WRITE, the manifest's hash, the type
+          of the exception and the exit status: 130 for a keyboard interruption, 8 otherwise. A killed process or a power
+          failure leaves no such event; the missing `written` shows it.
+        - The manifest of an incomplete package describes the package that was to be written. A listed file that is
+          missing or differs was not written in full. If the manifest itself is missing or cut short, the hash in the
+          `failure` event stands for it. If that event is missing too, the attempt has no manifest hash, and its record
+          says so.
+        - Nothing in an incomplete package is a result. Its files are evidence of the failed attempt. They are not
+          reported as a verdict and not used to choose or change anything in a later version. If a result in it became
+          known to anyone, the next version discloses this among what was known before (as §2 does).
+        - The receipt: the manifest's hash goes to the Independent session. In its own task folder that session records the
+          five fields of the receipt record and a list of the files present, with their sizes and SHA-256. `RECEIPT.json`
+          and `RECEIPT_RECORD.json` are not written. The helper refuses a package with a missing or changed file; it does
+          not read the log, so the Independent session looks for `written` first and does not run the helper without it.
+      - **`report` requires `written`:** it refuses unless the run log holds a `written` event with the recomputed
+        manifest hash after the start of the attempt, as `reproduce` already does. If a complete package was written but
+        the log could not take the event, the run is not reported; `reproduce` would refuse it as well.
+      - **What remains (a residual risk).** The writing is not atomic, and no such claim is made. A result file that was
+        written in full before the interruption can be read. The order makes that window short and does not close it.
     - **The run log, the receipt and the platform (author, 2026-12-07; questions 3a-1, 3a-2 and 3a-3, option (a)
       each).** The common principle (author): the validation chain is kept as closed as possible and auditable
       afterwards. The run log keeps the history of events, the receipt keeps the delivery and integrity chain, and the
@@ -5181,6 +5224,34 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **Limits that stay open:** those of the correction round above (no real run of 30 worlds, result 3 not verified in its full scope, no end-to-end rehearsal at real size, C not done). The validator chain is locked for this platform only (cp314, win_amd64).
 - **Open:** the author's final acceptance of B. Not authorised: C, any run, a commit, a push, and the freeze, salt or certificate.
 
+### The acceptance and the commit of B (2026-12-22)
+
+- **The author's acceptance:** "B'yi kabul ediyorum, 20 dosyalık tek yerel commit'i onaylıyorum" (I accept B, and I approve the single local commit of 20 files).
+- **The commit:** `c793b114e881b12e05132130becdab65b1933170`, parent `e26689d2433f29ef513cb290c6d6043d58ccff81`: 20 files (11 new, 9 changed), the 19 files of B and this file. Not pushed.
+- **Checks before it, all held:** exactly the 20 approved files staged, all of mode 100644; every staged blob equal to its working file; no sealed file and no file of `run/` staged; the 517 frozen entries unchanged; `git diff --cached --check` clean. The 19 files of B were byte-identical to those of the full run of 2,908 tests. This file differed from that run by the 13 lines of the verification record only; the 8 modules that read it had passed on its final text.
+- **After it:** a clean working tree, and every committed blob equal to its file.
+
+### The writing of the run package (2026-12-22)
+
+- **The point.** `package.write_package` (part 3a) wrote the files in path order and the manifest last. The designer stopped the writing midway, with the production function on synthetic files outside the repository. `REPORT.txt` and `RESULTS.json` stayed readable, and no manifest and no hash existed, although §8 step 12 asks for the manifest hash of a failed attempt. A keyboard interruption during the writing left no failure event. `report` refused such a package already. It is not a defect of B.
+- **Where it came from.** An external model reviewed public v0.5 material as an adversarial reviewer (the author's arrangement of 2026-12-22; requested model `gpt-6.3-astra` through the Codex CLI, whose record does not name the answering model). One of its v0.5 findings led to the same question here. No v0.6 content was sent to it. The designer reproduced the point before putting it to the author.
+- **The author's decision:** (a): the text and a small change of the code, before C.
+- **The author's approval of the text (2026-12-22):** with the designer's four completions: `report` requires `written`; the Independent session records an incomplete package in its own folder; the writing of a complete run stops when the log cannot take `package_started`; a result of an incomplete package that became known is disclosed in the next version.
+- **The text:** §8 steps 11 and 12 ("Writing the run package") and A56.
+- **The code.** A new coder changed `audit/v06/confirm/package.py`, `run_v06.py` and `runlog.py`, added `tests/test_v06_confirm_package_write.py` (20 tests) and adapted one helper line of `tests/test_v06_confirm_run.py` (a spy that passes a new keyword on). No other file changed; the 517 frozen entries, A's two files, `report.py` and the register are the same.
+- **The designer's verification.**
+  - A probe written from the text before the code was seen: 499 checks, all held. It stops the writing at every file, with an `OSError`, a `KeyboardInterrupt` and a `MemoryError`, with and without a half-written file, and covers the log failures, the interruptions while the package is built and before `written`, and `report`.
+  - Mutants: the coder's 22 and the designer's 8 were all caught by the new test module.
+  - The coder compared the old modules (commit `c793b11`) with the new ones on the same fixtures: the bytes of every file, the manifest hash, the printed lines and the exit status are identical for a complete and for a failure package; the values are pinned in the tests.
+  - The full test run: 2026-12-22T05:19:57Z to 05:31:26Z, six parallel copies of the working tree (sealed files as empty placeholders): 2928 tests, the number that `discover` counts (2908 before, and the 20 new ones), none failed, 5 skipped. The tested code and tests are byte-identical to the working tree.
+- **Two corrections of the text after the code (to be approved with the commit).** The approved text said that the receipt helper refuses an incomplete package. It does so only for a missing or changed file, since it does not read the log; the sentence now says what the Independent session does instead. The definition of a complete writing now names the case of a failure package whose `package_started` could not be logged.
+- **Properties to know.**
+  - If the log cannot take `written`, the package counts as incomplete: `test` prints nothing and ends with status 8, also for a failure package.
+  - An interruption inside the logging of `written`, after the line is on the disk, leaves both `written` and `failure` in the log. By the definition the package is complete, and `report` accepts it.
+  - A keyboard interruption in the few statements between the guarded blocks, or a second one while a failure is being logged, can still leave the command without a `failure` event. The missing `written` shows it.
+  - Whether the synced manifest survives a real power failure was not tested.
+- **A deviation of the coder.** One command without `-B` left eight bytecode files under `audit/v06/`, six of them new (155 in all, 149 before). They are ignored by git and were not removed; the last N2 cleaning (§8 step 10.5) covers them.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -5313,7 +5384,7 @@ production function against itself, is not a verification. The boundary cases of
 
 | Id | Item | Function (status) | Verification test |
 |---|---|---|---|
-| A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
+| A56 | the commands `test`, `report`, `reproduce`, development mode; the run package; the failure package (§8.12) | `audit/v06/confirm/run_v06.py` (new; modelled on frozen `audit.v05.runner.run_v05`) | `test` prints only the output paths and the SHA-256 of the canonical run manifest (§8.10.7: every output file's hash, the code commit, the salt digest, the seed table, the configuration, the check records; UTF-8 JSON, sorted keys, LF, two-space indent, entries sorted by path); a changed byte in any listed file changes the manifest hash (test); nothing written before the end; the manifest is written first and its hash logged (`package_started`), the files that state the result last, `written` at the end; a start without `written` is an incomplete package, an invalid attempt that `report` and `reproduce` refuse (§8 step 12, "Writing the run package"); an invalid, stopped or interrupted run after the start of execution leaves an immutable failure package (partial outputs, logs, counters, failure location, exit status, manifest hash), never deleted or overwritten, and the command refuses to continue or restart that attempt; a pre-run check failure before the start computes nothing and is logged; `reproduce` recomputes the manifest hash and repeats the run byte for byte; development mode has no truth path; the run log `run/v06/RUN_LOG.jsonl` (git-ignored by the freeze commit's `.gitignore`, checked before the start; append-only; outside the manifest of a complete run; a hashed copy in a failure package; read, never written, by `reproduce`), the receipt `RECEIPT.json` (exactly three fields, canonical form; `report` and `reproduce` rebuild the manifest from the files present and require its hash to equal the receipt's, else no output and a failing exit status) and `ENVIRONMENT.json` (the eleven fields and `runtime_environment` of §8 step 12, computed and validated before the start; `cpu_features` from NumPy's private attribute only under the exact version 2.4.1, no fallback; `reproduce` refuses on any difference before recomputing); `reproduce` writes its own run log outside the repository (`--repro-log`, judged on the canonical path, no return through a link or junction, never over a protected file); `test` and `reproduce` refuse unless `sys.dont_write_bytecode is True` and `sys.pycache_prefix is None` (§8 step 10.5) (§8 step 12, 3a-1 to 3a-3); decided on 2026-12-07 and implemented after the 3a commit: the prefix check of the published log against `run_log_sha256` and `run_log_byte_length` from the Independent session's receipt record |
 | A57 | smoke test | `run_v06 dev` (new) | prints definedness, F1–F4 pass or fail and timing only; the allowlist (`audit.v06.allowlist`) refuses any AUC key |
 | A58 | pre-freeze check | `audit/v06/prefreeze_check.py` and `audit/v06/provenance.py` (new; modelled on frozen `audit.v05.runner.prefreeze_check`), with the frozen functions they use directly: `audit.prefreeze_check.gate_file_hashes`, `audit.v03.prefreeze_check.first_difference`, `audit.freeze.load_manifest`, `audit.freeze.sha256_file` and `audit.freeze.verify_manifest` (frozen, by import; author, 2026-12-08, the row-exact rule of §9) | GATE_TOOL hashes; A54; the provenance file of Appendix A (every *frozen* file's hash equal to its earlier manifest's); tracked files equal staged blobs; the status lines; every truth-free development JSON in `prereg/v06/` reproduces apart from timing fields; the v0.2, v0.3 and v0.5 manifests verify; as fixed for part 3c-1 in §9 (author, 2026-12-08): the gate through part 3b's `lock` functions, never written again; one file set (tracked = walked, working = index, mode 100644 only, untracked files reported, byte code listed); the frozen status line; the four classification lists (five reproduced files with their full ignored paths, compared type-exactly with no tolerance; four sealed files not read; the one void file with its pinned SHA-256; the one pinned file with its pinned SHA-256 and its reproduced successor, never reproduced itself: author, 2026-12-21, approach B); the provenance table of `audit/v06/provenance.py` (one record per function, exact agreement with the (row, status) markers of this appendix, presence by AST, byte-equal regeneration, written only by `provenance --write`); writes nothing else into the repository; with `--keep-dir PATH` (author, 2026-12-08, S6 decision 1 (a)) it keeps each reproduction's produced JSON, stdout and stderr in a new folder outside the repository, also on failure |
 | A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |

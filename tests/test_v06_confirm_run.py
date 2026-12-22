@@ -311,9 +311,9 @@ class StartAndPackageTests(Case):
         order = []
         real_write = PKG.write_package
 
-        def spy(run_dir, files, manifest):
+        def spy(run_dir, files, manifest, **kw):
             order.append(("write", sorted(tree(self.repo))))
-            return real_write(run_dir, files, manifest)
+            return real_write(run_dir, files, manifest, **kw)
 
         def script(on_start, on_seeds, progress):
             on_start(INFO)

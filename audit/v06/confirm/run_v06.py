@@ -22,23 +22,32 @@ the log path as ignored; a failure or a git error refuses, fail-closed). A faile
 counter "not yet evaluated"), computes nothing confirmatory, reads no label, is recorded in the run log and may be repeated with the same freeze
 and salt. Execution STARTS when every pre-run check has passed: the `started` event (keyed by the salt digest) is appended to the run log and then
 the first seed is derived. The chain check includes the clean tree with ignored paths (PREREG 8.10.5, "Ignored paths": only the ignored run log is
-permitted). From then on any invalid outcome, stop, crash or interruption (KeyboardInterrupt included) ends the attempt with an
-immutable failure package; nothing is continued, restarted or retried, and every later `test` for this salt refuses (the started event in the
-log, or an existing run directory).
+permitted). From then on any invalid outcome, stop, crash or interruption (KeyboardInterrupt included) before the writing of the package ends the
+attempt with an immutable failure package; nothing is continued, restarted or retried, and every later `test` for this salt refuses (the started
+event in the log, or an existing run directory).
 
 The run log (3a-1) is `run/v06/RUN_LOG.jsonl`: append-only, structural events only (`confirm.runlog`), git-ignored, outside the manifest. Before the
-end it is the only thing written. At the end `package.write_package` writes the run package once, then the canonical run manifest
-(`package.build_manifest`); the command prints only the paths and the manifest's SHA-256, which goes to the Independent session. The package of a
-successful run holds no time, no duration and no log (so that `reproduce` can recompute it byte for byte); a failure package also holds a copy of
-the log, listed with its hash in the failure manifest.
+end it is the only thing written. The end (PREREG 8 step 12, "Writing the run package"): the whole package and its canonical run manifest
+(`package.build_manifest`) are built in memory, then `package.write_package` writes the manifest first, the run log records `package_started` with the
+manifest's SHA-256, the other files are written with RUN_STATUS.json, RESULTS.json and REPORT.txt last, and the log records `written`. Only then does
+the command print, and only the paths and the manifest's SHA-256, which goes to the Independent session. The package of a successful run holds no
+time, no duration and no log (so that `reproduce` can recompute it byte for byte); a failure package also holds a copy of the log, listed with its
+hash in the failure manifest.
+
+An interrupted writing (anything raised from the creation of the run directory to the `written` event, KeyboardInterrupt included) leaves an
+incomplete package and an invalid attempt: what was written stays, read-only as far as possible; `failure` with the code PACKAGE_WRITE and the
+manifest's hash is logged if that is still possible, nothing is printed on stdout and the exit status is 130 for a keyboard interruption, 8
+otherwise. A complete run does not go on writing when the log cannot take `package_started`; a failure package does. The writing is not atomic: a
+result file written in full before the interruption stays readable. A failure package that cannot even be built is logged with the code
+PACKAGE_WRITE and no hash, and no folder is created.
 
 Layout: `run/v06/run-<first 16 hex of the salt digest>/` holds REPORT.txt (the report lines), RUN_STATUS.json (outcome, structural counters,
 the failure location and exit status), WORLDS.json (per attempt: status, seeds, canonical hashes of the world and of the encoding),
 ENVIRONMENT.json (the eleven platform fields and the object `runtime_environment` of `environment`), in a failure package also RUN_LOG.jsonl, and RUN_MANIFEST.json (not listed in itself). A SUCCESSFUL run package (outcomes 2, 3
 and 4) also holds `RESULTS.json` (the run's own post-run-recomputation object, `confirm.results`) and the folder `F3_INPUTS/` (`MANIFEST.json`, `RUN.json`,
 `attempt_NN.json` for every attempt made and, with `n_required` selected worlds, `BOOTSTRAP.json`; `confirm.f3_inputs`), all listed in the run manifest. They are built
-(F3_INPUTS first, then RESULTS.json with the SHA-256 of F3_INPUTS/MANIFEST.json) inside the path where an exception becomes the failure package: a failure of
-their construction, a consistency mismatch included, is a crash (code CRASH_<exception>, exit status 8) and gives a failure package WITHOUT these files, never a partial
+(F3_INPUTS first, then RESULTS.json with the SHA-256 of F3_INPUTS/MANIFEST.json), as the rest of a successful run's package and its manifest, inside the path
+where an exception becomes the failure package: a failure of their construction, a consistency mismatch included, is a crash (code CRASH_<exception>, exit status 8) and gives a failure package WITHOUT these files, never a partial
 package; a failure package never holds them and an invalid run (outcome 1) writes neither. `reproduce` builds them again and the manifest must be byte-identical;
 RECEIPT.json (3a-2: exactly manifest_sha256, received_by, received_utc, in canonical form) is added later and stays outside the manifest. Beside the
 run directories (`run/v06/`) the receiving process also leaves `RECEIPT_RECORD.json` (PREREG 8.12, "The run log at receipt": exactly manifest_sha256,
@@ -50,8 +59,10 @@ manifest serialized again in the canonical form, equal to RUN_MANIFEST.json), th
 to the recomputed hash), then the receipt record `RECEIPT_RECORD.json` in the folder above the run directory (`package.check_record`: present,
 canonical, exactly five fields of the right types, its three shared fields type-exactly equal to RECEIPT.json's), then the run log `RUN_LOG.jsonl` of
 that folder (`runlog.check_receipt_prefix`, PREREG 8.12 "The mechanics" steps 5 to 7: the first `run_log_byte_length` bytes hash to `run_log_sha256`,
-end with a line feed and are the events 1 to n; whatever follows is complete lines of known events whose sequence continues without a gap) and only
-then prints REPORT.txt; on any failure stdout stays empty, the message goes to stderr and the exit status is 3.
+end with a line feed and are the events 1 to n; whatever follows is complete lines of known events whose sequence continues without a gap), then that
+this log holds a `started` event of the manifest's salt digest and a later `written` event of the recomputed hash (`runlog.check_written`: an
+incomplete package is never reported; a failure package is) and only then prints REPORT.txt; on any failure stdout stays empty, the message goes to
+stderr and the exit status is 3.
 
 `reproduce` takes a mandatory `--repro-log PATH`: the run log of its own events, a path OUTSIDE the repository, judged on its canonical form
 (`repro_log_problem`: the parent folder exists and is resolved with links and junctions followed; no ancestor of it is the repository root by
@@ -69,7 +80,7 @@ This module never imports the seal: the runner (the only importer of the seal) i
 `report` load no truth path (a runtime test lists `sys.modules` after `dev`). Development mode writes no run log.
 
 Exit codes: 0 done; 2 usage (an invalid or missing option, including an inside-the-repository `--repro-log`); 3 a pre-run check failed or the command refused; 5 invalid outcome (failure package); 7 reproduce: not reproduced;
-8 crash (failure package); 130 interrupted (failure package).
+8 crash (failure package, or an incomplete package); 130 interrupted (the same two).
 """
 
 from __future__ import annotations
@@ -517,25 +528,28 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
         failure = ex.run.result.failure
         return _pre_run_failure(log, "test", failure)
     # the start was recorded: from here on every outcome but a valid report leaves a failure package
-    prr: dict = {}
-    if ex.crash is None and ex.run.result.outcome != INVALID:  # the files of the post-run recomputation: an exception here is a crash (failure package, exit 8)
+    if ex.crash is None and ex.run.result.outcome != INVALID:  # the whole package is built here: an exception is a crash (failure package, exit 8)
         try:
             prr = _prr_files(ex.run.result, state.table, crit)
+            files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr)
+            manifest = _manifest("run", state, files, n_required, max_attempts)
         except BaseException as exc:  # noqa: BLE001  as in `_execute`: KeyboardInterrupt included
-            ex.crash, prr = exc, {}
-    failed = ex.crash is not None or ex.run.result.outcome == INVALID
-    if failed:
+            ex.crash = exc
+        else:
+            return _write_package(repo, log, state, "run", files, manifest, EXIT_OK, run_root)
+    try:  # the failure package, built whole before anything of it is written
         failure, exit_status, lines = _failure_of(ex, n_required, max_attempts)
         _log_quietly(log, {"event": "failure", "code": failure.code, "stage": failure.stage, "attempt": failure.attempt, "fold": failure.fold,
                            "exit_status": exit_status, "location": failure.location})
-        kind, outcome = "failure", None
         try:
             log_bytes = log.path.read_bytes()
         except OSError:
             log_bytes = b""
-    else:
-        failure, exit_status, lines, kind, outcome, log_bytes = None, EXIT_OK, list(ex.run.lines), "run", ex.run.result.outcome, None
-    return _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root, prr)
+        files = _package_files("failure", state, lines, None, failure, exit_status, n_required, max_attempts, log_bytes)
+        manifest = _manifest("failure", state, files, n_required, max_attempts)
+    except BaseException as exc:  # noqa: BLE001  no package then: the log says so, without a hash
+        return _package_write_failure(log, exc, f"the failure package could not be built: {type(exc).__name__}; no package was written")
+    return _write_package(repo, log, state, "failure", files, manifest, exit_status, run_root)
 
 
 def _already_started(repo: Path, log: RUNLOG.RunLog, run_root: str) -> bool:
@@ -549,17 +563,34 @@ def _already_started(repo: Path, log: RUNLOG.RunLog, run_root: str) -> bool:
     return log.started(digest) or (Path(repo) / run_root / PKG.run_dir_name(digest)).exists()
 
 
-def _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root, prr=None) -> Outcome:
-    files = _package_files(kind, state, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, prr)
-    manifest = _manifest(kind, state, files, n_required, max_attempts)
+def _package_write_failure(log: RUNLOG.RunLog, exc: BaseException, message: str, manifest_sha256: str | None = None) -> Outcome:
+    """A package that was not written completely (or, without a hash, not even built): `failure` PACKAGE_WRITE in the log if it can still take it,
+    no stdout line, exit status 130 for a KeyboardInterrupt and 8 otherwise."""
+    status = EXIT_INTERRUPT if isinstance(exc, KeyboardInterrupt) else EXIT_CRASH
+    event = {"event": "failure", "code": "PACKAGE_WRITE", "stage": "package", "exit_status": status, "exception_type": type(exc).__name__}
+    if manifest_sha256 is not None:
+        event["manifest_sha256"] = manifest_sha256
+    _log_quietly(log, event)
+    return Outcome(status, [], [message])
+
+
+def _write_package(repo, log, state, kind, files, manifest, exit_status, run_root) -> Outcome:
+    """Write the built package (PREREG 8 step 12, "Writing the run package"). The output lines are returned only after `written` is in the log."""
     run_dir = Path(repo) / run_root / PKG.run_dir_name(state.info.salt_digest)
-    try:
-        written = PKG.write_package(run_dir, files, manifest)
-    except (OSError, PKG.PackageProblem) as exc:
-        _log_quietly(log, {"event": "failure", "code": "PACKAGE_WRITE", "stage": "package", "exit_status": EXIT_CRASH, "exception_type": type(exc).__name__})
-        return Outcome(EXIT_CRASH, [], [f"the package could not be written: {type(exc).__name__}"])
     digest = PKG.sha256_hex(manifest)
-    _log_quietly(log, {"event": "written", "outcome_kind": kind, "manifest_sha256": digest, "n_files": len(written)})
+
+    def package_started():  # the manifest is on disk, no other file yet
+        event = {"event": "package_started", "outcome_kind": kind, "manifest_sha256": digest, "n_files": len(files) + 1}
+        if kind == "run":
+            log.append(event)  # a log that cannot take it stops the writing: no file that states a result is written without it
+        else:
+            _log_quietly(log, event)  # a failure package holds no result and is evidence: it is written on
+
+    try:
+        written = PKG.write_package(run_dir, files, manifest, after_manifest=package_started)
+        log.append({"event": "written", "outcome_kind": kind, "manifest_sha256": digest, "n_files": len(written)})
+    except BaseException as exc:  # noqa: BLE001  KeyboardInterrupt included: an incomplete package, not raised again
+        return _package_write_failure(log, exc, f"the package could not be written completely: {type(exc).__name__}", digest)
     out_lines = [str(p) for p in written[:-1]] + [f"{written[-1]}  sha256 {digest}"]
     return Outcome(exit_status, out_lines, [], run_dir, digest)
 
@@ -731,12 +762,13 @@ def check_receipt_record(run_dir: Path, receipt: dict, *, repo: Path | None = No
 
 def report_lines(run_dir: Path) -> list:
     """The lines of REPORT.txt of a verified package with a matching receipt, receipt record and run log (PREREG 8.12, "The mechanics"). In this order:
-    the package recomputed, RECEIPT.json, the record, the run log prefix and additions. PackageProblem or RunLogError otherwise; the report is never
-    printed on a mismatch."""
+    the package recomputed, RECEIPT.json, the record, the run log prefix and additions, the `written` event of the recomputed hash after the start of
+    the attempt (PREREG 8 step 12, "Writing the run package"). PackageProblem or RunLogError otherwise; the report is never printed on a mismatch."""
     run_dir = Path(run_dir)
-    _, digest = PKG.verify_package(run_dir)
+    doc, digest = PKG.verify_package(run_dir)
     receipt = PKG.check_receipt(run_dir, digest)
     check_receipt_record(run_dir, receipt)
+    RUNLOG.check_written(RUNLOG.RunLog(run_dir.parent / RUNLOG.LOG_NAME), doc.get("salt_digest"), digest)
     text = (run_dir / "REPORT.txt").read_bytes().decode("utf-8")
     return text.rstrip("\n").split("\n")
 
