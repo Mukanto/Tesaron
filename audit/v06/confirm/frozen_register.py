@@ -122,7 +122,11 @@ LEGACY_CALL_BANNED = (("audit.v03.per_world", "evaluate_world_v03"), ("audit.v03
 # (`tests/test_v06_gate_boundary.py`). The dry run `gate/dryrun.py` is a command outside the closure: nothing imports it. Part 3b also adds `confirm/worldpath.py`,
 # the one implementation of the world path (`_generate`, `_encode`, `EncodingScopeError`) that `attempts.py` re-exports and the gate uses: 154 files in all. It
 # imports only `audit/v05/worlds.py`, `audit/v06/drawing.py` and `tesaron.encoder`, all already in the closure, and adds no `.params` access and no reference to
-# `support_degrees_from_world`.
+# `support_degrees_from_world`. Part 3c-2 B adds `confirm/results.py` (the run's `RESULTS.json` object) and `confirm/f3_inputs.py` (the files of `F3_INPUTS/`): 156
+# files in all. They import only modules already in the closure (`audit/v04/diagnosis.py`, `audit/v06/estimate.py`, `confirm/bootstrap.py`, `package.py`,
+# `pipeline.py`, `verdict.py`, `h1.py`, `h2.py`, `mirror.py`, `primary.py`, `summary.py`, `values.py`, `contested.py`), no truth path (neither `seal`, nor `sealed_labels`,
+# nor `access`, nor `runner`), and add no `.params` access and no reference to `support_degrees_from_world`. `audit/v06/f3/compare.py` and `check_inputs.py` are
+# commands outside the closure: nothing imports them and they import nothing of the repository.
 CLOSURE_FILES = (
     'audit/__init__.py',
     'audit/aggregate.py',
@@ -197,6 +201,7 @@ CLOSURE_FILES = (
     'audit/v06/confirm/descriptive.py',
     'audit/v06/confirm/dev_v06.py',
     'audit/v06/confirm/eligibility.py',
+    'audit/v06/confirm/f3_inputs.py',
     'audit/v06/confirm/failure.py',
     'audit/v06/confirm/fidelity.py',
     'audit/v06/confirm/frozen_register.py',
@@ -211,6 +216,7 @@ CLOSURE_FILES = (
     'audit/v06/confirm/pipeline.py',
     'audit/v06/confirm/primary.py',
     'audit/v06/confirm/report.py',
+    'audit/v06/confirm/results.py',
     'audit/v06/confirm/run_v06.py',
     'audit/v06/confirm/runlog.py',
     'audit/v06/confirm/runner.py',

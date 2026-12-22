@@ -34,7 +34,12 @@ the log, listed with its hash in the failure manifest.
 
 Layout: `run/v06/run-<first 16 hex of the salt digest>/` holds REPORT.txt (the report lines), RUN_STATUS.json (outcome, structural counters,
 the failure location and exit status), WORLDS.json (per attempt: status, seeds, canonical hashes of the world and of the encoding),
-ENVIRONMENT.json (the eleven platform fields and the object `runtime_environment` of `environment`), in a failure package also RUN_LOG.jsonl, and RUN_MANIFEST.json (not listed in itself);
+ENVIRONMENT.json (the eleven platform fields and the object `runtime_environment` of `environment`), in a failure package also RUN_LOG.jsonl, and RUN_MANIFEST.json (not listed in itself). A SUCCESSFUL run package (outcomes 2, 3
+and 4) also holds `RESULTS.json` (the run's own post-run-recomputation object, `confirm.results`) and the folder `F3_INPUTS/` (`MANIFEST.json`, `RUN.json`,
+`attempt_NN.json` for every attempt made and, with `n_required` selected worlds, `BOOTSTRAP.json`; `confirm.f3_inputs`), all listed in the run manifest. They are built
+(F3_INPUTS first, then RESULTS.json with the SHA-256 of F3_INPUTS/MANIFEST.json) inside the path where an exception becomes the failure package: a failure of
+their construction, a consistency mismatch included, is a crash (code CRASH_<exception>, exit status 8) and gives a failure package WITHOUT these files, never a partial
+package; a failure package never holds them and an invalid run (outcome 1) writes neither. `reproduce` builds them again and the manifest must be byte-identical;
 RECEIPT.json (3a-2: exactly manifest_sha256, received_by, received_utc, in canonical form) is added later and stays outside the manifest. Beside the
 run directories (`run/v06/`) the receiving process also leaves `RECEIPT_RECORD.json` (PREREG 8.12, "The run log at receipt": exactly manifest_sha256,
 run_log_sha256, run_log_byte_length, received_by, received_utc, canonical) and the run log `RUN_LOG.jsonl` is there too (the helper of the receiving
@@ -86,9 +91,12 @@ import numpy as np
 from audit.run_v02 import EXIT_REFUSED, EXIT_REPRO, EXIT_USAGE
 from audit.v06.confirm import attempts as AT
 from audit.v06.confirm import dev_v06 as DEV
+from audit.v06.confirm import f3_inputs as F3
+from audit.v06.confirm import h1 as H1
 from audit.v06.confirm import package as PKG
 from audit.v06.confirm import primary as PRIMARY
 from audit.v06.confirm import report as REPORT
+from audit.v06.confirm import results as RESULTS
 from audit.v06.confirm import runlog as RUNLOG
 from audit.v06.confirm import salt as SALT
 from audit.v06.confirm.failure import Failure
@@ -284,8 +292,19 @@ def _json_file(doc) -> bytes:
     return PKG.canonical_bytes(doc)
 
 
+def _prr_files(result, table, crit) -> dict:
+    """The files of the post-run recomputation of a successful run: `F3_INPUTS/...` first, then `RESULTS.json` with the SHA-256 of the bytes of
+    `F3_INPUTS/MANIFEST.json` (part 3c-2 B). `crit`: the critical value the command was given (None: the pinned one). Any exception (a refused input, a
+    consistency mismatch) propagates to the caller, which turns it into the crash path."""
+    used = H1.T_CRIT_29 if crit is None else crit
+    f6_ok = bool(result.f6.ok)
+    inputs = F3.build_inputs(result, table, used, f6_ok)
+    results = RESULTS.build_results(result, used, PKG.sha256_hex(inputs[f"{F3.DIR}/MANIFEST.json"]))
+    return {**inputs, "RESULTS.json": _json_file(results)}
+
+
 def _package_files(kind: str, state: _State, lines: list, outcome, failure, exit_status: int, n_required: int, max_attempts: int,
-                   log_bytes: bytes | None) -> dict:
+                   log_bytes: bytes | None, prr: dict | None = None) -> dict:
     table = state.table
     worlds = []
     for a, s, w, e in state.statuses:
@@ -301,6 +320,10 @@ def _package_files(kind: str, state: _State, lines: list, outcome, failure, exit
              "ENVIRONMENT.json": _json_file(state.environment)}
     if log_bytes is not None:  # a failure package keeps the run log; a successful run's package is recomputable and holds no time
         files["RUN_LOG.jsonl"] = log_bytes
+    if prr:
+        if kind != "run":
+            raise ValueError("a failure package never holds the files of the post-run recomputation")
+        files.update(prr)
     return files
 
 
@@ -494,6 +517,12 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
         failure = ex.run.result.failure
         return _pre_run_failure(log, "test", failure)
     # the start was recorded: from here on every outcome but a valid report leaves a failure package
+    prr: dict = {}
+    if ex.crash is None and ex.run.result.outcome != INVALID:  # the files of the post-run recomputation: an exception here is a crash (failure package, exit 8)
+        try:
+            prr = _prr_files(ex.run.result, state.table, crit)
+        except BaseException as exc:  # noqa: BLE001  as in `_execute`: KeyboardInterrupt included
+            ex.crash, prr = exc, {}
     failed = ex.crash is not None or ex.run.result.outcome == INVALID
     if failed:
         failure, exit_status, lines = _failure_of(ex, n_required, max_attempts)
@@ -506,7 +535,7 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
             log_bytes = b""
     else:
         failure, exit_status, lines, kind, outcome, log_bytes = None, EXIT_OK, list(ex.run.lines), "run", ex.run.result.outcome, None
-    return _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root)
+    return _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root, prr)
 
 
 def _already_started(repo: Path, log: RUNLOG.RunLog, run_root: str) -> bool:
@@ -520,8 +549,8 @@ def _already_started(repo: Path, log: RUNLOG.RunLog, run_root: str) -> bool:
     return log.started(digest) or (Path(repo) / run_root / PKG.run_dir_name(digest)).exists()
 
 
-def _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root) -> Outcome:
-    files = _package_files(kind, state, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes)
+def _write_package(repo, log, state, kind, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, run_root, prr=None) -> Outcome:
+    files = _package_files(kind, state, lines, outcome, failure, exit_status, n_required, max_attempts, log_bytes, prr)
     manifest = _manifest(kind, state, files, n_required, max_attempts)
     run_dir = Path(repo) / run_root / PKG.run_dir_name(state.info.salt_digest)
     try:
@@ -665,7 +694,12 @@ def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUI
         return _pre_run_failure(log, "reproduce", failure)
     if ex.crash is not None or ex.run.result.outcome == INVALID:
         return Outcome(EXIT_REPRO, [f"{recorded / PKG.MANIFEST_NAME}  sha256 {recorded_sha}", "NOT REPRODUCED: the recomputation did not give a valid run"])
-    files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None)
+    try:
+        prr = _prr_files(ex.run.result, state.table, crit)  # the post-run recomputation files are rebuilt too
+    except Exception as exc:  # noqa: BLE001  a recomputation that cannot build them is not a reproduction
+        return Outcome(EXIT_REPRO, [f"{recorded / PKG.MANIFEST_NAME}  sha256 {recorded_sha}",
+                                    f"NOT REPRODUCED: the post-run recomputation files could not be built ({type(exc).__name__})"])
+    files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr)
     manifest = _manifest("run", state, files, n_required, max_attempts)
     again = PKG.sha256_hex(manifest)
     same = manifest == (recorded / PKG.MANIFEST_NAME).read_bytes()

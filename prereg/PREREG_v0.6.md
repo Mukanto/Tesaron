@@ -1422,7 +1422,12 @@ derived from these numbers. The binomial model assumes independent attempts with
     2. In every valid world, without access to the correctness labels: the fold split, the S-12 estimates, the scores,
        the universe and the groups of every arm; F1–F4 are completed on this world, whether or not it turns out eligible.
     3. Only then are the reference correctness labels of this world read and D2.4 eligibility evaluated; an ineligible
-       world counts against the 64 attempts.
+       world counts against the 64 attempts. The author's text (2026-12-22, B-K1): "The complete dictionary-wide truth map
+       is read for every valid attempt and preserved in F3_INPUTS. Only entries corresponding to claims selected by the
+       preregistered evaluation sets may affect PRR calculations. Other entries are retained for completeness and must
+       not expand or alter the evaluation sets." The map is the label of the POS claim of every vocabulary atom, read
+       through the same reader right after the labels of the folds and before eligibility; no analysis of the run uses
+       it (§9, part 3c-2).
     4. The first 30 eligible worlds in attempt order are selected; generation stops after the 30th eligible world or
        after attempt 63. F8 checks the eligibility and the selection.
     5. On the selected worlds: F5, the H1 statistic and F7, then every descriptive analysis of §3.3 (or, with fewer than
@@ -3085,6 +3090,114 @@ derived from these numbers. The binomial model assumes independent attempts with
     - **A second, targeted independent review** checks only the repairs, R9 included, and these text corrections.
     - **The order before the commit:** the repairs and the text corrections; the second independent review; the full
       test suite on the final text and code; the integrity check of the five files; the author's commit decision.
+- **Part 3c-2, B: the code of PRR (author, 2026-12-22: B-K1–B-K7).** The paths are exact; no wildcard.
+  - **New files:**
+    - `audit/v06/confirm/results.py` (the run's `RESULTS.json` object);
+    - `audit/v06/confirm/f3_inputs.py` (the files of `F3_INPUTS/`);
+    - `audit/v06/f3/compare.py` (the frozen comparison of §6.1);
+    - `audit/v06/f3/check_inputs.py` (the independent input checker, B-K5);
+    - `audit/v06/f3/requirements.lock` (the locked chain of the schema validator, B-K4);
+    - tests `tests/test_v06_prr_b_results.py`, `tests/test_v06_prr_b_inputs.py`, `tests/test_v06_prr_b_package.py`,
+      `tests/test_v06_prr_b_auc.py`, `tests/test_v06_prr_b_compare.py` and `tests/test_v06_prr_b_check_inputs.py`.
+  - **Changed files:** `audit/v06/confirm/run_v06.py`, `audit/v06/confirm/attempts.py`,
+    `audit/v06/confirm/primary.py`, `audit/v06/auc.py`, the register `audit/v06/confirm/frozen_register.py` and its
+    boundary test `tests/test_v06_confirm_boundary.py`.
+  - **Existing tests that may change, only as far as the approved changes require:** `tests/test_v06_confirm_run.py`,
+    `tests/test_v06_confirm_run_e2e.py` and `tests/test_v06_confirm_attempts.py`. A need to change any other existing
+    file stops the work and goes to the author.
+  - **Unchanged:** `audit/v06/confirm/report.py` and the text of `REPORT.txt`; `audit/v06/folds.py`;
+    `audit/v06/f3/INSTRUCTIONS_F3.md` and `audit/v06/f3/OUTPUT_SCHEMA.json` (A's contract); the gate code
+    (`audit/v06/gate/`); the part 3c-1 tools; the 517 entries of the v0.2, v0.3 and v0.5 freeze manifests; this file,
+    which the coder never edits. A frozen file stops the work.
+  - **Implementation conditions (author, 2026-12-22):**
+    - **The truth map (B-K1):** read as §8 step 11.3 says, kept in the attempt record, written as `truth` of every
+      valid attempt file; a missing vocabulary atom is refused. No analysis of the run uses it. Only the labels of
+      claims of the evaluation sets may affect PRR's calculations; the other entries never expand or alter them.
+    - **The two random arrays (B-K2):**
+      - The bootstrap: the index array that the analysis used is kept in the primary result and written as it is. A
+        regenerated array is not accepted.
+      - The split permutation: `folds.py` stays unchanged. The array is drawn again from the attempt's split seed,
+        which rebuilds the whole PCG64 state, with the same call on the same input
+        (`Generator(PCG64(seed)).permutation(n)`, n the number of relation atoms, sorted as in `folds.py`). The raw
+        array is written to `F3_INPUTS/`. The assignment it gives must equal the one recorded during the run. The
+        tests show that the array equals the one drawn inside `folds.split_relation_atoms_balanced`, that the order of
+        the generator calls is unchanged and that the redraw is deterministic. The equality of the assignments alone
+        is not enough. If these conditions cannot be met without changing `folds.py`, the coder stops and the file
+        boundary goes back to the author.
+    - **Intermediate values not kept (B-K3):** the same production functions are called again on the kept inputs;
+      no computation is written again. A repeated call changes no generator state and no result of the run, and
+      keeps the order of operations and the rounding. Consistency with the kept values is checked; a mismatch is an
+      exception, which ends the run with the existing failure package: no new failure code and no new class of
+      success. `audit/v06/auc.py` gains `pair_counts`: the wins, ties and other counts come from the same comparison
+      loop as the AUC, with no second path; `tie_aware_auc` keeps its signature and its values for every caller.
+    - **The schema validator (B-K4):** `jsonschema` 4.26.0 and its whole chain for Python 3.14.2 (`attrs` 25.4.0,
+      `jsonschema-specifications` 2025.9.1, `referencing` 0.37.0, `rpds-py` 0.30.0; `typing-extensions` is required
+      only below Python 3.13), with the versions and the package hashes in `requirements.lock`. `compare.py` refuses
+      another version. The schema is read from the local file; no `$ref` is resolved over the network. Schema
+      validation and the numeric comparison stay apart. An output of PRR that does not validate is an incomplete PRR,
+      never a disagreement (Q-A2).
+      The output meant is `PRR_RESULT.json` (see "A complete agent" in the correction round).
+    - **The input checker (B-K5):** `check_inputs.py` is derived from the instructions §3.6, imports no module of the
+      run, takes no computed result of the run as input, and checks the allowed and the forbidden fields of the inputs
+      on its own.
+    - **The tests (B-K6):** the three cross tests (one canonical object for `RESULTS.json` and `F3_INPUTS/`; no
+      result or precomputed decision in the inputs; the classification of injected disagreements) are part of B. C is
+      the end-to-end rehearsal of a fresh agent on synthetic data only. The tests of `compare.py` keep the three kinds
+      of failure apart: a disagreement in a computation, an input failure and an incomplete PRR. The restart rules of
+      Q-A2 hold in the tests as written: a restart is only for an incomplete PRR.
+    - **The correction round (author, 2026-12-22, after the designer's verification; §10).** It changes
+      `audit/v06/f3/compare.py` and `tests/test_v06_prr_b_compare.py` only. §6.1 and A's two files stay as they are.
+      - **Two roles (question 1 (a)).** The PRR attempts (at most three, in the order they were started) and the
+        resolution agent (at most one) are separate arguments of `compare.py`. The first complete attempt is the PRR; an
+        attempt listed after it is refused. The resolution agent is the single second fresh agent of §6.1: it is
+        accepted only when a complete PRR has a disagreement, it is not a restart, and it is not started again. If it
+        gives no result, the disagreement is confirmed. One output folder never serves in two roles. A disagreement for
+        which no resolution agent is given yet is pending: neither resolved nor confirmed, and nothing is withdrawn
+        for it until then.
+      - **The field check (question 2 (a)).** A failure of the check of the allowed and the forbidden fields by
+        `check_inputs.py` is an input failure of the file concerned once it is verified. The Independent session repeats
+        the check by applying the same rule itself; the failure is verified when the repetition finds the same violation
+        in the same file of the same inputs (the same SHA-256 of `MANIFEST.json`). Its blocks are then withdrawn by the
+        fixed map (`x-prr-input-blocks`), the verdict included where the map lists it. A failure not repeated yet is
+        pending; one that the repetition does not find is reported as unconfirmed, with both findings kept; neither
+        withdraws anything. A file outside the format has no entry in the map: it is reported as an input failure and
+        withdraws nothing.
+      - **A failed check of the instructions §3.6 that no PRR agent reported (author, 2026-12-22 (a)).** If
+        `check_inputs.py` finds such a failure, the same rule holds: it is recorded with its file and its violation, the
+        Independent session repeats the check on the same fixed inputs, and the same violation found again in the same
+        file is an input failure with the consequences of the fixed map. That the agent did not report it does not undo a
+        verified input failure. A failure that an agent reported is confirmed as §6.1 says when `check_inputs.py` finds
+        the same check failed for the same attempt and the same file; the agent's own wording of the reason is recorded
+        and not compared. Only the file the tool names decides the blocks. A finding of the tool that no agent's entry
+        matches in this way follows the rule of this item.
+      - **A complete agent (author, 2026-12-22 (a)).** An agent has completed when its `PRR_RESULT.json` validates against
+        the output schema (§6.1: "the first agent whose result validates is the PRR"). `INPUT_CHECKS.json` is a separate
+        audit record. If it is missing or invalid, the attempt is still complete, no new PRR agent is started for it, the
+        disagreement of the first completed PRR stays, and it is no input failure by itself. It is recorded, and the agent
+        counts as having reported no input failure. The same holds for the resolution agent. A missing record is not
+        evidence that the inputs are sound: the input check is complete only through a valid report of `check_inputs.py`.
+      - **An input check that could not be made (question 2 (a)).** A tool that cannot be run, stops with an error or
+        leaves no valid report shows no input failure. The rule of an incomplete PRR applies: nothing is withdrawn on this
+        ground, and the PRR is not complete until the check is. Only the input check is made again, with the same frozen
+        tool on the same inputs; after a complete PRR no further PRR agent is started (question 1).
+      - **The notice for that case (author, 2026-12-22 (b)).** No notice is added and §4 is not changed. The report prints
+        the fixed "Not independently recomputed after the run." with the real reason, for example "Input validation could
+        not be completed because the independent input checker was unavailable." The case is never recorded as a failure
+        of three agents: the clause "by three agents" of notice 5 belongs to Q-A2 and is not printed here. The last
+        sentence of notice 5 stays.
+      - **The presence of `BOOTSTRAP.json` (question 3 (a)).** `compare.py` compares the presence of the file in the
+        checked folder with the selection that the PRR recomputed itself (present iff `n_required` worlds are selected,
+        instructions §3.6). No computed result of the run is used. A mismatch is an input failure of `BOOTSTRAP.json` and
+        withdraws its blocks by the fixed map. Where the need for the file is not established (no complete PRR, a
+        disagreement still pending, a resolution agent whose own selection gives the other answer, or an input check of
+        other inputs), no failure is claimed and nothing is withdrawn.
+      - **The test hooks (question 4 (a)).** A `Hooks` object built by hand in a test may leave the truth map unread. The
+        production path reads it for every valid attempt, with no condition and no option to skip it, and a record without
+        a map gives no PRR inputs. The package test on real development worlds keeps showing that the map is read and that
+        a missing or an extra atom is refused. `tests/test_v06_confirm_further.py` and `tests/test_v06_confirm_seal.py`
+        stay outside the boundary.
+    - **Acceptance:** the eleven criteria of the designer's scope, with the author's binding conditions (§10, B-K1–B-K7).
+      The effect on the running time is reported; with no limit fixed in advance it is not a gate on its own.
 
 ## 10. Changes, drafts and repairs
 
@@ -4936,6 +5049,138 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The commit of A:** approved by the author afterwards (2026-12-21) as one local commit of this file and the two files of `audit/v06/f3/`, after four checks: the staged set, the SHA-256 of the files and blobs, the 517 frozen entries, and `git diff HEAD --check` with a last review of this file's diff. Its hash and parent are recorded in the next approved change of this file.
 - **Not authorised:** B (code), C (tests and rehearsal), any run, a push, and the freeze, salt or certificate.
 
+### The commit of A, the scope of B and the author's decisions B-K1–B-K7 (2026-12-21 to 2026-12-22)
+
+- **The commit of A (recorded afterwards):** `e26689d2433f29ef513cb290c6d6043d58ccff81`, parent `7334302523323bb9f5e6523012dde8d9b8a3a096`; three files, +1144/−14 (this file +288/−14, and `audit/v06/f3/INSTRUCTIONS_F3.md` and `audit/v06/f3/OUTPUT_SCHEMA.json`). The four checks the author set held:
+  1. The staged set was exactly the three files, each 100644.
+  2. The two files had the expected SHA-256 (`33f9a0b67103d7e90836ba46fa7c677369000c7cbdd645ccfdd5727658030f33`, `93c610836a93809d647c2554049b7688208ae3c9ec8a77d2ed9603e4604dc419`), and every staged blob was byte-identical to its file.
+  3. The 517 frozen entries were unchanged, and none of them was in the commit.
+  4. `git diff HEAD --check` and `git diff --cached --check` were clean. The last review of this file's diff found changes only in §4, §6.1, §8 steps 7, 9 and 13, the part 3c-2 line of §9 and the §10 records.
+
+  After the commit the working tree was clean. Not pushed: `origin/main` stays `a309790`, and the local branch is 12 commits ahead.
+- **The scope of B (designer, 2026-12-21).** Reading the run's code showed five gaps between what PRR's inputs and `RESULTS.json` need and what the run keeps:
+  - the truth map of the vocabulary is not read; only the labels of the universes' claims and of T-2's claims are;
+  - the split permutation is drawn inside `folds.split_relation_atoms_balanced` and dropped, and only the assignment is kept;
+  - the bootstrap index array is not kept in the primary result;
+  - several intermediate values are computed but not kept: the fold-level AUCs and macros, the mirror's fold-level values, the E arm's fold AUCs, S-12's per-source values and t²;
+  - the wins and ties of an AUC are never returned by `tie_aware_auc`.
+
+  The designer put seven decision points to the author.
+- **The author's decisions (2026-12-22).** The design of B is acceptable. "What matters is not only that PRR produces the right numbers, but that it can be checked independently from which real run data they were produced."
+
+  | Decision | Ruling | Condition |
+  |---|---|---|
+  | B-K1 | accepted | the complete truth map is kept |
+  | B-K2 | accepted with conditions | both raw arrays enter the F3 inputs |
+  | B-K3 | accepted | the production functions and the order of operations are kept |
+  | B-K4 | accepted | the whole dependency chain is locked |
+  | B-K5 | accepted | an independent input checker |
+  | B-K6 | accepted | the three cross tests stay in B |
+  | B-K7 | accepted with a correction | the file boundary gains two files |
+
+  - **B-K1:** the author's sentence is in §8 step 11.3. "This does not change A's contract. It keeps an input that A requires from being lost on the run's side."
+    - The designer checked it against A's instructions. They use the truth only for the labels of the claims of U_f (instructions §6.2) and of the contested atoms, which are claims of U_f (§13). So the sentence changes no contract of A.
+  - **B-K2:**
+    - The bootstrap index array actually used is kept; a regenerated one is not accepted.
+    - The split permutation may be drawn again without changing `folds.py`, under five conditions: the full RNG state rebuilt; the same PCG64 state, input order and call; the raw array written to `F3_INPUTS/`; its assignment equal to the recorded one; tests of the call order and the determinism.
+    - "The equality of the assignments alone does not prove that the raw arrays are the same." If the conditions cannot be met without changing `folds.py`, the coder stops.
+  - **B-K3:** the repeated calls change no generator state and no result of the run, and keep the order of operations and the rounding. `pair_counts` takes its counts from the same comparison loop as the AUC, and the existing callers keep their API. A mismatch ends the run with the existing failure package, with no new failure code or class of success.
+  - **B-K4:** in the author's reading of the PyPI record, jsonschema 4.26.0 was released on 7 January 2026, requires Python 3.10 or later and supports Draft 7. The whole chain is locked with package hashes. The other conditions:
+    - the schema is read from the local file, and no `$ref` is resolved over the network;
+    - validation and the numeric comparison stay apart;
+    - an invalid PRR output is an incomplete PRR, not a disagreement (Q-A2).
+  - **B-K5:** `check_inputs.py` is derived from §3.6 of the instructions and imports no module of the run. It takes no computed result of the run, and it checks the allowed and the forbidden fields on its own: "a layer of control other than the run code checking itself."
+  - **B-K6:** the three cross tests stay in B, and C is the rehearsal only. The author added: "The second agent must not turn into a mechanism that selects results to remove a numerical disagreement of the first agent. A restart applies only under Q-A2's conditions of incompleteness. If a computation disagrees although the schema is valid, the disagreement must be kept." The designer put the relation of this sentence to §6.1's resolution rule to the author (below).
+  - **B-K7:** `audit/v06/f3/check_inputs.py` and `audit/v06/f3/requirements.lock` are added. The paths of the tests and the register are named one by one before coding; "no wildcard scope."
+- **The binding acceptance conditions (author's table):**
+  - the truth map of every atom is in the F3 inputs, and a missing atom is refused;
+  - the real raw permutation is in the F3 inputs; the assignment alone is not enough;
+  - the bootstrap index array used is kept directly;
+  - the intermediate values are shown consistent with the outputs of the existing production functions;
+  - the wins and ties of an AUC come from the same path of computation;
+  - `check_inputs.py` is independent of the run's modules;
+  - the whole dependency chain and the package hashes are fixed;
+  - an invalid PRR output and a disagreement in a computation are kept apart;
+  - the new successful packages are reproducible byte for byte.
+
+  The running time is reported but is no gate on its own. The tests of criterion 8 keep a disagreement in a computation, an input failure and an incomplete PRR apart, with Q-A2's restart rules as written.
+- **The author's methodological boundary:** "B's most important success will not be that the run's result becomes recomputable, but that it can show that the inputs given to the recomputation really come from the run." Three distinctions are kept:
+  - the run's data and the results PRR derives;
+  - the random arrays actually used and arrays made afterwards;
+  - a disagreement in a computation and an independent computation that could not be completed.
+
+  "If one of them blurs, a high number of tests does not make up for it."
+- **The authorisation:** B's coding and B's tests may start after two prerequisites. First, the designer works the decisions and the B-K1 sentence into this file, with the §9 file boundary and the Appendix A records. Second, the file list is fixed with its real paths before coding. Both are done in this change: §8 step 11.3, §9 "Part 3c-2, B", and the rows A9, A10 and A48. The coder does not touch this file, and A's two files stay an unchanging contract. C is not started.
+- **Two questions to the author (designer, 2026-12-22):**
+  1. **The second agent of B-K6 and §6.1.** §6.1, approved in A, sends a disagreement in a computed field to one second fresh agent with the same inputs. If that agent agrees with the run on the field, "the first agent erred and nothing is withdrawn". The author's sentence can be read in two ways:
+     - (a) it confirms §6.1: the second agent is §6.1's single, pre-fixed resolution step, not a restart; and the first agent's disagreement is kept in the record whatever the second agent finds;
+     - (b) it replaces §6.1's rule: a schema-valid disagreement is confirmed without a second agent. This would change A's text.
+
+     Until the author answers, `compare.py` implements §6.1 as written, with the resolution in a single function, and every agent's output and disagreement is kept in its report.
+  2. **A failed field check of `check_inputs.py`.** The tool checks more than the agent's §3.6 checks: the allowed and the forbidden fields. §6.1 does not say what follows when only this check fails. The designer's proposal: such a failure is an input failure of the file concerned, withdrawn by the same fixed map (`x-prr-input-blocks`). The tool's code does not depend on the answer.
+- **Not authorised:** C, any run, a commit, a push, and the freeze, salt or certificate.
+
+### The designer's verification of B's code (2026-12-22)
+
+- **The boundary.** The coder changed 19 of the 20 files of §9 "Part 3c-2, B" (count corrected on 2026-12-22; this record first said "exactly the 20 files" and "9 changed"): 11 new, 8 changed (`auc.py`, `attempts.py`, `primary.py`, `run_v06.py`, `frozen_register.py`, and three of the existing tests: `test_v06_confirm_boundary.py`, `test_v06_confirm_run.py`, `test_v06_confirm_run_e2e.py`). `test_v06_confirm_attempts.py` is unchanged. This file, the two A files, `folds.py`, `report.py`, `values.py` and `pipeline.py` keep their hashes from before the coding; the index is unchanged and HEAD is still `e26689d`. None of the 517 frozen entries changed, and none of the new files is in a manifest.
+- **The lock.** The designer read the five wheel digests from the PyPI JSON pages on its own; all five equal `requirements.lock`. The lock names one wheel per distribution, the one installed here (`rpds-py` for cp314 win_amd64 only).
+- **What the reading of the code shows.**
+  - B-K2: the split array is drawn again with the very call of `folds.split_relation_atoms_balanced` (same sorted relation atoms, `Generator(PCG64(seed)).permutation(n)`), on a generator of its own; the assignment it gives is compared with the recorded one, and a mismatch refuses the inputs. The bootstrap array is the object `analyze` computed once and used. The tests check the raw array against a spy inside the split function, the order of the generator calls, the untouched global state, and that no bootstrap array is drawn again.
+  - B-K1: the map is read after the four fold labels and before eligibility, through the same reader; a missing or extra atom is refused. The production hooks read it; a hand-built `Hooks` reads none (as `t2_statements`), so `test_v06_confirm_further.py` and `test_v06_confirm_seal.py` stay outside the boundary. A record without a map has no PRR inputs.
+  - B-K3: the counts of an AUC come from `pair_counts`, the one comparison loop `tie_aware_auc` is now built on; `results.py` selects the lists by the rule of `values.component_aucs` and checks the rebuilt AUC against the production one. A mismatch is `CRASH_PrrMismatch` in the existing failure package (exit 8); `reproduce` that cannot build the files exits 7 (the existing `EXIT_REPRO`). No new code or class.
+  - In `test_v06_confirm_run.py` and `test_v06_confirm_run_e2e.py` the builder of the new files is replaced by one that returns nothing, because their fake runners give hand-built results without world records; no assertion of these modules changed. The real builder is tested in `test_v06_prr_b_package.py` on real development worlds with synthetic labels.
+- **A deviation from §6.1 found in `compare.py` (designer, 2026-12-22).** The agents are given in one list and their roles follow from the order: the first complete agent is the PRR and the next complete one is the second agent. A probe with a stubbed validator showed three cases:
+  - A: the PRR disagrees and the second agent of §6.1 gives no result; a third, complete agent that agrees with the run is then taken as the second agent and the disagreement becomes `first_agent_erred`. §6.1 says the disagreement is confirmed. This is the selection among agents that B-K6 rules out.
+  - B: after the second agent gives no result, `second_agent_needed` stays true, which invites case A.
+  - C: if the first two agents are incomplete and the third disagrees, the list is full (at most three) and §6.1's second agent cannot be given.
+
+  The fix lies inside the boundary (`compare.py` and its test). Its form depends on the author's answer to question 1 above; until then it is not made.
+- **The full test run.** A fresh copy of the working tree (sealed files as empty placeholders, no bytecode), 2026-12-21T22:51:12Z to 23:42:05Z: 2853 tests, OK, 5 skipped, none failed (2718 before B, and the 135 of the six new modules). Afterwards the real repository is as before the run: the same status, no new bytecode, no process left.
+- **Not authorised:** C, any run, a commit, a push, and the freeze, salt or certificate.
+
+### The author's four decisions and the correction round of B (2026-12-22)
+
+- **Question 1: (a).** §6.1 stays as it is; the second-agent sentence of B-K6 confirms it and does not replace it. There are two roles:
+  - the PRR agents: if the first cannot complete PRR, at most two new agents are tried (Q-A2). They only replace a PRR that could not be completed. The first completed PRR is the independent computation the comparison rests on;
+  - the resolution agent: one agent, fixed in advance, used only when the first completed PRR finds a disagreement. It is not a retry of PRR. If it cannot complete, the first PRR's disagreement counts as confirmed, and it is not tried again.
+
+  A third complete agent cannot be relabelled as the resolution agent afterwards. The author: "We cannot remove the disagreement of a completed PRR by choosing the most suitable result among agents that come later. That would turn independent verification itself into a vote."
+- **Question 2: (a).** A verified failure of the check of the allowed and the forbidden fields is an input failure of the file concerned. The file is recorded, the Independent session repeats the check by applying the same rule itself, and a verified failure withdraws the blocks of the fixed map, the H1 verdict included if H1 inputs are affected. A `check_inputs.py` that cannot be run or stops with an error is not an input failure by itself; the procedure of the incomplete PRR applies.
+- **Question 3: (a).** `compare.py` compares the presence of the bootstrap file with the selection that the PRR agent recomputed independently. The run's computed result is not used. "A case that cannot be verified is not shown as a verified input failure."
+- **Question 4: (a).** Test hooks that do not read the truth map are accepted. They change nothing in the duty of the production path to read it for every valid attempt.
+- **The normative text** of the four decisions is in §9, "Part 3c-2, B", "The correction round". §6.1, `INSTRUCTIONS_F3.md` and `OUTPUT_SCHEMA.json` are not changed.
+- **The designer's readings in that text** (they fill in what the decisions leave open):
+  - a disagreement without a resolution agent is "pending", with its own exit status, so that a report made before the resolution step is not read as a confirmed withdrawal;
+  - the repetition of the field check is a second report of the same form, made by the Independent session on the same inputs;
+  - after a failure of the input-check tool, only the tool is run again. Starting a new PRR agent for it would break question 1;
+  - the presence rule holds in both directions, as in the instructions §3.6 ("present iff").
+- **The author accepted the four readings (2026-12-22)** and decided two points outside the four questions, which the designer had raised:
+  - **A §3.6 failure that only the tool finds: (a).** The rule of question 2 holds here too: record the finding with its file and violation, repeat the check on the same fixed inputs, and accept an input failure if the same violation is verified in the same file. An agent that did not report the failure does not make a verified one invalid. If the second check does not verify it, nothing is withdrawn, and the first finding and the difference stay in the record.
+  - **The notice when the input check could not be made at all: (b).** No new notice. The existing one, "Not independently recomputed after the run.", is used, and its reason shows the real cause. Three agents that cannot complete is a reason under Q-A2; an input checker that cannot be run is another reason, and it must not be recorded as three agents having failed. The §4 text does not change, so A is not opened again. The designer's reading: notice 5 also says "could not be completed by three agents", so for this case that clause is left out and the real reason stands in its place.
+  - The author: "A tool finding a failure does not mean that the failure is verified; but the inputs cannot be declared sound because the independent verification tool could not run."
+- **The verification of the round found two points in `compare.py` (designer, 2026-12-22).** The three role cases A, B and C of the record above now follow §6.1.
+  - *A fault, inside the round:* an agent's failed check was matched with the tool's report without the file, and the blocks also came from the file the agent named. If the agent reported a `manifest` failure for one attempt file and the tool found one for `BOOTSTRAP.json` only, the verdict was withdrawn on a finding that nobody had verified. The match now needs the same check, attempt and file.
+  - *A question to the author:* the code took an agent as complete only if both `PRR_RESULT.json` and `INPUT_CHECKS.json` validated. A valid PRR with a disagreement and no `INPUT_CHECKS.json` could then be replaced by a new attempt, and its disagreement left the report; a resolution agent with a valid result and no `INPUT_CHECKS.json` counted as having given none.
+- **The author's decision (2026-12-22): (a).** Only `PRR_RESULT.json` decides whether an agent has completed. A missing or invalid `INPUT_CHECKS.json` does not make the attempt incomplete, is no reason for a new PRR agent, does not remove the disagreement of the first completed PRR and is not a verified input failure by itself; it is recorded on its own. The author keeps two cases apart: a missing `INPUT_CHECKS.json` is a gap in the agent's reporting; a `check_inputs.py` that cannot be run leaves the input check open, and only the tool is run again. The file match must rest on the same file and the same violation. "That a computation is complete and that the input check report of that computation is complete are not the same thing."
+- **A full run before these last changes (2026-12-22T01:01:37Z to 01:14:05Z)** in six parallel copies, one process per test module: 2886 tests, 3 failed, 5 skipped. The three failures are `FsMonitorTests` of `test_v06_confirm_chain.py`. Their cause is the designer's run script: it passed `GIT_OPTIONAL_LOCKS=0` to the test processes, and git then does not refresh the index these tests rely on. The same three tests fail with the variable and pass without it in copies of the same tree. This run is not acceptance evidence. The variable is no longer passed to the tests.
+- **The authorisation:** one correction round. The coder gets four tasks only: separate the roles in `compare.py`; adapt and extend the comparison tests; implement questions 2 and 3; run the targeted tests and the full run again. The file boundary is not extended; a need for another file stops the work. B's final acceptance comes after the author has seen the correction and its test evidence.
+- **The earlier full run** (2853 tests, OK, 5 skipped) stays in the record, but it is not the acceptance evidence of B, because `compare.py` had the wrong agent roles. The run after the correction is recorded on its own.
+- **Limits that stay open:** no real run of 30 worlds was made; result 3 was not verified in its full scope; documents built from copies of two real worlds do not replace an end-to-end rehearsal at real size; C's synthetic rehearsal has not been done.
+- **Not authorised:** C, any run, a commit, a push, and the freeze, salt or certificate.
+
+### The designer's verification of B after the correction round (2026-12-22)
+
+- **The boundary.** Since the verification above only `audit/v06/f3/compare.py` (SHA-256 `a995653de4f9df3453376b88dc351374276fc7d08b9868f6345a63f048fa9b9b`), `tests/test_v06_prr_b_compare.py` (`a6304f8afa2fbc5c8b868f3e0d74ae3f37e7c1d612023d4a76a830198cbf3d66`) and this file changed. The other files of B, A's two files, the index, HEAD (`e26689d`) and the 517 frozen entries are the same. B still consists of 19 changed files inside the 20 of §9.
+- **Who coded.** The first part of the round by the coder of B; the file match and the complete-agent rule by a new coder without the earlier context, from a self-contained specification (author's instruction).
+- **The designer's own probe** (a stubbed validator, 44 cases): the role cases A, B and C, the file match, the complete-agent rule, the field check, the tool-only failures, the presence of `BOOTSTRAP.json` and the tool failure all behave as §6.1 and §9 say. Among them: a valid PRR with a disagreement and no `INPUT_CHECKS.json` stays the PRR and a later attempt is refused; a resolution agent without `INPUT_CHECKS.json` resolves; a tool finding for another file no longer confirms the agent's.
+- **Mutants.** The coder reports 19 on the final code: 18 caught, one equivalent (the agent's and the tool's file give the same blocks once they must match). The designer repeated four on its own (both files needed for completeness; an attempt after a complete PRR; pending counted as confirmed; the match without the file): all four caught, the unbroken code passes.
+- **The full test run (the acceptance evidence offered for B).** 2026-12-22T02:00:44Z to 02:12:31Z, six parallel copies of the working tree (sealed files as empty placeholders), one process per test module, without `GIT_OPTIONAL_LOCKS`: 2908 tests, the number unittest discovery counts, none failed, 5 skipped. The tested files are byte for byte those of the working tree; only this record was added afterwards. Afterwards the real repository is as before: the same status, no new bytecode, no process left.
+- **Two properties to know.**
+  - If an agent and the repeat report find the same failure and the first report does not, the agent's item is listed as unconfirmed, nothing is withdrawn, and the repeat's own finding is not listed on its own. Both reports are kept with their SHA-256. The tool is deterministic, so two reports on unchanged inputs do not differ in this way.
+  - Two different folders with a copied output cannot be told apart by the script; that each folder is the output of its own fresh agent is a matter of the Independent session's record.
+- **Limits that stay open:** those of the correction round above (no real run of 30 worlds, result 3 not verified in its full scope, no end-to-end rehearsal at real size, C not done). The validator chain is locked for this platform only (cp314, win_amd64).
+- **Open:** the author's final acceptance of B. Not authorised: C, any run, a commit, a push, and the freeze, salt or certificate.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -4989,8 +5234,8 @@ production function against itself, is not a verification. The boundary cases of
 | A6 | §3.1 | world validity | `audit.v05.worlds.check_valid_v05(world, ctx, enc)` (frozen) | → (valid, reason, \|H\|) | a rejection counts against M (A9 test) |
 | A7 | §3.1 | the per-world inputs (`D_derive` reports, shared class units, rules, vocabulary, sources) | `audit.v06.outer.inputs_of(world, ctx, enc)` (reuse) | → WorldInputs | no other field of the world is read before the chain checks and A10 (guard test, as v0.5's sentinel) |
 | A8 | §3.1 | the fold split, F = 4 | `audit.v06.folds.split_relation_atoms_balanced(vocab, seed, 4)`, `fold_reports_balanced` (reuse) | vocabulary, split seed → {atom: fold}; four report tuples | F1 (A40); atom counts differ by at most one; the assignment does not depend on the reports; the permutation call is exactly `Generator(PCG64(seed)).permutation(n)` |
-| A9 | §3.1, §8.11, §4 | the attempt loop, the selection and fail-fast (U6) | `confirm.attempts.run_attempts(seeds, truth_reader)` (new) | the seeds → per attempt: status (generation failure, invalid, ineligible, eligible) and, for valid worlds, the truth-free records; the first 30 eligible in attempt order | the order of §8.11 steps 1–4; F1–F4 on every valid world before its labels are read (spy); stops after the 30th eligible world or attempt 63; failures, rejections and ineligible worlds count against 64 and never trigger fail-fast; a failed F1–F4 at attempt i stops the run with no further label read and no later check run; F8 (A47) |
-| A10 | §3.1, §8.10 | the reference correctness labels (U3) | `confirm.seal` (new), the only confirmatory caller of `audit.v06.sealed_labels.SealedLabels.claim_labels` (reuse) | world, claims → {claim: correct} | `seal` runs A3 and A3b itself before any read and accepts no validity flag from its caller; a failed check reads nothing (spy); labels of a world only after its F1–F4; no development path reaches it |
+| A9 | §3.1, §8.11, §4 | the attempt loop, the selection and fail-fast (U6) | `confirm.attempts.run_attempts(seeds, truth_reader)` (new) | the seeds → per attempt: status (generation failure, invalid, ineligible, eligible) and, for valid worlds, the truth-free records; the first 30 eligible in attempt order | the order of §8.11 steps 1–4; F1–F4 on every valid world before its labels are read (spy); stops after the 30th eligible world or attempt 63; failures, rejections and ineligible worlds count against 64 and never trigger fail-fast; a failed F1–F4 at attempt i stops the run with no further label read and no later check run; F8 (A47); every valid world's truth map is read in the same read, right after its folds' labels and before eligibility, kept in the attempt record and used by no analysis (B-K1, §8 step 11.3, §9 part 3c-2) |
+| A10 | §3.1, §8.10 | the reference correctness labels (U3) | `confirm.seal` (new), the only confirmatory caller of `audit.v06.sealed_labels.SealedLabels.claim_labels` (reuse) | world, claims → {claim: correct} | `seal` runs A3 and A3b itself before any read and accepts no validity flag from its caller; a failed check reads nothing (spy); labels of a world only after its F1–F4; no development path reaches it; the truth map of A9 goes through the same reader (B-K1) |
 | A10b | §8.10 | the only importer of the seal (U3) | `confirm.runner` (new) | the run's entry point → the seal's reads | a static scan: `audit.v06.confirm.seal` is imported only by `audit.v06.confirm.runner`; the development runner, the gate, `indep/` and `f3/` import neither; the `params` scan (only `world.params.n_sources` in `audit/v06/outer.py`; any other `params` access in `audit/v06` fails); the attribute and name scan of §8.10 (extending `tests/test_v06_boundary.py` and `tests/test_v06_plasmode_boundary.py`, whose label-importer set becomes {`sealed_eligibility`, `plasmode.pool`, `confirm.seal`}) |
 | A11 | §3.1 | eligibility (D2.4, R1-17) | `confirm.eligibility.world_eligible(groups_by_fold, labels_by_fold)` (new; the rule of frozen `sealed_eligibility.fold_failures`) | → eligible, and the failing components per fold | at least one correct and one wrong claim per component in all four folds; hand-built worlds failing in each component and fold; F8 |
 
@@ -5050,7 +5295,7 @@ production function against itself, is not a verification. The boundary cases of
 | A45 | F6 | H3 estimator: features, distances, matching, 16 AUCs, aggregate; the sign fixture | `indep.h3` (new) and `tests/test_v06_indep_h3_fixture.py` | all equal; Δ_identity > 0 and Δ_reverse < 0 on the hand-built fixture |
 | A46 | F7 | mirror identity | arithmetic in `confirm.mirror` against `indep.auc` | exact |
 | A47 | F8 | eligibility and the selection of the first 30 | `indep.selection` (new) | identical per attempt and identical selection |
-| A48 | §6.1 | post-run recomputation | `audit/v06/f3/INSTRUCTIONS_F3.md`, a frozen output schema and `audit/v06/f3/compare.py` (new) | field classes "H1" and "descriptive"; exact comparison; the resolution rule |
+| A48 | §6.1 | post-run recomputation | `audit/v06/f3/INSTRUCTIONS_F3.md`, `audit/v06/f3/OUTPUT_SCHEMA.json` and `audit/v06/f3/compare.py` (new); the run's side: `audit/v06/confirm/results.py` (`RESULTS.json`) and `audit/v06/confirm/f3_inputs.py` (`F3_INPUTS/`), called by `run_v06.py` (new, part 3c-2 B); `audit/v06/f3/check_inputs.py` and `audit/v06/f3/requirements.lock` (new, B-K4, B-K5) | field classes "H1" and "descriptive"; exact comparison; the resolution rule; the conditions of §9, part 3c-2 B |
 
 ### A.6 The gate (§6.3)
 

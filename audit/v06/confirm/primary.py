@@ -6,11 +6,15 @@ eligible worlds the partial-sample report (component AUCs and the AUC-only mirro
 control ends the analysis at once and no later control runs. If anything is invalid no performance number is kept: the returned
 result then carries no AUC, t, p or bootstrap value at all. Labels come from the attempt records (read earlier through the injected
 truth access); this module reads no truth.
+
+With a full selection (`n_required` worlds) `analyze` computes the world-level bootstrap index array ONCE (`BOOT.resamples`), uses that very array for
+the lower bound and the H2 intervals, and keeps it in `PrimaryResult.bootstrap_index` (part 3c-2 B, B-K2: the post-run recomputation gets the array that
+was used, never a regenerated one). With fewer worlds, and in an invalid result, it is None.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from audit.v06.confirm import bootstrap as BOOT
@@ -51,6 +55,7 @@ class PrimaryResult:
     h2: object = None  # a confirm.h2.H2Result
     further: object = None  # a confirm.further.Further: the descriptive analyses of phase 2b (None: not computed)
     f6: object = None  # the F6 FidelityResult (a failure withholds the H3 block and the S-dependent H2 quantities; the run stays valid)
+    bootstrap_index: object = field(default=None, compare=False, repr=False)  # B-K2: the (10000, N) index array `analyze` computed once and used for the lower bound and the H2 intervals (None: no full selection)
 
 
 def learned_world_data(attempt, arm: str = ARM_L) -> list:
@@ -164,7 +169,7 @@ def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None
     else:
         h3 = h2 = f6 = further = None
     return PrimaryResult(out, (), attempts_result, h1, lower, discordant, means, summaries, world_components,
-                         tuple(prod["values"]), mirror, None, h3, h2, further, f6)
+                         tuple(prod["values"]), mirror, None, h3, h2, further, f6, bootstrap_index=index)
 
 
 def report_data(result: PrimaryResult) -> ReportData:

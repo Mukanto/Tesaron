@@ -36,6 +36,15 @@ from tesaron.worlds import WorldGenerationError
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def setUpModule():
+    """Part 3c-2 B: a successful run package gains the files of the post-run recomputation (`RUN._prr_files`), which are built from the real world records of the
+    run. The scripted fake runner of this module returns hand-built results that carry no such records (no inputs, no labels of a vocabulary), so here the
+    builder returns no file; the real builder is tested in `tests/test_v06_prr_b_package.py` on real development worlds."""
+    patcher = mock.patch.object(RUN, "_prr_files", lambda result, table, crit: {})
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
 def real_repo_state():
     """What a confirmatory command would have left in the REAL repository: the run log, a run directory, the reproduce folder."""
     return (ROOT / "run/v06/RUN_LOG.jsonl").exists(), sorted(p.name for p in (ROOT / "run/v06").glob("run-*")), (ROOT / "run_repro").exists()

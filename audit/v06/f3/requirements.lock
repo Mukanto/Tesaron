@@ -1,0 +1,14 @@
+# audit/v06/f3/requirements.lock (part 3c-2 B, B-K4; PREREG_v0.6 section 9): the locked dependency chain of the schema validator used by
+# audit/v06/f3/compare.py, in pip's hash-checking format (`pip install --require-hashes -r requirements.lock`).
+#
+# How it was built (2026-12-22): Python 3.14.2 (tags/v3.14.2, win_amd64). The five distributions are the ones installed for jsonschema 4.26.0
+# (jsonschema's requires: attrs, jsonschema-specifications, referencing, rpds-py; typing-extensions is required only below Python 3.13 and is
+# therefore not locked). The wheel of each is the one the installed *.dist-info/WHEEL tag names: py3-none-any for jsonschema, attrs,
+# jsonschema-specifications and referencing, cp314-cp314-win_amd64 for rpds-py. The sha256 of each wheel file is the digest of that file in the
+# JSON metadata page https://pypi.org/pypi/<name>/<version>/json (read only; nothing was downloaded or installed).
+# compare.py refuses to run if an installed version differs from a line here or an installed file differs from its dist-info RECORD hash.
+jsonschema==4.26.0 --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
+attrs==25.4.0 --hash=sha256:adcf7e2a1fb3b36ac48d97835bb6d8ade15b8dcce26aba8bf1d14847b57a3373
+jsonschema-specifications==2025.9.1 --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
+referencing==0.37.0 --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231
+rpds-py==0.30.0 --hash=sha256:95f0802447ac2d10bcc69f6dc28fe95fdf17940367b21d34e34c737870758950

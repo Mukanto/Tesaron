@@ -344,7 +344,7 @@ class ClosureTests(unittest.TestCase):
     def test_the_closure_is_exactly_the_recorded_inventory(self):
         self.assertEqual(self.files, list(REG.CLOSURE_FILES))
         self.assertEqual(list(REG.CLOSURE_FILES), sorted(REG.CLOSURE_FILES))
-        self.assertEqual(len(REG.CLOSURE_FILES), 154)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b + 5 of phase 3a + 5 of the gate + worldpath.py (3b)
+        self.assertEqual(len(REG.CLOSURE_FILES), 156)  # 126 of the first inventory + the register + 4 of phase 2a + 12 of phase 2b + 5 of phase 3a + 5 of the gate + worldpath.py (3b) + results.py and f3_inputs.py (3c-2 B)
         outside = [f for f in self.files if not f.startswith("audit/v06/")]
         self.assertEqual(len(outside), 85)  # 81 + the four frozen v0.5 files reached by confirm/t2.py
 

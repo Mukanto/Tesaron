@@ -6,7 +6,11 @@ Order within the run, exactly as written:
   2. in every valid world, without the correctness labels: the fold split, the S-12 estimates, the scores, the universe and the
      groups of every arm, then F1 to F4 on this world, whether or not it turns out eligible;
   3. only then the reference labels of this world are read and the eligibility (D2.4) is evaluated; an ineligible world counts
-     against the maximum too;
+     against the maximum too. Right after the labels of the four folds and before the eligibility, the complete dictionary-wide truth map
+     is read through the SAME reader (B-K1, the author's text of section 8 step 11.3): the label of the POS claim of every vocabulary
+     atom, in the claim form of the universe, kept in `AttemptRecord.truth_map` as {atom: bool} (exactly the vocabulary atoms; anything
+     else is a programming error). It is an input of the post-run recomputation (`confirm.f3_inputs`) and no analysis of the run uses it;
+     a world that ends the run before its labels reads no map;
   4. the first N eligible worlds in attempt order are selected; generation stops after the N-th eligible world or after the last
      attempt; F8 then checks the eligibility and the selection.
 For an eligible world the T-2 statement sets (in-sample, the 20 shuffled, the four cross-fitted; a truth-free hook, `Hooks.t2_statements`) and the
@@ -14,7 +18,8 @@ labels of their claims, in one read, come after the labels of its folds (`confir
 first failure (code, stage, attempt, fold): no later control runs and no further label is read. The truth enters only through the injected `TruthAccess`; without one nothing is generated.
 
 `Hooks` holds the world construction and the truth-free steps (production by default) so that tests can drive the loop with
-hand-built sequences.
+hand-built sequences. `truth_map_claims` (production: the POS claim of every vocabulary atom) names the claims of the truth map; like
+`t2_statements` it is None in a hand-built `Hooks`, which then reads no map (a record without a map has no post-run recomputation inputs).
 """
 
 from __future__ import annotations
@@ -34,10 +39,11 @@ from audit.v06.confirm.pipeline import build_world_record
 from audit.v06.confirm.worldpath import EncodingScopeError, _encode, _generate  # the one implementation of the world path (worldpath.py); old names kept
 from audit.v06.outer import inputs_of
 from audit.v06.universe import InvariantViolation
+from tesaron.enums import Channel
 from tesaron.serialize import canonical_hash
 from tesaron.worlds import WorldGenerationError
 
-__all__ = ["AttemptRecord", "AttemptsResult", "EncodingScopeError", "Hooks", "N_REQUIRED", "STATUSES", "production_hooks",
+__all__ = ["AttemptRecord", "AttemptsResult", "EncodingScopeError", "Hooks", "N_REQUIRED", "STATUSES", "pos_claims_of", "production_hooks",
            "run_attempts"]
 
 N_REQUIRED = 30
@@ -56,10 +62,30 @@ class Hooks:
     t2_statements: Callable | None = None  # (inputs, record, raw attempt index, seeds) -> T2.WorldStatements (truth-free); None: no T-2
     world_hash: Callable | None = None  # world -> canonical SHA-256 (A60); None: no hash recorded
     encoding_hash: Callable | None = None  # encoding -> canonical SHA-256 (A60); None: no hash recorded
+    truth_map_claims: Callable | None = None  # inputs -> {atom: claim} of the truth map (B-K1); None: no truth map is read
+
+
+def pos_claims_of(inputs) -> dict:
+    """{atom: (Channel.POS, atom)} for every vocabulary atom of `inputs`: the claims of the truth map, in the claim form of the universe."""
+    return {atom: (Channel.POS, atom) for atom in sorted(inputs.vocab)}
 
 
 def production_hooks() -> Hooks:
-    return Hooks(t2_statements=T2.world_statements, world_hash=canonical_hash, encoding_hash=encoding_hash)
+    return Hooks(t2_statements=T2.world_statements, world_hash=canonical_hash, encoding_hash=encoding_hash, truth_map_claims=pos_claims_of)
+
+
+def _read_truth_map(labeler, inputs, claims_of: Callable) -> dict:
+    """B-K1: {atom: correct?} of the POS claim of every vocabulary atom, read through `labeler` (the reader of the fold labels). Exactly the
+    vocabulary atoms are the keys; a claim set or an answer that does not cover them is a programming error (ValueError)."""
+    claims = dict(claims_of(inputs))
+    if set(claims) != set(inputs.vocab):
+        raise ValueError("the truth map must cover exactly the vocabulary atoms")
+    if any(claim != (Channel.POS, atom) for atom, claim in claims.items()):
+        raise ValueError("the truth map reads the POS claim of each atom")
+    answers = labeler.claim_labels([claims[a] for a in sorted(claims)])
+    if set(answers) != set(claims.values()):
+        raise ValueError("the truth map read does not answer exactly the claims asked")
+    return {atom: bool(answers[claims[atom]]) for atom in sorted(claims)}
 
 
 @dataclass(frozen=True)
@@ -69,6 +95,7 @@ class AttemptRecord:
     reason: str = ""  # the validity reason of an invalid world
     record: object = None  # the WorldRecord of a valid world
     labels: tuple | None = None  # per evaluation fold {claim: correct?}, read after F1 to F4
+    truth_map: dict | None = None  # B-K1: {vocabulary atom: label of its POS claim}, read right after the fold labels; no analysis uses it
     failures: tuple = ()  # [(fold, component)] of an ineligible world
     fidelity: tuple = ()
     t2: object = None  # the WorldT2 of an eligible world (T-2 secondary analysis; its claims' labels were read after the folds')
@@ -157,12 +184,13 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
             break
         labeler = access.labels(world)
         labels = tuple(labeler.claim_labels(list(fr.universe)) for fr in record.folds)
+        truth_map = _read_truth_map(labeler, inputs, hooks.truth_map_claims) if hooks.truth_map_claims is not None else None  # B-K1: after the fold labels, before eligibility
         ok, failures = world_eligible([fr.groups for fr in record.folds], labels)
         t2 = None
         if ok and hooks.t2_statements is not None:  # the labels of the in-sample statements' claims, read after the folds' labels
             statements = hooks.t2_statements(inputs, record, i, seeds)  # i is the RAW attempt index (the perm seeds are 20 i + p)
             t2 = T2.world_t2(statements, labeler.claim_labels(T2.claims_of_world(statements)))
-        add(AttemptRecord(i, "eligible" if ok else "ineligible", record=record, labels=labels, failures=tuple(failures),
+        add(AttemptRecord(i, "eligible" if ok else "ineligible", record=record, labels=labels, truth_map=truth_map, failures=tuple(failures),
                           fidelity=results, t2=t2, world_hash=w_hash, encoding_hash=e_hash))
         if ok:
             selected.append(i)

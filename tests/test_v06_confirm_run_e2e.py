@@ -26,6 +26,15 @@ from tests.test_v06_confirm_seal import FakeWorlds, Spies
 RECEIVED = "2026-12-08T10:00:00Z"
 
 
+def setUpModule():
+    """Part 3c-2 B: a successful run package gains the files of the post-run recomputation (`RUN._prr_files`), which are built from the real world records of the
+    run. The phase-1 fake worlds of this module returns hand-built results that carry no such records (no inputs, no labels of a vocabulary), so here the
+    builder returns no file; the real builder is tested in `tests/test_v06_prr_b_package.py` on real development worlds."""
+    patcher = mock.patch.object(RUN, "_prr_files", lambda result, table, crit: {})
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
 @unittest.skipIf(SKIP_GIT, "TESARON_SKIP_GIT_TESTS=1")
 class RealChainRunTests(PrecheckCase):
     def setUp(self):
