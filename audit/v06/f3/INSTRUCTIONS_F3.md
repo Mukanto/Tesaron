@@ -1,7 +1,8 @@
 # Post-run recomputation (PRR) instructions — Tesaron v0.6
 
-> Approved by the author on 2026-12-21 (part 3c-2, step A: decisions K1–K4, P1–P6, Q-A1 (a), Q-A2 (a)); frozen with the
-> pre-registration (PREREG v0.6 §9). The file keeps the name F3 (author's decision K1; A48).
+> Approved by the author on 2026-12-21 (part 3c-2, step A: decisions K1–K4, P1–P6, Q-A1 (a), Q-A2 (a)); corrected after the
+> independent review K4 (PREREG v0.6 §9, the repair round); frozen with the pre-registration. The file keeps the name F3
+> (author's decision K1; A48).
 
 This text is given unchanged to the PRR agent, to every fresh agent started after an incomplete PRR, and, when a disagreement
 must be resolved, to a second fresh agent (PREREG v0.6 §6.1). PRR is not the in-run control F3 of the §6.1 table: F3 compares
@@ -25,8 +26,9 @@ run's own numbers.
   in `NOTES.md`.
 - **Your own code.** Write it yourself. Do not import `tesaron`, `audit` or any other code of the project, and do not read any
   file outside your task folder.
-- **Python with the standard library only:** `fractions`, `math`, `json`, `hashlib`, `itertools`, `functools`, `collections`
-  and `os`/`pathlib` for file access. No NumPy, no `random`, no `statistics`, no `decimal`, no third-party package.
+- **Python with the standard library only:** `fractions`, `math`, `json`, `hashlib`, `itertools`, `functools`, `collections`,
+  and for file access, text parsing and the command line `os`, `pathlib`, `glob`, `re` and `sys`. No NumPy, no `random`, no
+  `statistics`, no `decimal`, no third-party package.
 
 ## 2. The trust boundary
 
@@ -137,7 +139,8 @@ concerns and the attempt in `INPUT_CHECKS.json`.
   3. the E-arm degree c = (x[3] + x[4]) / 2 (section 9): the sum of two doubles, rounded, then divided by 2, rounded;
   4. max, min and comparisons of doubles (exact).
   No other arithmetic on doubles is allowed, and no algebraic rewriting that changes this order.
-- **p** is the only quantity computed by a numerical method (section 7.2).
+- **p** is the only quantity computed by a numerical method (section 8.2); the list above does not bind the inner steps of that
+  method.
 - **Integers** are plain JSON integers. **Booleans** are JSON true/false. An undefined value is null.
 
 ## 5. Facts, closure and scores
@@ -247,10 +250,15 @@ With v_0 … v_{N−1} the world values M_L of the selected worlds in selection 
 ### 8.2 p
 
 p = P(T_df ≥ t) for Student's t with df degrees of freedom, from the unrounded t. Degenerate: p = 0.0 for t = +inf, 1.0 for
-t = −inf, 0.5 for t = 0.0. Otherwise use any method that is mathematically equal to the upper tail, for example, with
-x = df/(df + t²) and the regularized incomplete beta function I: p = ½·I_x(df/2, ½) for t ≥ 0 and p = 1 − ½·I_x(df/2, ½) for
-t < 0. Its absolute error must be far below 10⁻¹²: the comparison allows an absolute difference of at most 10⁻¹² (PREREG §6.1),
-and p is the only field with a tolerance. p is finite and lies in [0, 1]. The decision never uses p.
+t = −inf, 0.5 for t = 0.0. Otherwise use any method that is mathematically equal to the upper tail and accurate for every t,
+also very near 0. For example, with the regularized incomplete beta function I:
+- |t| ≤ 1: with y = t²/(df + t²), computed in this form and never as 1 − df/(df + t²): p = ½ − ½·I_y(½, df/2) for t > 0 and
+  p = ½ + ½·I_y(½, df/2) for t < 0;
+- |t| > 1: with x = df/(df + t²): p = ½·I_x(df/2, ½) for t > 0 and p = 1 − ½·I_x(df/2, ½) for t < 0.
+
+The second form alone is not enough: near t = 0 the double x is almost 1, the small difference 1 − x is lost, and p is wrong by
+more than the tolerance. The absolute error of p must be far below 10⁻¹²: the comparison allows an absolute difference of at
+most 10⁻¹² (PREREG §6.1), and p is the only field with a tolerance. p is finite and lies in [0, 1]. The decision never uses p.
 
 ### 8.3 The decision
 
@@ -272,6 +280,10 @@ compute the reversed AUC from the reversed scores (section 7.2), the reversed fo
 
 For row b of the index array, the replicate is (Σ_k v_{row[k]})/30, exact, v in selection order. Sort the 10,000 replicates
 ascending (1-based, no interpolation): `lower_bound` = the 500th. `discordant` = ((lower_bound > 1/2) ≠ reject).
+
+**No usable array.** If you selected `n_required` worlds and `BOOTSTRAP.json` is absent, or does not hold 10,000 rows of 30
+integers between 0 and 29, write null for `bootstrap` and for `h2.intervals` (section 11), record the failed check (section 3.6,
+item 4) and compute everything else.
 
 ## 9. Step 4: the equal arm E (every selected world, every fold)
 
@@ -336,7 +348,7 @@ are null.
 - **Summaries** (section 12) over the selected worlds, per level and quantity.
 - **Identity of the means** (only if `f6_ok` is true and at least one world is selected): per level, true iff the mean of ΔH2
   equals the mean of ΔH3 plus the mean of ΔHeterogeneity, exactly.
-- **Intervals** (only with `n_required` selected worlds and `BOOTSTRAP.json`): with the same rows as section 8.5 applied to the
+- **Intervals** (only with `n_required` selected worlds and a usable `BOOTSTRAP.json`; otherwise null): with the same rows as section 8.5 applied to the
   worlds' macro ΔH2 (and, if `f6_ok` is true, macro ΔHeterogeneity): the replicates sorted ascending, the pair (250th, 9750th).
   None per component and none for ΔH3.
 
@@ -364,7 +376,7 @@ q3 equal the value.
   higher than the wrong claim's, 1/2 if equal, 0 if lower. Pool the four folds:
   per type, `n_atoms` = the number of contributing atoms and `proportion` = (sum of contributions)/n_atoms (exact), null if
   n_atoms = 0.
-- `contested.summaries`: per type, the summary (section 12) over the worlds with a non-null proportion, and `n_evaluable` = their
+- `partial.contested`: per type, `summary` (section 12) over the worlds with a non-null proportion, and `n_evaluable` = their
   number.
 
 With `n_required` selected worlds these fields are null: the contested atoms are then part of the "Further descriptive
@@ -402,14 +414,16 @@ One JSON object in exactly the format of `OUTPUT_SCHEMA.json` (`prr_result_file`
 - `f6_ok`: the value of `RUN.json`;
 - `attempts` (section 6), `selection` and `outcome` (6.4);
 - `worlds`: one entry per selected world, in selection order (sections 7 to 11 and 13);
-- `h1` (8.1–8.3; null with fewer than `n_required` worlds), `mirror` (8.4), `bootstrap` (8.5; null with fewer), `components`
-  (12), `h3` (12; null if `f6_ok` is false), `h2` (11), `partial` (13; null with `n_required` worlds).
+- `h1` (8.1–8.3; null with fewer than `n_required` worlds), `mirror` (8.4), `bootstrap` (8.5; null with fewer, or
+  without a usable array), `components` (12), `h3` (12; null if `f6_ok` is false), `h2` (11), `partial` (13; null with `n_required` worlds).
 
 ### 15.2 `INPUT_CHECKS.json`
 
 In the format `input_checks_file`: the SHA-256 of `MANIFEST.json`, and every check of section 3.6 with true or false and, for a
-false one, the input file, the attempt and a short reason. These checks are not compared with the run; a failed one is examined
-by the Independent session (PREREG §6.1).
+false one, the input file, the attempt and a short reason. The list is complete: `manifest`, `attempt_files` and `bootstrap`, and
+for every valid attempt `split_permutation`, `reports`, `truth`, `rules` and `sources`; one entry for a check that passes, and one
+entry per file concerned for a check that fails. A record with a missing entry counts as no record. These checks are not compared
+with the run; a failed one is examined by the Independent session (PREREG §6.1).
 
 ### 15.3 Nothing else
 

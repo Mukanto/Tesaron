@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -223,7 +224,7 @@ class ProductionTests(unittest.TestCase):
 
     def test_the_inputs_pass_the_checker_and_the_results_validate(self):
         run_dir = run_dir_of(FX.main)
-        report = load_script("check_inputs").check_folder(run_dir / "F3_INPUTS", n_required=2, max_attempts=5, replicates=10000)
+        report = load_script("check_inputs").check_folder(run_dir / "F3_INPUTS", n_required=2, max_attempts=5, replicates=10000, t_crit=float.hex(CRIT_DF1))
         self.assertEqual([c for c in report["checks"] if not c["passed"]], [])
         self.assertEqual([f for f in report["fields"] if not f["passed"]], [])
         document = read_json(run_dir / "RESULTS.json")
@@ -643,22 +644,52 @@ class TamperTests(unittest.TestCase):
         original, changed = read_json(original_path), read_json(out / "RESULTS.json")
         changes = read_json(out / "TAMPERED.json")["changes"]
         self.assertEqual([c["class"] for c in changes], ["H1", "descriptive"])
-        classes = [("H1" if "V" in self.compare.schema_blocks(self.schema, path) else "descriptive") for path, _ in R.TAMPER_PATHS[plan_name]]
+        outcome_of_run = original["outcome"]
+        classes = [("H1" if "V" in self.compare.schema_blocks(self.schema, path, outcome_of_run) else "descriptive") for path, _ in R.TAMPER_PATHS[plan_name]]
         self.assertEqual(classes, ["H1", "descriptive"])
-        found = self.compare.classify(self.schema, self.compare.compare_docs(changed, original))
+        found = self.compare.classify(self.schema, self.compare.compare_docs(changed, original), outcome_of_run)
         self.assertEqual(sorted((d["path"], d["class"]) for d in found), sorted((c["path"], c["class"]) for c in changes))
         self.assertEqual(len(found), 2)
         self.assertEqual(schema_errors(changed, relaxed_schema(2, 5, float.hex(CRIT_DF1))), [])
         self.assertEqual(original_path.read_bytes(), before)
         self.assertEqual((out / "RESULTS.json").read_bytes(), PKG.canonical_bytes(changed))
+        self.compare_the_copy(production, out, changed, changes, {"A": "h1_mean", "B": "attempt_numbers"}[plan_name])
         return changes
+
+    def compare_the_copy(self, production, out, changed, changes, identity):
+        """PREREG section 9, part C, condition 5: the script is given the copy's own SHA-256 and the input check report, lists exactly the two changed paths
+        with the declared classes,
+        and ends pending (exit status 5) because the changed value contradicts the rest of the copy."""
+        original = (run_dir_of(production) / "RESULTS.json").read_bytes()
+        data = (out / "RESULTS.json").read_bytes()
+        checker = load_script("check_inputs")
+        report = checker.check_folder(run_dir_of(production) / "F3_INPUTS", n_required=2, max_attempts=5, replicates=10000, t_crit=float.hex(CRIT_DF1))
+        report = self.compare.run_comparison(relaxed_schema(2, 5, float.hex(CRIT_DF1)), data, [(original, None)], checker_bytes=checker.report_bytes(report),
+                                             run_sha256=PKG.sha256_hex(data))
+        self.assertEqual(sorted((d["path"], d["class"]) for d in report["computation"]["disagreements"]), sorted((c["path"], c["class"]) for c in changes))
+        self.assertEqual((report["status"], report["withdrawn_blocks"]), ("pending", []))  # no resolution agent is given: exit status 5
+        self.assertEqual((report["pending"], [f["name"] for f in report["run_consistency"]["failed"]]), (["resolution_agent", "run_consistency"], [identity]))
+        with self.assertRaises(self.compare.RunRefused):  # the copy is not the file the run manifest names
+            self.compare.run_comparison(relaxed_schema(2, 5, float.hex(CRIT_DF1)), data, [(original, None)], run_sha256=PKG.sha256_hex(original))
+        self.assertNotEqual(changed, json.loads(original))
+
+    def test_a_changed_fraction_stays_in_lowest_terms(self):
+        cases = {"5/8": "3/4", "1/2": "1/1", "0/1": "1/1", "1/1": "0/1", "3/2": "1/1", "32894887771/56386579200": "8223721943/14096644800"}
+        self.assertEqual({value: R._smallest_change(value) for value in cases}, cases)
+        self.assertEqual(R._smallest_change(64), 65)
+        form = self.compare._fraction_form
+        for q in range(1, 40):
+            for p in range(0, q + 1):
+                value = f"{Fraction(p, q).numerator}/{Fraction(p, q).denominator}"
+                changed = R._smallest_change(value)
+                self.assertTrue(form(changed) and Fraction(changed) != Fraction(value) and 0 <= Fraction(changed) <= 1, (value, changed))
 
     def test_the_paths_of_both_plans(self):
         self.assertEqual([c["path"] for c in self.check(FX.main, "A", "tamper_a")], ["$.worlds[0].M_L", "$.worlds[0].M_E"])
         self.assertEqual(FX.partial_out.exit_status, 0, FX.partial_out.messages)
         self.assertEqual(read_json(run_dir_of(FX.partial) / "RESULTS.json")["outcome"], "not_enough_eligible_worlds")
         self.assertEqual([c["path"] for c in self.check(FX.partial, "B", "tamper_b")],
-                         ["$.worlds[0].M_L", "$.partial.ineligible_components.OC"])
+                         ["$.selection.n_attempts", "$.partial.ineligible_components.OC"])
 
     def test_the_refusals(self):
         probe = ROOT / "zz_prr_c_tamper_probe"

@@ -30,6 +30,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Callable
 
@@ -456,7 +457,7 @@ def task(production, out, *, git_state: Callable | None = None, repo: Path = ROO
 # ===================================================================================================== tamper
 # per plan: the two values changed, one of class H1 and one descriptive (the classes are those of compare.py's schema annotation; a test checks them)
 TAMPER_PATHS = {"A": ((("worlds", 0, "M_L"), "H1"), (("worlds", 0, "M_E"), "descriptive")),
-                "B": ((("worlds", 0, "M_L"), "H1"), (("partial", "ineligible_components", "OC"), "descriptive"))}
+                "B": ((("selection", "n_attempts"), "H1"), (("partial", "ineligible_components", "OC"), "descriptive"))}
 
 
 def _smallest_change(value):
@@ -465,8 +466,8 @@ def _smallest_change(value):
         return value + 1
     if isinstance(value, str) and value.count("/") == 1:
         p, q = (int(x) for x in value.split("/"))
-        p = p + 1 if p < q else p - 1
-        return f"{p}/{q}" if p else "0/1"
+        changed = Fraction(p + 1 if p < q else p - 1, q)
+        return f"{changed.numerator}/{changed.denominator}"
     raise ValueError("the value to change is neither a count nor a fraction")
 
 

@@ -294,7 +294,7 @@ class SchemaTests(unittest.TestCase):
             root["selection"]["properties"]["n_required"] = root["selection"]["properties"]["max_attempts"] = None
             root["h1"]["oneOf"][0]["properties"]["crit"] = None
         self.assertEqual(a, b)
-        self.assertEqual(hashlib.sha256(SCHEMA_PATH.read_bytes()).hexdigest(), "93c610836a93809d647c2554049b7688208ae3c9ec8a77d2ed9603e4604dc419")
+        self.assertEqual(hashlib.sha256(SCHEMA_PATH.read_bytes()).hexdigest(), "0902a4d0892b52dafca1304fc946347a2032dc3fae7294358a73999f99a1f9fb")
 
     def test_the_schema_catches_a_corrupted_document(self):
         doc = copy.deepcopy(results_doc("o3", True))

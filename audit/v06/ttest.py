@@ -65,11 +65,19 @@ def _betai(a: float, b: float, x: float) -> float:
 
 
 def t_cdf(x: float, df: float) -> float:
-    """P(T <= x) for T ~ Student t with df degrees of freedom."""
+    """P(T <= x) for T ~ Student t with df degrees of freedom.
+
+    For |x| <= 1 with x*x <= df the complementary form is used: with y = x*x/(df + x*x), P = 1/2 +- I_y(1/2, df/2)/2. The other form takes df/(df + x*x),
+    which near x = 0 is almost 1: the small difference 1 - df/(df + x*x) is then lost and the result is wrong by far more than 1e-12 (PREREG_v0.6 section 9,
+    the repair round after K4). y is computed as written, never as 1 minus the other argument. Every other x takes the form of the upper tail."""
     if not df > 0:
         raise ValueError("the degrees of freedom must be positive")
     if x == 0.0:
         return 0.5
+    square = x * x
+    if abs(x) <= 1.0 and square <= df:
+        half = 0.5 * _betai(0.5, df / 2.0, square / (df + square))  # P(0 < T <= |x|)
+        return 0.5 + half if x > 0 else 0.5 - half
     tail = 0.5 * _betai(df / 2.0, 0.5, df / (df + x * x))  # P(T > |x|)
     return 1.0 - tail if x > 0 else tail
 

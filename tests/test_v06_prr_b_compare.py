@@ -48,23 +48,37 @@ def dump(doc) -> bytes:
     return (json.dumps(doc, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
-def checks_doc(failed=(), n=4) -> dict:
-    """A valid INPUT_CHECKS.json: `failed` is a list of (check, file, attempt, reason)."""
-    checks = [{"check": c, "file": None, "attempt": None, "passed": True, "reason": None} for c in ("manifest", "attempt_files", "bootstrap")]
-    checks += [{"check": c, "file": f, "attempt": a, "passed": False, "reason": r} for c, f, a, r in failed]
-    return {"format": "tesaron-v0.6-prr-input-checks-1", "manifest_sha256": "a" * 64, "checks": checks}
+def sha_of(data) -> str:
+    return hashlib.sha256(data or b"").hexdigest()
+
+
+ATTEMPT_CHECKS = ("split_permutation", "reports", "truth", "rules", "sources")
+COVERED = range(30)  # the attempts that the hand-made records cover: those of the fixtures (0 to 4) and of the full-size documents (0 to 29)
+
+
+def check_list(failed=()) -> list:
+    """A complete list of checks: one passed entry per (check, attempt) pair, and for a pair of `failed` [(check, file, attempt, reason)] its failed entries
+    instead."""
+    bad = {(c, a) for c, _, a, _ in failed}
+    pairs = [(c, None) for c in ("manifest", "attempt_files", "bootstrap")] + [(c, a) for a in COVERED for c in ATTEMPT_CHECKS]
+    checks = [{"check": c, "file": None, "attempt": a, "passed": True, "reason": None} for c, a in pairs if (c, a) not in bad]
+    return checks + [{"check": c, "file": f, "attempt": a, "passed": False, "reason": r} for c, f, a, r in failed]
+
+
+def checks_doc(failed=(), manifest=MANIFEST_SHA) -> dict:
+    """A valid and complete INPUT_CHECKS.json about the fixtures' inputs: `failed` is a list of (check, file, attempt, reason)."""
+    return {"format": "tesaron-v0.6-prr-input-checks-1", "manifest_sha256": manifest, "checks": check_list(failed)}
 
 
 def checker_doc(manifest=MSHA, bootstrap=True, field_failures=(), check_failures=(), extra_fields=()) -> dict:
-    """A report in the form of `check_inputs.py`: one `fields` entry per file (BOOTSTRAP.json only if `bootstrap`), `field_failures` = [(file, problems)] with
-    `passed: false`, `check_failures` = [(check, file, attempt, reason)]."""
+    """A complete report in the form of `check_inputs.py`: one `fields` entry per file (BOOTSTRAP.json only if `bootstrap`), `field_failures` = [(file,
+    problems)]
+    with `passed: false`, `check_failures` = [(check, file, attempt, reason)]."""
     failing = dict(field_failures)
-    names = ["MANIFEST.json", "RUN.json", "attempt_00.json", "attempt_03.json"] + (["BOOTSTRAP.json"] if bootstrap else []) + list(extra_fields)
+    names = ["MANIFEST.json", "RUN.json"] + [f"attempt_{a:02d}.json" for a in COVERED] + (["BOOTSTRAP.json"] if bootstrap else []) + list(extra_fields)
     fields = [{"file": f, "passed": f not in failing, "problems": failing.get(f, [])} for f in names]
     fields += [{"file": f, "passed": False, "problems": p} for f, p in failing.items() if f not in names]
-    checks = [{"check": c, "file": None, "attempt": None, "passed": True, "reason": None} for c in ("manifest", "attempt_files", "bootstrap")]
-    checks += [{"check": c, "file": f, "attempt": a, "passed": False, "reason": r} for c, f, a, r in check_failures]
-    return {"format": CMP.CHECKER_FORMAT, "manifest_sha256": manifest, "checks": checks, "fields": fields}
+    return {"format": CMP.CHECKER_FORMAT, "manifest_sha256": manifest, "bootstrap_present": bootstrap, "checks": check_list(check_failures), "fields": fields}
 
 
 def at(doc, path):
@@ -100,7 +114,8 @@ class CompareCase(unittest.TestCase):
         if isinstance(checker, str):
             checker = checker_doc(bootstrap=schema is self.schema3)
         res = None if resolution is None else (enc(resolution[0]), enc(resolution[1]))
-        return CMP.run_comparison(schema, enc(run), [(enc(a), enc(b)) for a, b in attempts], res, enc(checker), enc(repeat))
+        data = enc(run)
+        return CMP.run_comparison(schema, data, [(enc(a), enc(b)) for a, b in attempts], res, enc(checker), enc(repeat), run_sha256=sha_of(data))
 
     def paths(self, report, **kw):
         return sorted(d["path"] for d in report["computation"]["disagreements"])
@@ -131,20 +146,20 @@ class ClassificationTests(CompareCase):
         return report
 
     def test_an_h1_field_withdraws_the_verdict_and_the_blocks_computed_from_it(self):
-        report = self.case("h1.mean", "1/3", ["V", "B4"], "H1")
+        report = self.case("h1.mean", "1/3", ["V", "B4", "B5"], "H1")
         self.assertTrue(report["computation"]["verdict_withdrawn"])
-        self.assertEqual(report["withdrawn_blocks"], ["B4", "V"])
-        self.assertEqual(report["computation"]["first_confirmed_path"], "$.h1.mean")
+        self.assertEqual(report["withdrawn_blocks"], ["B4", "B5", "V"])
+        self.assertEqual(report["computation"]["first_confirmed_paths"], {"V": "$.h1.mean", "B4": "$.h1.mean", "B5": "$.h1.mean"})
         self.case("h1.t", "1.5", ["V", "B4"], "H1")
         self.case("h1.reject", False, ["V", "B5"], "H1")
-        self.case("h1.degenerate", True, ["V"], "H1")
+        self.case("h1.degenerate", True, ["V", "B4", "B5"], "H1")
         self.case("worlds.0.M_L", "1/3", ["V", "B4", "B5", "B6", "B7"], "H1")
         self.case("worlds.0.folds.1.macro_L", "1/3", ["V", "B4", "B5", "B6", "B7"], "H1")
         self.case("worlds.0.folds.1.auc_L.OR.wins", 10 ** 6, ["V", "B3", "B4", "B5", "B6", "B7"], "H1")
         self.case("worlds.0.folds.1.s12.sources.s0.degree", "0.123456789", ["V", "B3", "B4", "B5", "B6", "B7", "C"], "H1")
         self.case("mirror.status", "FAIL", ["V", "B4"], "H1")
         self.case("selection.n_eligible", 9, ALL, "H1")
-        self.case("outcome", "not_supported", ALL, "H1")
+        self.case("outcome", "not_supported", ["V"], "H1")
         eligible = copy.deepcopy(self.run3)
         eligible["attempts"][3]["folds"][0]["claims"][next(iter(eligible["attempts"][3]["folds"][0]["claims"]))]["correct"] ^= True
         report = self.one(self.run3, eligible)
@@ -185,18 +200,21 @@ class ClassificationTests(CompareCase):
         root = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["definitions"]["prr_result_file"]["properties"]
         self.assertTrue(all("x-prr-blocks" in node for node in root.values()))
         schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(CMP.schema_blocks(schema, ["worlds", 3, "folds", 2, "S", "matching", 0, 1]), ["B6", "B7"])  # through items, a $ref and a oneOf
-        self.assertEqual(CMP.schema_blocks(schema, ["attempts", 1, "folds", 0, "claims", "POS r0(e1,e2)", "group"]), ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"])
-        self.assertEqual(CMP.schema_blocks(schema, ["h1", "p"]), ["V"])  # no own annotation: the nearest annotated ancestor
-        self.assertEqual(CMP.schema_blocks(schema, ["bootstrap", "unknown_field"]), ["B5"])  # an extra field takes its ancestor's blocks
-        self.assertEqual(CMP.schema_blocks(schema, []), [])
+        of = lambda tokens: CMP.schema_blocks(schema, tokens, "supported")
+        self.assertEqual(of(["worlds", 3, "folds", 2, "S", "matching", 0, 1]), ["B6", "B7"])  # through items, a $ref and a oneOf
+        self.assertEqual(of(["attempts", 1, "folds", 0, "claims", "POS r0(e1,e2)", "group"]), ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"])
+        self.assertEqual(of(["h1", "variance"]), ["V", "B4", "B5"])  # no own annotation: the nearest annotated ancestor
+        self.assertEqual(of(["bootstrap", "unknown_field"]), ["B5"])  # an extra field takes its ancestor's blocks
+        self.assertEqual(of([]), [])
+        for function, parameter in ((CMP.schema_blocks, "outcome"), (CMP.classify, "outcome")):
+            self.assertIs(inspect.signature(function).parameters[parameter].default, inspect.Parameter.empty)  # required, no default
 
     def test_a_non_h1_confirmed_disagreement_with_the_verdict_assertion(self):
         """The union of a descriptive field's blocks never contains V; a mix of the two keeps V because of the H1 field."""
         run = self.run3
         prr = mutate(mutate(run, "worlds.0.M_E", "1/3"), "h1.mean", "1/3")
         report = self.one(run, prr)
-        self.assertEqual(report["computation"]["withdrawn_blocks"], ["B4", "B7", "V"])
+        self.assertEqual(report["computation"]["withdrawn_blocks"], ["B4", "B5", "B7", "V"])
         self.assertTrue(report["computation"]["verdict_withdrawn"])
 
 
@@ -243,7 +261,7 @@ class ComparisonRuleTests(CompareCase):
         prr = copy.deepcopy(run)
         del prr["h3"]
         prr["surprise"] = 1
-        found = CMP.classify(self.schema3, CMP.compare_docs(run, prr))
+        found = CMP.classify(self.schema3, CMP.compare_docs(run, prr), run["outcome"])
         self.assertEqual({d["path"]: d["kind"] for d in found}, {"$.h3": "missing_in_prr", "$.surprise": "extra_in_prr"})
         self.assertEqual(found[0]["blocks"], ["B6"])
         # JSON types: a boolean is not an integer, an integer is not a float, a string is not a number
@@ -264,16 +282,14 @@ class ComparisonRuleTests(CompareCase):
         # a missing key inside a list element, and a different key set at depth
         deep = copy.deepcopy(run)
         del deep["worlds"][1]["folds"][2]["E"]["macro"]
-        self.assertEqual([(d["path"], d["kind"]) for d in CMP.classify(self.schema3, CMP.compare_docs(run, deep))], [("$.worlds[1].folds[2].E.macro", "missing_in_prr")])
+        self.assertEqual([(d["path"], d["kind"]) for d in CMP.classify(self.schema3, CMP.compare_docs(run, deep), run["outcome"])],
+                         [("$.worlds[1].folds[2].E.macro", "missing_in_prr")])
         # a document that does not validate is never compared as an agent's result (it is an incomplete agent), but the comparison step itself is schema-free
         self.assertEqual(self.report(run, [(prr, checks_doc())])["status"], "incomplete")
 
-    def test_a_document_that_is_a_different_type_at_the_root_is_one_disagreement_per_field(self):
-        report = self.report({}, [(self.run3, checks_doc())], resolution=(None, None))
-        self.assertEqual(report["status"], "complete")
-        self.assertFalse(report["run_results"]["valid"])
-        self.assertTrue(report["computation"]["disagreements"])
-        self.assertTrue(all(d["kind"] == "extra_in_prr" for d in report["computation"]["disagreements"]))
+    def test_a_run_file_that_is_a_different_type_at_the_root_is_refused(self):
+        with self.assertRaises(CMP.RunRefused):
+            self.report({}, [(self.run3, checks_doc())], resolution=(None, None))
 
 
 class ThreeKindsTests(CompareCase):
@@ -401,7 +417,7 @@ class RolesTests(CompareCase):
         self.assertIn("V", pending["computation"]["pending_blocks"])
         self.assertEqual(pending["withdrawn_blocks"], [])
         confirmed = self.report(self.run3, [(h1, checks_doc())], resolution=(None, None))
-        self.assertEqual((confirmed["verdict_withdrawn"], confirmed["withdrawn_blocks"]), (True, ["B4", "V"]))
+        self.assertEqual((confirmed["verdict_withdrawn"], confirmed["withdrawn_blocks"]), (True, ["B4", "B5", "V"]))
         erred = self.report(self.run3, [(h1, checks_doc())], resolution=(copy.deepcopy(self.run3), checks_doc()))
         self.assertEqual((erred["verdict_withdrawn"], erred["withdrawn_blocks"], erred["n_confirmed"]), (False, [], 0))
         self.assertEqual(erred["computation"]["disagreements"][0]["resolution"], "first_agent_erred")  # the disagreement stays in the report
@@ -432,7 +448,7 @@ class RolesTests(CompareCase):
         self.assertEqual(by_path["$.worlds[0].M_E"]["resolution"], "first_agent_erred")
         self.assertEqual(by_path["$.worlds[1].M_E"]["resolution"], "confirmed")
         self.assertEqual(report["withdrawn_blocks"], ["B7"])  # only the confirmed field withdraws
-        self.assertEqual(report["computation"]["first_confirmed_path"], "$.worlds[1].M_E")
+        self.assertEqual(report["computation"]["first_confirmed_paths"], {"B7": "$.worlds[1].M_E"})
         # the resolution agent agrees with neither
         neither = mutate(mutate(run, "worlds.0.M_E", "1/9"), "worlds.1.M_E", "1/11")
         report = self.report(run, [(first, checks_doc())], resolution=(neither, checks_doc()))
@@ -445,7 +461,7 @@ class RolesTests(CompareCase):
         self.assertEqual(len(report["computation"]["disagreements"]), 2)
         self.assertEqual((report["withdrawn_blocks"], report["computation"]["verdict_withdrawn"]), ([], False))
         # the rule lives in one function; "not given" and "gave nothing" cannot be confused
-        found = CMP.classify(self.schema3, CMP.compare_docs(run, first))
+        found = CMP.classify(self.schema3, CMP.compare_docs(run, first), run["outcome"])
         self.assertEqual([d["resolution"] for d in CMP.resolve(found, run, given=True, doc=second)], ["first_agent_erred", "confirmed"])
         self.assertEqual([d["resolution"] for d in CMP.resolve(found, run, given=True, doc=None)], ["confirmed", "confirmed"])
         self.assertEqual([d["resolution"] for d in CMP.resolve(found, run, given=False, doc=None)], ["pending", "pending"])
@@ -466,10 +482,10 @@ class RolesTests(CompareCase):
         b = CMP.report_bytes(self.report(self.run3, attempts, resolution=(copy.deepcopy(self.run3), checks_doc())))
         self.assertEqual(a, b)
         doc = json.loads(a.decode("utf-8"))
-        self.assertEqual(a, (json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
+        self.assertEqual(a, (json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii"))
         self.assertEqual(list(doc), sorted(doc))
-        self.assertEqual(doc["format"], "tesaron-v0.6-prr-compare-2")
-        for gone in ("agents", "prr_agent", "second_agent", "second_agent_needed"):
+        self.assertEqual(doc["format"], "tesaron-v0.6-prr-compare-3")
+        for gone in ("agents", "prr_agent", "second_agent", "second_agent_needed", "first_confirmed_path"):
             self.assertNotIn(gone, doc)
             self.assertNotIn(gone, doc["computation"])
         self.assertNotIn("fields_check_failures", doc["input_failures"])
@@ -547,8 +563,8 @@ class FieldCheckTests(CompareCase):
             self.assertTrue(f["reason"], name)
         # both reports without MANIFEST.json (null in both): not tied to the same inputs; and the input check is not on the agents' inputs
         both_null = self.report(self.run3, self.clean_prr(), checker=checker_doc(manifest=None, field_failures=self.FAIL), repeat=checker_doc(manifest=None, field_failures=self.FAIL))
-        self.assertEqual(self.states(both_null), {"attempt_03.json": "pending"})
-        self.assertIn("no manifest_sha256", both_null["input_failures"]["field_failures"][0]["reason"])
+        self.assertEqual(self.states(both_null), {})  # a first report that does not count gives no failure
+        self.assertIn("no manifest_sha256", both_null["checker_reports"]["first"]["reason"])
         self.assertEqual(both_null["status"], "incomplete")
 
     def test_no_report_or_an_invalid_one_is_an_input_check_that_could_not_be_made(self):
@@ -895,7 +911,7 @@ class BootstrapPresenceTests(CompareCase):
 
     def test_the_runs_document_is_not_used(self):
         self.assertEqual(list(inspect.signature(CMP.bootstrap_presence).parameters), ["checker", "prr_doc", "resolution_state", "resolution_doc", "blocks", "reported_by_agent"])
-        changed = mutate(mutate(self.run3, "selection.selected", [0]), "selection.n_required", 30)  # only the run's selection differs from the PRR's
+        changed = mutate(self.run3, "selection.selected", [0])  # only the run's selection differs from the PRR's
         a = self.boot(self.report(self.run3, [(copy.deepcopy(self.run3), checks_doc())]))
         b = self.boot(self.report(changed, [(copy.deepcopy(self.run3), checks_doc())], resolution=(copy.deepcopy(self.run3), checks_doc())))
         for key in ("present", "needed", "status"):
@@ -926,12 +942,17 @@ class BootstrapPresenceTests(CompareCase):
         # no valid report
         self.assertEqual(self.boot(self.report(self.run3, [(copy.deepcopy(self.run3), checks_doc())], checker=None))["status"], "undetermined")
 
-    def test_a_resolution_agents_hash_ties_the_report_to_the_inputs(self):
+    def test_only_the_runs_hash_ties_a_report_to_the_inputs(self):
         first = mutate(self.run3, "worlds.0.M_E", "1/3")
         resolution = mutate(self.run3, "inputs_manifest_sha256", "3" * 64)
         report = self.report(self.run3, [(first, checks_doc())], resolution=(resolution, checks_doc()), checker=checker_doc(manifest="3" * 64, bootstrap=False))
-        self.assertEqual(self.boot(report)["status"], "failure")  # not the PRR's hash, but a complete resolution agent's own
-        self.assertEqual(report["status"], "complete")
+        self.assertEqual(self.boot(report)["status"], "undetermined")  # the resolution agent's own hash does not make the report count
+        self.assertEqual((report["status"], report["withdrawn_blocks"]), ("incomplete", []))
+        # the report of the run's inputs, a PRR about other inputs: the resolution agent ties the report to the run's inputs
+        prr = mutate(first, "inputs_manifest_sha256", "3" * 64)
+        tied = self.report(self.run3, [(prr, checks_doc(manifest="3" * 64))], resolution=(copy.deepcopy(self.run3), checks_doc()),
+                checker=checker_doc(bootstrap=False))
+        self.assertEqual((self.boot(tied)["status"], tied["status"]), ("failure", "complete"))
 
 
 class ExitStatusTests(unittest.TestCase):
@@ -952,8 +973,9 @@ class ExitStatusTests(unittest.TestCase):
         `checker`: "clean", None (no flag), a document or bytes. Returns (exit status, report dict or None, stderr, stdout)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            (tmp / "RESULTS.json").write_bytes(dump(run_doc))
-            args = ["--run", str(tmp / "RESULTS.json"), "--out", str(tmp / "report.json")]
+            data = run_doc if isinstance(run_doc, bytes) else dump(run_doc)
+            (tmp / "RESULTS.json").write_bytes(data)
+            args = ["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(data), "--out", str(tmp / "report.json")]
 
             def folder(name, pair):
                 (tmp / name).mkdir()
@@ -996,7 +1018,7 @@ class ExitStatusTests(unittest.TestCase):
         self.assertEqual((code, report["withdrawn_blocks"], report["verdict_withdrawn"]), (CMP.EXIT_WITHDRAWN, ["B7"], False))
         h1 = mutate(self.base, "h1.t_squared", "5/7")
         code, report, _, _ = self.execute(self.base, [(h1, checks_doc())], resolution=(None, None))
-        self.assertEqual((code, report["verdict_withdrawn"], report["computation"]["first_confirmed_path"]), (CMP.EXIT_WITHDRAWN, True, "$.h1.t_squared"))
+        self.assertEqual((code, report["verdict_withdrawn"], report["computation"]["first_confirmed_paths"]["V"]), (CMP.EXIT_WITHDRAWN, True, "$.h1.t_squared"))
         fail = [("attempt_03.json", ["$.eligible: forbidden field"])]
         code, report, _, _ = self.execute(self.base, [(self.copy_of(), checks_doc())], checker=checker_doc(field_failures=fail), repeat=checker_doc(field_failures=fail))
         self.assertEqual((code, report["verdict_withdrawn"]), (CMP.EXIT_WITHDRAWN, True))
@@ -1038,6 +1060,77 @@ class ExitStatusTests(unittest.TestCase):
         self.assertEqual((code, report), (CMP.EXIT_USAGE, None))  # a second --resolution-agent is an error, not a silent overwrite
         self.assertEqual(self.execute(self.base, [(self.copy_of(), checks_doc())], extra=["--input-check-repeat", "x"], checker=None)[0], CMP.EXIT_USAGE)
         self.assertEqual(self.execute(self.base, [(self.copy_of(), checks_doc())], extra=["--prr-attempt", "does-not-exist"])[0], CMP.EXIT_USAGE)
+
+    def test_exit_3_a_run_file_that_is_not_the_runs_result(self):
+        other = mutate(self.base, "worlds.0.M_E", "1/3")
+        cases = {"another hash": (self.base, ["--run-sha256", "0" * 64]), "the agent's own result": (other, ["--run-sha256", sha_of(dump(self.base))]),
+                 "an empty list": ([], []), "not JSON": (b"{nope", []), "a schema error": (mutate(self.base, "h1.p", "nan"), []),
+                 "a form error": (mutate(self.base, "h1.p", "0.500"), []), "no file": (self.base, ["--run", "does-not-exist.json"])}
+        for name, (run, extra) in cases.items():
+            code, report, err, out = self.execute(run, [(self.copy_of(), checks_doc())], extra=extra)
+            self.assertEqual((code, report, out, len(err.strip().splitlines())), (CMP.EXIT_REFUSED, None, "", 1), name)
+            self.assertIn("refused", err, name)
+
+    def test_exit_2_a_malformed_or_missing_run_hash(self):
+        for bad in ("0" * 63, "0" * 65, "A" * 64, "g" * 64, "0" * 64 + "\n", ""):
+            code, report, err, _ = self.execute(self.base, [(self.copy_of(), checks_doc())], extra=["--run-sha256", bad])
+            self.assertEqual((code, report), (CMP.EXIT_USAGE, None), repr(bad))
+            self.assertIn("--run-sha256", err)
+        with tempfile.TemporaryDirectory() as tmp:
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(CMP.main(["--run", "x", "--prr-attempt", tmp, "--out", str(Path(tmp) / "o.json")]), CMP.EXIT_USAGE)
+
+    def test_the_report_records_the_lock_and_the_run_hashes(self):
+        report = self.execute(self.base, [(self.copy_of(), checks_doc())])[1]
+        self.assertEqual(report["lock_sha256"], hashlib.sha256(LOCK.read_bytes()).hexdigest())
+        self.assertEqual(report["run_results"]["expected_sha256"], sha_of(dump(self.base)))
+
+    def test_exit_5_an_objection_and_a_contradiction(self):
+        erred = mutate(self.base, "worlds.0.M_E", "1/3")
+        code, report, _, _ = self.execute(self.base, [(erred, checks_doc())], resolution=(mutate(self.base, "h1.mean", "1/3"), checks_doc()))
+        self.assertEqual((code, report["pending"], report["withdrawn_blocks"]), (CMP.EXIT_PENDING, ["objection"], []))
+        contradiction = mutate(self.base, "selection.stop_rule_holds", False)
+        code, report, _, _ = self.execute(contradiction, [(contradiction, checks_doc())])
+        self.assertEqual((code, report["pending"], report["withdrawn_blocks"]), (CMP.EXIT_PENDING, ["run_consistency"], []))
+
+    def test_a_character_that_utf_8_cannot_carry_still_gives_a_report(self):
+        for text in ("\ud800", "d\u00fcnya"):
+            prr = mutate(self.base, "worlds.0.folds.0.s12.implicated", [text])
+            code, report, _, _ = self.execute(self.base, [(prr, checks_doc())])
+            self.assertEqual((code, report["status"]), (CMP.EXIT_PENDING, "pending"), ascii(text))
+            self.assertIn(text, [d["prr"] for d in report["computation"]["disagreements"]], ascii(text))
+            self.assertTrue(CMP.report_bytes(report).isascii())
+
+    def test_no_empty_report_remains_if_the_bytes_cannot_be_made(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "RESULTS.json").write_bytes(dump(self.base))
+            (tmp / "a").mkdir()
+            out = tmp / "out.json"
+            with mock.patch.object(CMP, "report_bytes", side_effect=ValueError("boom")), self.assertRaises(ValueError):
+                CMP.main(["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(dump(self.base)), "--prr-attempt", str(tmp / "a"), "--out", str(out)])
+            self.assertFalse(out.exists())
+
+    def test_a_printed_line_does_not_fail_on_a_character_the_console_cannot_show(self):
+        def narrow():
+            return io.TextIOWrapper(io.BytesIO(), encoding="ascii", errors="strict")
+
+        def text(stream):
+            stream.flush()
+            return stream.buffer.getvalue().decode("ascii")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp) / "d\u00fcnya"
+            tmp.mkdir()
+            (tmp / "RESULTS.json").write_bytes(dump(self.base))
+            (tmp / "a").mkdir()
+            head = ["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(dump(self.base)), "--prr-attempt"]
+            out, err = narrow(), narrow()
+            with redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(CMP.main([*head, str(tmp / "a"), "--out", str(tmp / "out.json")]), CMP.EXIT_INCOMPLETE)  # the status lines
+                self.assertEqual(CMP.main([*head, str(tmp / "no\u00fc"), "--out", str(tmp / "o.json")]), CMP.EXIT_USAGE)  # a refusal that names a path
+            self.assertIn("d\\xfcnya", text(out))
+            self.assertIn("no\\xfc", text(err))
 
     def test_exit_3_refused_by_the_roles(self):
         first = mutate(self.base, "worlds.0.M_E", "1/3")
@@ -1108,7 +1201,7 @@ class ExitStatusTests(unittest.TestCase):
 
             def code(*args):
                 with redirect_stderr(io.StringIO()):
-                    return CMP.main(["--run", str(run), "--out", str(tmp / "out.json"), *map(str, args)])
+                    return CMP.main(["--run", str(run), "--run-sha256", sha_of(b"{}"), "--out", str(tmp / "out.json"), *map(str, args)])
 
             a, b = tmp / "a", tmp / "b"
             self.assertEqual(code("--prr-attempt", a, "--prr-attempt", a), CMP.EXIT_USAGE)  # twice as an attempt
@@ -1129,7 +1222,8 @@ class ExitStatusTests(unittest.TestCase):
             (tmp / "a").mkdir()
             (tmp / "a" / "PRR_RESULT.json").mkdir()  # a directory where a file should be: exists, cannot be read
             with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
-                code = CMP.main(["--run", str(tmp / "RESULTS.json"), "--prr-attempt", str(tmp / "a"), "--out", str(tmp / "out.json")])
+                code = CMP.main(["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(dump(self.base)), "--prr-attempt", str(tmp / "a"),
+                                 "--out", str(tmp / "out.json")])
             self.assertEqual(code, CMP.EXIT_REFUSED)
             self.assertFalse((tmp / "out.json").exists())
             self.assertIn("cannot be read", err.getvalue())
@@ -1141,9 +1235,10 @@ class ExitStatusTests(unittest.TestCase):
                 (tmp / name).mkdir()
             (tmp / "RESULTS.json").write_bytes(b"{}")
             with redirect_stderr(io.StringIO()):
-                self.assertEqual(CMP.main(["--run", str(tmp / "RESULTS.json"), "--prr-attempt", str(tmp / "a"), "--resolution-agent", str(tmp / "r1"),
+                head = ["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(b"{}")]
+                self.assertEqual(CMP.main([*head, "--prr-attempt", str(tmp / "a"), "--resolution-agent", str(tmp / "r1"),
                                            "--resolution-agent", str(tmp / "r2"), "--out", str(tmp / "o.json")]), CMP.EXIT_USAGE)
-                self.assertEqual(CMP.main(["--run", str(tmp / "RESULTS.json"), "--agent", str(tmp / "a"), "--out", str(tmp / "o.json")]), CMP.EXIT_USAGE)  # no alias
+                self.assertEqual(CMP.main([*head, "--agent", str(tmp / "a"), "--out", str(tmp / "o.json")]), CMP.EXIT_USAGE)  # no alias
             self.assertFalse((tmp / "o.json").exists())
 
     def test_the_documented_texts(self):
@@ -1183,7 +1278,7 @@ class RealToolTests(CompareCase):
         with tempfile.TemporaryDirectory() as tmp:
             for name, data in files.items():
                 (Path(tmp) / name).write_bytes(data)
-            return self.chk.check_folder(tmp, n_required=2, max_attempts=64, replicates=10000)
+            return self.chk.check_folder(tmp, n_required=2, max_attempts=64, replicates=10000, t_crit=float.hex(CRITS["o3"]))
 
     def docs(self, report):
         """The run's and the PRR's documents with the inputs' real manifest hash."""
@@ -1211,6 +1306,15 @@ class RealToolTests(CompareCase):
         run, prr = self.docs(clean)
         self.assertEqual(self.report(run, [(prr, checks_doc())], checker=clean, repeat=clean)["status"], "complete")
 
+    def test_an_attempt_file_that_cannot_be_read_is_derived_from_a_report_that_counts(self):
+        for name, data in (("not JSON", b"{nope"), ("not an object", b"[]"), ("an unknown status", dump({"attempt": 3, "stage_status": "vaild"}))):
+            found = self.folder_report(dict(self.files, **{"attempt_03.json": data}))
+            run, prr = self.docs(found)
+            report = self.report(run, [(prr, checks_doc(manifest=found["manifest_sha256"]))], checker=found, repeat=found)
+            self.assertEqual((report["checker_reports"]["first"]["counts"], report["status"], report["verdict_withdrawn"]), (True, "complete", True), name)
+            self.assertEqual(sorted(t["check"] for t in report["input_failures"]["tool_only"] if t["state"] == "confirmed" and t["file"] == "attempt_03.json"),
+                             sorted(ATTEMPT_CHECKS), name)
+
     def boot(self, report):
         return report["input_failures"]["bootstrap_presence"]
 
@@ -1221,6 +1325,7 @@ class RealToolTests(CompareCase):
         self.assertTrue(entries(with_file)[0]["passed"])
         without = {k: v for k, v in self.files.items() if k != "BOOTSTRAP.json"}
         self.assertEqual(entries(self.folder_report(without)), [])
+        self.assertEqual((with_file["bootstrap_present"], self.folder_report(without)["bootstrap_present"]), (True, False))
         not_json = dict(self.files, **{"BOOTSTRAP.json": b"{not json"})
         broken = self.folder_report(not_json)
         self.assertEqual(len(entries(broken)), 1)
@@ -1236,14 +1341,11 @@ class RealToolTests(CompareCase):
 
 
 class ValidationTests(CompareCase):
-    def test_run_results_are_validated_and_the_comparison_still_runs(self):
+    def test_run_results_are_validated_and_an_invalid_file_is_refused(self):
         bad_run = copy.deepcopy(self.run3)
         bad_run["worlds"][0]["M_L"] = "1/0"
-        report = self.report(bad_run, [(copy.deepcopy(self.run3), checks_doc())], resolution=(None, None))
-        self.assertFalse(report["run_results"]["valid"])
-        self.assertGreater(report["run_results"]["schema_errors"]["count"], 0)
-        self.assertEqual(self.paths(report), ["$.worlds[0].M_L"])  # a violation on the run's side shows up as a field disagreement
-        self.assertEqual(report["computation"]["disagreements"][0]["class"], "H1")
+        with self.assertRaises(CMP.RunRefused):
+            self.report(bad_run, [(copy.deepcopy(self.run3), checks_doc())], resolution=(None, None))
         self.assertTrue(self.report(self.run3, [(copy.deepcopy(self.run3), checks_doc())])["run_results"]["valid"])
 
     def test_no_network_a_remote_ref_fails_without_fetching(self):
@@ -1341,23 +1443,28 @@ class EnvironmentTests(unittest.TestCase):
             lock.write_text(self.good_lock().replace("attrs==25.4.0", "attrs==25.3.0"), encoding="utf-8")
             agent = tmp / "agent"
             agent.mkdir()
+            head = ["--run", str(tmp / "RESULTS.json"), "--run-sha256", "0" * 64]
             with redirect_stderr(io.StringIO()) as err:
-                code = CMP.main(["--run", str(tmp / "RESULTS.json"), "--prr-attempt", str(agent), "--lock", str(lock), "--out", str(tmp / "out.json")])
+                code = CMP.main([*head, "--prr-attempt", str(agent), "--lock", str(lock), "--out", str(tmp / "out.json")])
             self.assertEqual(code, CMP.EXIT_REFUSED)
             self.assertIn("attrs", err.getvalue())
             self.assertFalse((tmp / "out.json").exists())  # nothing was compared
             schema = tmp / "schema.json"
             schema.write_bytes(SCHEMA_PATH.read_bytes().replace(b"Tesaron", b"Tesaroo", 1))
             with redirect_stderr(io.StringIO()):
-                code = CMP.main(["--run", str(tmp / "RESULTS.json"), "--prr-attempt", str(agent), "--schema", str(schema), "--out", str(tmp / "out.json")])
+                code = CMP.main([*head, "--prr-attempt", str(agent), "--schema", str(schema), "--out", str(tmp / "out.json")])
             self.assertEqual(code, CMP.EXIT_REFUSED)
             self.assertFalse((tmp / "out.json").exists())
 
     def test_the_command_with_incomplete_agents_is_deterministic_and_exits_4(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
+            from audit.v06.confirm import h1 as H1
+            from audit.v06.confirm import results as RES
+
             run = tmp / "RESULTS.json"
-            run.write_bytes(b'{"format": "x"}')
+            run.write_bytes(dump(RES.build_results(full_size_fixtures().res[("o4", True)], H1.T_CRIT_29, MSHA)))  # the run's file must be a result document
+            head = ["--run", str(run), "--run-sha256", sha_of(run.read_bytes())]
             agent = tmp / "agent"
             agent.mkdir()
             (agent / "PRR_RESULT.json").write_bytes(b'{"format": "x"}')
@@ -1365,14 +1472,14 @@ class EnvironmentTests(unittest.TestCase):
             for k in range(2):
                 out = tmp / f"out{k}.json"
                 with redirect_stdout(io.StringIO()):
-                    code = CMP.main(["--run", str(run), "--prr-attempt", str(agent), "--out", str(out)])
+                    code = CMP.main([*head, "--prr-attempt", str(agent), "--out", str(out)])
                 self.assertEqual(code, CMP.EXIT_INCOMPLETE)
                 outs.append(out.read_bytes())
             self.assertEqual(outs[0], outs[1])
             report = json.loads(outs[0].decode("utf-8"))
             self.assertEqual((report["status"], report["schema_sha256"]), ("incomplete", CMP.SCHEMA_SHA256))
             with redirect_stderr(io.StringIO()):
-                self.assertEqual(CMP.main(["--run", str(run), "--prr-attempt", str(agent), "--out", str(tmp / "out0.json")]), CMP.EXIT_USAGE)  # never overwritten
+                self.assertEqual(CMP.main([*head, "--prr-attempt", str(agent), "--out", str(tmp / "out0.json")]), CMP.EXIT_USAGE)  # never overwritten
 
 
 class ImportBoundaryTests(unittest.TestCase):
@@ -1395,6 +1502,514 @@ class ImportBoundaryTests(unittest.TestCase):
         head = source.split("def validate_document")[0]
         self.assertNotIn("\nimport jsonschema", head)
         self.assertNotIn("\nfrom jsonschema", head)
+
+
+class RunFileTests(CompareCase):
+    """The repair round: the run's file is the one the run manifest names and a valid result document, or there is no comparison."""
+
+    def bad_files(self):
+        """{name: (the run's bytes, the given SHA-256 or None for the bytes' own, a word of the reason)}."""
+        other = dump(mutate(self.run3, "worlds.0.M_E", "1/3"))
+        return {"missing": (None, "0" * 64, "missing"), "another hash": (dump(self.run3), "0" * 64, "SHA-256"),
+                "the agent's own result with the run's hash": (other, sha_of(dump(self.run3)), "SHA-256"), "an empty list": (b"[]", None, "does not validate"),
+                "not JSON": (b"{nope", None, "not JSON"), "a schema error": (dump(mutate(self.run3, "worlds.0.M_L", "1/0")), None, "does not validate"),
+                "a form error": (dump(mutate(self.run3, "worlds.0.M_L", "2/4")), None, "does not validate")}
+
+    def test_every_other_run_file_is_refused_and_no_report_is_made(self):
+        for name, (data, sha, word) in self.bad_files().items():
+            with self.assertRaises(CMP.RunRefused, msg=name) as caught:
+                CMP.run_comparison(self.schema3, data, [(dump(self.run3), dump(checks_doc()))], run_sha256=sha or sha_of(data))
+            self.assertIn(word, str(caught.exception), name)
+        self.assertTrue(issubclass(CMP.RunRefused, ValueError))
+        with self.assertRaises(TypeError):  # the hash is a required keyword
+            CMP.run_comparison(self.schema3, dump(self.run3), [(None, None)])
+
+    def test_the_report_names_the_expected_hash_and_the_lock_hash(self):
+        data = dump(self.run3)
+        report = CMP.run_comparison(self.schema3, data, [(data, None)], run_sha256=sha_of(data), lock_sha256="5" * 64)
+        self.assertEqual((report["run_results"]["expected_sha256"], report["run_results"]["sha256"], report["lock_sha256"]),
+                (sha_of(data), sha_of(data), "5" * 64))
+
+
+class FormTests(CompareCase):
+    """The repair round: an agent's value in another form than the fixed one does not validate; it is never a disagreement."""
+
+    BAD = (("worlds.0.M_L", "2/4"), ("worlds.0.M_L", "0/5"), ("h1.mean", "1/2\n"), ("h1.variance", "3/6"), ("h1.p", "0.500"), ("h1.p", "1.0000000000000001"),
+           ("h1.p", "1e-9999"), ("h1.t", "1.50"), ("worlds.0.folds.0.E.c", "0.50"), ("components.OR.sd", "0.50"), ("bootstrap.lower_bound", "2/6"),
+           ("h2.intervals.H2.0", "4/8"), ("worlds.1.folds.2.S.matching", None), ("selection.n_attempts", 5.0), ("worlds.0.attempt", 3.0),
+           ("worlds.0.folds.1.auc_L.OC.wins", 30.0), ("h1.df", 1.0))
+
+    def test_an_error_of_form_makes_the_agent_incomplete_and_the_run_refused(self):
+        for path, value in self.BAD:
+            if value is None:
+                continue
+            bad = mutate(self.run3, path, value)
+            report = self.report(self.run3, [(bad, checks_doc())])
+            record = report["prr_attempts"][0]["prr_result"]
+            self.assertEqual((report["status"], report["prr_attempt"], report["computation"]["disagreements"], record["valid"]),
+                    ("incomplete", None, [], False), (path, value))
+            self.assertTrue(record["schema_errors"]["count"] >= 1, path)
+            for error in record["schema_errors"]["errors"]:
+                self.assertEqual(sorted(error), ["message", "path"])
+            with self.assertRaises(CMP.RunRefused, msg=path):
+                self.report(bad, [(self.run3, checks_doc())])
+
+    def test_the_path_of_a_form_error(self):
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        bad = mutate(self.run3, "worlds.0.folds.1.macro_L", "2/4")
+        self.assertEqual([e["path"] for e in CMP.form_errors(schema, "prr_result_file", bad)], ["$.worlds[0].folds[1].macro_L"])
+        deep = mutate(self.run3, "attempts.3.folds.0.fold", 0.0)
+        self.assertEqual([e["path"] for e in CMP.form_errors(schema, "prr_result_file", deep)], ["$.attempts[3].folds[0].fold"])
+        self.assertEqual(CMP.form_errors(schema, "prr_result_file", self.run3), [])
+
+    def test_every_fixture_document_is_free_of_form_errors(self):
+        for doc in (self.run2, self.run3, results_doc("o3", False), results_doc("o4", True), results_doc("o2", False)):
+            self.assertEqual(CMP.form_errors(self.schema3, "prr_result_file", doc), [])
+
+    def test_p_outside_0_to_1_and_an_infinite_t_are_no_errors_of_form(self):
+        for path, value in (("h1.p", "1.5"), ("h1.t", "inf"), ("h1.t", "-inf"), ("mirror.t_rev", "inf")):
+            report = self.report(self.run3, [(mutate(self.run3, path, value), checks_doc())])
+            self.assertTrue(report["prr_attempts"][0]["complete"], (path, value))
+            self.assertEqual(self.paths(report), ["$." + path], (path, value))
+
+    def test_a_reason_or_a_name_that_looks_like_a_number_is_allowed(self):
+        for text in ("2/4", "1.50", "0.500"):
+            doc = mutate(self.run3, "attempts.1.validity_reason", text)
+            report = self.report(doc, [(doc, checks_doc())])
+            self.assertEqual((report["status"], report["computation"]["disagreements"], report["prr_attempts"][0]["prr_result"]["valid"]),
+                    ("complete", [], True), text)
+        outcome2 = copy.deepcopy(self.run2)
+        outcome2["partial"]["validity_reasons"] = {"2/4": 1}
+        outcome2["attempts"][1]["validity_reason"] = "2/4"
+        self.assertTrue(self.report(outcome2, [(outcome2, checks_doc())], schema=self.schema2)["prr_attempts"][0]["complete"])
+
+    def test_the_forms_are_those_of_a_result_document_only(self):
+        checks = checks_doc()
+        checks["checks"][3]["attempt"] = float(checks["checks"][3]["attempt"])
+        self.assertTrue(CMP.validate_document(self.schema3, "input_checks_file", checks)["valid"])
+
+
+class OutcomeBlockTests(CompareCase):
+    """The repair round: the blocks follow the computational dependency; in outcome 2 the second list of a node is used."""
+
+    H1_LISTS = {"n": ["V", "B4", "B5"], "df": ["V"], "mean": ["V", "B4", "B5"], "variance": ["V", "B4", "B5"], "degenerate": ["V", "B4", "B5"],
+                "t_squared": ["V", "B4", "B5"], "t": ["V", "B4"], "p": ["V"], "crit": ["V", "B5"], "reject": ["V", "B5"]}
+
+    def test_each_field_of_h1(self):
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        self.assertEqual({k: CMP.schema_blocks(schema, ["h1", k], "supported") for k in self.H1_LISTS}, self.H1_LISTS)
+        h1 = self.run3["h1"]
+        changes = {"n": 3, "df": 2, "mean": "1/3", "variance": "1/97", "degenerate": True, "t_squared": "1/97", "t": "1.5", "p": "0.25", "reject": False}
+        for key, value in changes.items():
+            self.assertNotEqual(h1[key], value, key)
+            report = self.one(self.run3, mutate(self.run3, f"h1.{key}", value))
+            self.assertEqual(report["withdrawn_blocks"], sorted(self.H1_LISTS[key]), key)
+            self.assertEqual(sorted(report["computation"]["first_confirmed_paths"]), sorted(self.H1_LISTS[key]), key)
+
+    def test_the_outcome_feeds_the_verdict_only(self):
+        report = self.one(self.run3, mutate(self.run3, "outcome", "not_supported"))
+        self.assertEqual((report["withdrawn_blocks"], report["computation"]["first_confirmed_paths"]), (["V"], {"V": "$.outcome"}))
+        both = self.one(self.run3, mutate(mutate(self.run3, "outcome", "not_supported"), "h1.reject", False))
+        self.assertEqual((both["withdrawn_blocks"], both["computation"]["first_confirmed_paths"]), (["B5", "V"], {"V": "$.outcome", "B5": "$.h1.reject"}))
+
+    def test_in_outcome_2_a_field_after_the_selection_withdraws_neither_the_sentence_nor_the_counts(self):
+        world = self.run2["worlds"][0]
+        claim = next(iter(world["folds"][0]["scores_L"]))
+        source = next(iter(world["folds"][0]["s12"]["sources"]))
+        cases = [("worlds.0.M_L", "1/3", ["B4", "B6", "B7"]), ("worlds.0.folds.0.macro_L", "1/3", ["B4", "B6", "B7"]),
+                 ("worlds.0.folds.0.auc_L.OC.wins", 10 ** 6, ["B3", "B4", "B6", "B7"]), ("worlds.0.mirror.M_rev", "1/3", ["B4"]),
+                 ("worlds.0.folds.0.mirror.macro", "1/3", ["B4"]), ("mirror.status", "FAIL", ["B4"]),
+                 (f"worlds.0.folds.0.s12.sources.{source}.n_s", 10 ** 6, ["B3", "B4", "B6", "B7", "C"])]
+        for path, value, blocks in cases:
+            report = self.one(self.run2, mutate(self.run2, path, value), schema=self.schema2)
+            (d,) = report["computation"]["disagreements"]
+            self.assertEqual((d["blocks"], d["class"], report["verdict_withdrawn"], report["withdrawn_blocks"]), (blocks, "descriptive", False, sorted(blocks)),
+                    path)
+        score = mutate(world["folds"][0], f"scores_L", {**world["folds"][0]["scores_L"], claim: "0.125"})
+        prr = copy.deepcopy(self.run2)
+        prr["worlds"][0]["folds"][0] = score
+        report = self.one(self.run2, prr, schema=self.schema2)
+        self.assertEqual(report["withdrawn_blocks"], ["B3", "B4", "B6", "B7", "C"])
+        for path, value in (("selection.n_attempts", 9), ("selection.selected.0", 0), ("attempts.3.failures", [[0, "OC"]]),
+                ("attempts.1.validity_reason", "another")):
+            report = self.one(self.run2, mutate(self.run2, path, value), schema=self.schema2)
+            self.assertEqual((report["verdict_withdrawn"], report["withdrawn_blocks"]), (True, sorted(ALL)), path)
+        # outside outcome 2 the same score is an H1 field
+        self.assertTrue(self.one(self.run3, mutate(self.run3, "worlds.0.M_L", "1/3"))["verdict_withdrawn"])
+
+    def test_the_fold_number_of_a_world_in_outcome_2_withdraws_no_verdict_and_no_count(self):
+        report = self.one(self.run2, mutate(self.run2, "worlds.0.folds.1.fold", 3), schema=self.schema2)
+        (d,) = report["computation"]["disagreements"]
+        self.assertEqual((d["blocks"], d["class"]), (["B3", "B4", "B6", "B7", "C"], "descriptive"))
+        (d,) = self.one(self.run3, mutate(self.run3, "worlds.0.folds.1.fold", 3))["computation"]["disagreements"]
+        self.assertEqual((d["blocks"], d["class"]), (["V", "B3", "B4", "B5", "B6", "B7", "C"], "H1"))
+
+    def test_the_first_confirmed_path_of_a_block_follows_the_order_of_the_text(self):
+        schema = self.schema3
+        item = lambda tokens, blocks: {"tokens": tokens, "path": CMP._path_text(tokens), "blocks": blocks, "class": "H1" if "V" in blocks else "descriptive"}
+        items = [item(("h1", "mean"), ["V", "B4", "B5"]), item(("worlds", 10, "M_L"), ["V", "B4"]), item(("worlds", 2, "M_L"), ["V", "B4"]),
+                 item(("attempts", 0, "status"), ["B3"]), item(("worlds", 0, "M_E"), ["B7"]), item(("worlds", 1, "M_L"), ["V", "B7"]),
+                 item(("h1", "variance"), ["B6"]), item(("h1", "degenerate"), ["B6"])]
+        self.assertEqual(CMP.first_confirmed_paths(schema, items),
+                         {"V": "$.worlds[1].M_L", "B4": "$.worlds[2].M_L", "B5": "$.h1.mean", "B7": "$.worlds[1].M_L", "B3": "$.attempts[0].status",
+                          "B6": "$.h1.degenerate"})
+        self.assertEqual(CMP.first_confirmed_paths(schema, []), {})
+
+
+class ObjectionTests(CompareCase):
+    """The repair round (3 (a)): where the resolution agent differs from the run and the PRR does not, the path is listed; nothing is withdrawn for it."""
+
+    def both(self, prr, resolution, run=None, schema=None):
+        return self.report(run or self.run3, [(prr, checks_doc())], resolution=(resolution, checks_doc()), schema=schema)
+
+    def erred(self):
+        return mutate(self.run3, "worlds.0.M_E", "1/3")
+
+    def test_the_resolution_agent_differs_where_the_first_agent_agrees_with_the_run(self):
+        for path, value, blocks, cls in (("h1.mean", "1/3", ["V", "B4", "B5"], "H1"), ("worlds.1.M_L", "1/3", ["V", "B4", "B5", "B6", "B7"], "H1"),
+                                         ("worlds.0.M_S", "1/3", ["B6", "B7"], "descriptive")):  # the last one is a sibling of the PRR's path
+            resolution = mutate(self.run3, path, value)
+            report = self.both(self.erred(), resolution)
+            (d,) = report["computation"]["disagreements"]
+            self.assertEqual(d["resolution"], "first_agent_erred")
+            (o,) = report["computation"]["objections"]
+            run_value = self.run3
+            for token in path.split("."):
+                run_value = run_value[int(token) if token.isdigit() else token]
+            self.assertEqual((o["blocks"], o["class"], o["kind"], o["run"], o["prr"], o["resolution_agent"]),
+                    (blocks, cls, "value", run_value, run_value, value), path)
+            self.assertEqual(report["computation"]["objection_blocks"], sorted(blocks), path)
+            self.assertEqual((report["status"], report["pending"], report["withdrawn_blocks"], report["n_confirmed"]), ("pending", ["objection"], [], 0), path)
+
+    def test_no_objection_if_the_resolution_agent_agrees_or_is_not_complete(self):
+        for resolution in ((copy.deepcopy(self.run3), checks_doc()), (None, None), (mutate(self.run3, "h1.mean", "2/4"), None)):
+            report = self.report(self.run3, [(self.erred(), checks_doc())], resolution=resolution)
+            self.assertEqual((report["computation"]["objections"], report["computation"]["objection_blocks"]), ([], []))
+            self.assertNotIn("objection", report["pending"])
+        alone = self.report(self.run3, [(self.erred(), checks_doc())])
+        self.assertEqual(alone["computation"]["objections"], [])
+
+    def test_only_the_same_path_or_one_below_a_prr_disagreement_is_no_objection(self):
+        shorter = copy.deepcopy(self.run3)
+        shorter["selection"]["selected"].pop()  # a disagreement at $.selection.selected
+        element = mutate(self.run3, "selection.selected.0", 0)  # a disagreement at $.selection.selected[0]
+        for prr, resolution in ((shorter, element), (element, mutate(self.run3, "selection.selected.0", 1)), (shorter, shorter)):
+            self.assertEqual(self.both(prr, resolution)["computation"]["objections"], [], CMP.compare_docs(self.run3, prr))
+        # a path above the PRR's disagreement: the resolution compared one element only, the length is another question
+        report = self.both(element, shorter)
+        self.assertEqual([(o["path"], o["kind"], o["run"], o["prr"], o["resolution_agent"]) for o in report["computation"]["objections"]],
+                         [("$.selection.selected", "length", 2, 2, 1)])
+        self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["pending"]), ("first_agent_erred", ["objection"]))
+
+    def test_a_confirmed_disagreement_and_an_objection_together(self):
+        report = self.both(self.erred(), mutate(self.erred(), "h1.mean", "1/3"))
+        self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["computation"]["withdrawn_blocks"]), ("confirmed", ["B7"]))
+        self.assertEqual([o["path"] for o in report["computation"]["objections"]], ["$.h1.mean"])
+        self.assertEqual((report["status"], report["pending"], report["withdrawn_blocks"], report["verdict_withdrawn"]),
+                ("pending", ["objection"], ["B7"], False))
+
+    def test_a_field_that_only_one_side_has_and_the_tolerance_of_p(self):
+        resolution = copy.deepcopy(self.run2)
+        resolution["partial"]["validity_reasons"]["another reason"] = 1
+        report = self.both(mutate(self.run2, "worlds.0.M_E", "1/3"), resolution, run=self.run2, schema=self.schema2)
+        (o,) = report["computation"]["objections"]
+        self.assertEqual((o["kind"], o["run"], o["prr"], o["resolution_agent"], o["blocks"]), ("extra_in_resolution_agent", None, None, 1, ["O2"]))
+        near = mutate(self.run3, "h1.p", repr(float(self.run3["h1"]["p"]) + 5e-13))
+        self.assertEqual(self.both(self.erred(), near)["computation"]["objections"], [])
+
+    def test_the_command_exits_5_with_an_objection(self):
+        self.assertEqual(CMP.EXIT_PENDING, 5)
+        report = self.both(self.erred(), mutate(self.run3, "h1.mean", "1/3"))
+        self.assertEqual(report["status"], "pending")
+
+
+class ReportCountTests(CompareCase):
+    """The repair round: a report that is not about the run's inputs, or not complete, is no evidence."""
+
+    FAIL = [("attempt_03.json", ["$.eligible: forbidden field"])]
+    TRUTH = [("truth", "attempt_03.json", 3, "extra atom")]
+
+    def clean(self):
+        return [(copy.deepcopy(self.run3), checks_doc())]
+
+    def failing(self, **kw):
+        return checker_doc(field_failures=self.FAIL, check_failures=self.TRUTH, **kw)
+
+    def nothing_from(self, report):
+        inp = report["input_failures"]
+        self.assertEqual((inp["field_failures"], inp["tool_only"], inp["confirmed"], report["withdrawn_blocks"], report["n_confirmed"]), ([], [], [], [], 0))
+        self.assertEqual((report["status"], report["completeness"]["input_check_complete"], report["completeness"]["complete"]), ("incomplete", False, False))
+        self.assertEqual(inp["bootstrap_presence"]["status"], "undetermined")
+        self.assertEqual(report["checker_reports"]["first"]["counts"], False)
+        first = report["checker_reports"]["first"]
+        self.assertTrue(first["reason"])
+        # a report of the form names its own reason there too; one that is not of the form is "no valid report"
+        self.assertIn(first["reason"] if first["valid"] else "no valid check-inputs report", report["completeness"]["reasons"][0])
+
+    def test_a_report_about_other_inputs_with_a_failure_in_it_withdraws_nothing(self):
+        report = self.report(self.run3, self.clean(), checker=self.failing(manifest="2" * 64), repeat=self.failing(manifest="2" * 64))
+        self.nothing_from(report)
+        self.assertIn("other inputs", report["checker_reports"]["first"]["reason"])
+        null = self.report(self.run3, self.clean(), checker=self.failing(manifest=None), repeat=self.failing(manifest=None))
+        self.nothing_from(null)
+        agent = self.report(self.run3, [(copy.deepcopy(self.run3), checks_doc(self.TRUTH))], checker=self.failing(manifest="2" * 64))
+        self.nothing_from(agent)
+        self.assertEqual([c["check"] for c in agent["input_failures"]["unconfirmed"]], ["truth"])
+
+    def broken(self):
+        """{name: a change that makes a complete report incomplete}."""
+        def drop_field(name):
+            return lambda d: d["fields"].remove(next(e for e in d["fields"] if e["file"] == name))
+
+        def drop_check(check, attempt):
+            return lambda d: d.update(checks=[c for c in d["checks"] if (c["check"], c["attempt"]) != (check, attempt)])
+
+        def again(check, attempt, **changes):
+            return lambda d: d["checks"].append({**next(c for c in d["checks"] if (c["check"], c["attempt"]) == (check, attempt)), **changes})
+
+        return {"empty": lambda d: d.update(checks=[], fields=[]), "no MANIFEST.json entry": drop_field("MANIFEST.json"),
+                "no RUN.json entry": drop_field("RUN.json"),
+                "one attempt missing in fields": drop_field("attempt_04.json"), "the file of a generation failure missing": drop_field("attempt_00.json"),
+                "one attempt missing in checks": lambda d: d.update(checks=[c for c in d["checks"] if c["attempt"] != 2]),
+                "one check missing": drop_check("rules", 3), "no bootstrap check": drop_check("bootstrap", None),
+                        "no manifest check": drop_check("manifest", None),
+                "a passed check listed twice": again("truth", 4), "a passed global check listed twice": again("attempt_files", None),
+                "passed and failed for one pair": again("sources", 3, passed=False, reason="x", file="attempt_03.json"),
+                "a fields entry listed twice": lambda d: d["fields"].append(dict(d["fields"][1])),
+                "bootstrap_present without an entry": lambda d: d["fields"].remove(next(e for e in d["fields"] if e["file"] == "BOOTSTRAP.json")),
+                "an entry without bootstrap_present": lambda d: d.update(bootstrap_present=False),
+                "two entries for BOOTSTRAP.json": lambda d: d["fields"].append(dict(next(e for e in d["fields"] if e["file"] == "BOOTSTRAP.json")))}
+
+    def test_an_incomplete_report_does_not_count_as_the_first_or_as_the_repeat(self):
+        for name, change in self.broken().items():
+            first = self.failing()
+            change(first)
+            report = self.report(self.run3, self.clean(), checker=first, repeat=self.failing())
+            self.nothing_from(report)
+            self.assertIn("not complete", report["checker_reports"]["first"]["reason"], name)
+            repeat = self.failing()
+            change(repeat)
+            report = self.report(self.run3, self.clean(), checker=self.failing(), repeat=repeat)
+            self.assertEqual([f["state"] for f in report["input_failures"]["field_failures"]], ["pending"], name)
+            self.assertEqual([t["state"] for t in report["input_failures"]["tool_only"]], ["pending"], name)
+            self.assertEqual((report["status"], report["withdrawn_blocks"], report["checker_reports"]["repeat"]["counts"]), ("pending", [], False), name)
+            self.assertIn("does not count", report["input_failures"]["field_repeat_reason"], name)
+
+    def test_a_report_without_a_boolean_bootstrap_present_is_not_of_the_form(self):
+        for name, value in (("missing", None), ("a number", 1), ("a string", "true"), ("null", [None])):
+            first = self.failing()
+            if value is None:
+                del first["bootstrap_present"]
+            else:
+                first["bootstrap_present"] = value[0] if name == "null" else value
+            report = self.report(self.run3, self.clean(), checker=first, repeat=self.failing())
+            self.nothing_from(report)
+            self.assertEqual((report["input_failures"]["checker_report_valid"], report["checker_reports"]["first"]["valid"]), (False, False), name)
+        old = self.failing()
+        old["format"] = "tesaron-v0.6-prr-input-checker-1"
+        self.nothing_from(self.report(self.run3, self.clean(), checker=old))
+        self.assertEqual(CMP.CHECKER_FORMAT, "tesaron-v0.6-prr-input-checker-2")
+
+    def test_the_presence_is_what_the_report_states(self):
+        stated = {**checker_doc(bootstrap=True), "bootstrap_present": False}
+        out = CMP.bootstrap_presence(stated, self.run3, "no_disagreement", None, ["B5", "B7"])
+        self.assertEqual((out["present"], out["needed"], out["status"]), (False, True, "failure"))
+
+    def test_what_may_follow_and_what_is_not_required(self):
+        report = checker_doc(extra_fields=["NOTES.md"])
+        report["checks"] = [c for c in report["checks"] if c["attempt"] not in (0, 1)]  # a generation failure and a validity rejection have no five checks
+        report["checks"] += [{"check": "manifest", "file": f, "attempt": None, "passed": False, "reason": "r"} for f in ("a", "b")]
+        report["checks"] = [c for c in report["checks"] if not (c["check"] == "manifest" and c["passed"])]  # a failed pair may be listed per file
+        result = self.report(self.run3, self.clean(), checker=report)
+        self.assertEqual((result["checker_reports"]["first"]["counts"], result["completeness"]["input_check_complete"]), (True, True))
+        self.assertEqual(len(result["input_failures"]["tool_only"]), 2)
+
+    def test_without_a_complete_prr_or_with_one_about_other_inputs_only_the_hash_is_judged(self):
+        empty = {"format": CMP.CHECKER_FORMAT, "manifest_sha256": MSHA, "bootstrap_present": False, "checks": [], "fields": []}
+        none = self.report(self.run3, [(None, None)], checker=empty)
+        self.assertEqual((none["checker_reports"]["first"]["counts"], none["completeness"]["input_check_complete"]), (True, True))
+        other = mutate(self.run3, "inputs_manifest_sha256", "3" * 64)
+        report = self.report(self.run3, [(other, checks_doc(manifest="3" * 64))], checker=empty)
+        self.assertEqual((report["checker_reports"]["first"]["counts"], report["completeness"]["input_check_complete"]), (True, True))
+        self.assertEqual((report["input_failures"]["bootstrap_presence"]["status"], report["input_failures"]["agent_check_records"]["prr"]),
+                ("undetermined", "foreign"))
+
+    def agent_cases(self):
+        incomplete = checks_doc(self.TRUTH)
+        incomplete["checks"] = [c for c in incomplete["checks"] if (c["check"], c["attempt"]) != ("rules", 4)]
+        twice = checks_doc(self.TRUTH)
+        twice["checks"].append(dict(next(c for c in twice["checks"] if (c["check"], c["attempt"]) == ("rules", 4))))
+        return {"foreign": [checks_doc(self.TRUTH, manifest="2" * 64)], "incomplete": [incomplete, twice]}
+
+    def test_an_agents_record_that_is_foreign_or_incomplete_is_not_read(self):
+        for word, records in self.agent_cases().items():
+            for record in records:
+                report = self.report(self.run3, [(copy.deepcopy(self.run3), record)], checker=checker_doc(check_failures=self.TRUTH))
+                inp = report["input_failures"]
+                self.assertEqual(inp["agent_check_records"], {"prr": word, "resolution": None})
+                self.assertEqual((inp["confirmed"], inp["unconfirmed"], [t["state"] for t in inp["tool_only"]]), ([], [], ["pending"]), word)
+                self.assertEqual((report["prr_attempts"][0]["complete"], report["status"], report["withdrawn_blocks"]), (True, "pending", []), word)
+                second = self.report(self.run3, [(mutate(self.run3, "worlds.0.M_E", "1/3"), checks_doc())], resolution=(copy.deepcopy(self.run3), record))
+                self.assertEqual(second["input_failures"]["agent_check_records"], {"prr": "valid", "resolution": word})
+                self.assertEqual((second["input_failures"]["unconfirmed"], second["computation"]["disagreements"][0]["resolution"]), ([], "first_agent_erred"))
+
+    def test_a_record_is_about_the_agents_result_and_about_the_runs_file(self):
+        """Foreign unless its hash is both: that of the agent's own result and that of the run's file."""
+        other = "3" * 64
+        moved = mutate(self.run3, "inputs_manifest_sha256", other)
+        for name, prr, record_hash, word in (("the agent's own, not the run's", moved, other, "foreign"),
+                ("the run's, not the agent's", moved, MSHA, "foreign"),
+                                             ("both", self.run3, MSHA, "valid"), ("neither", self.run3, other, "foreign")):
+            record = checks_doc(self.TRUTH, manifest=record_hash)
+            report = self.report(self.run3, [(prr, record)])
+            self.assertEqual(report["input_failures"]["agent_check_records"]["prr"], word, name)
+            self.assertEqual([c["check"] for c in report["input_failures"]["unconfirmed"]], ["truth"] if word == "valid" else [], name)
+            second = self.report(self.run3, [(mutate(self.run3, "worlds.0.M_E", "1/3"), checks_doc())], resolution=(prr, record))
+            self.assertEqual(second["input_failures"]["agent_check_records"]["resolution"], word, name)
+
+    def test_a_foreign_bootstrap_finding_is_not_reported_by_the_agent(self):
+        record = checks_doc([("bootstrap", "BOOTSTRAP.json", None, "rows")], manifest="2" * 64)
+        report = self.report(self.run3, [(copy.deepcopy(self.run3), record)])
+        self.assertFalse(report["input_failures"]["bootstrap_presence"]["reported_by_agent"])
+
+
+class NoUsableArrayTests(CompareCase):
+    """A full sample in which both agents write null for the bootstrap and the intervals, with the file absent from the checked folder: exactly B5 and B7."""
+
+    def test_exactly_blocks_5_and_7_are_withdrawn(self):
+        null = mutate(mutate(self.run3, "bootstrap", None), "h2.intervals", None)
+        failed = checks_doc([("bootstrap", "BOOTSTRAP.json", None, "absent")])
+        report = self.report(self.run3, [(null, failed)], resolution=(copy.deepcopy(null), failed), checker=checker_doc(bootstrap=False))
+        self.assertTrue(report["prr_attempts"][0]["complete"] and report["resolution_agent"]["complete"])
+        self.assertEqual((self.paths(report), report["computation"]["withdrawn_blocks"]), (["$.bootstrap", "$.h2.intervals"], ["B5", "B7"]))
+        self.assertEqual((report["input_failures"]["bootstrap_presence"]["status"], report["input_failures"]["withdrawn_blocks"]), ("failure", ["B5", "B7"]))
+        self.assertEqual((report["status"], report["pending"], report["withdrawn_blocks"], report["verdict_withdrawn"]), ("complete", [], ["B5", "B7"], False))
+
+
+class ContradictionTests(CompareCase):
+    """The repair round: identities that the run's file must satisfy, broken in the run's file and in the agent's alike (so that nothing disagrees)."""
+
+    def broken(self):
+        """[(the names that fail, [(path, value)])]."""
+        return [(["attempt_numbers"], [("selection.n_attempts", 6)]),
+                (["selected_numbers"], [("selection.n_eligible", 1)]),
+                (["status_counts"], [("selection.counts.invalid", 2)]),
+                (["stop_rule_holds"], [("selection.stop_rule_holds", False)]),
+                (["outcome"], [("outcome", "not_supported")]),
+                (["h1_n"], [("h1.n", 3), ("h1.df", 2)]),
+                (["h1_df"], [("h1.df", 5)]),
+                (["h1_mean"], [("h1.mean", "1/3")]),
+                (["h1_degenerate"], [("h1.degenerate", True), ("h1.t_squared", None)]),
+                (["h1_degenerate"], [("h1.variance", "0/1")]),
+                (["h1_t_squared"], [("h1.t_squared", None)]),
+                (["mirror_status"], [("mirror.status", "FAIL")]),
+                (["mirror_status"], [("mirror.status", "NOT_EVALUABLE")]),
+                (["bootstrap_and_intervals"], [("bootstrap", None)]),
+                (["bootstrap_and_intervals"], [("h2.intervals", None)]),
+                (["discordance"], [("bootstrap.discordant", not self.run3["bootstrap"]["discordant"])]),
+                (["mean_identity"], [("h2.mean_identity.OC", False)])]
+
+    def test_each_identity(self):
+        seen = set()
+        for names, changes in self.broken():
+            doc = self.run3
+            for path, value in changes:
+                doc = mutate(doc, path, value)
+            report = self.report(doc, [(doc, checks_doc())])
+            found = report["run_consistency"]
+            self.assertEqual([f["name"] for f in found["failed"]], names, changes)
+            self.assertTrue(all(sorted(f) == ["detail", "name"] and f["detail"] for f in found["failed"]), changes)
+            self.assertEqual((found["checked"], report["computation"]["disagreements"]), (list(CMP.CONSISTENCY_CHECKS), []), changes)
+            self.assertEqual((report["status"], report["pending"], report["withdrawn_blocks"], report["n_confirmed"]), ("pending", ["run_consistency"], [], 0),
+                    changes)
+            seen |= set(names)
+        self.assertEqual(seen, set(CMP.CONSISTENCY_CHECKS))  # every identity of the list has a case
+
+    def test_the_outcome_with_fewer_worlds(self):
+        outcome2 = mutate(self.run2, "selection.n_required", 2)  # two are selected, two required: the outcome may not be "not enough"
+        self.assertEqual([f["name"] for f in CMP.run_consistency(outcome2)["failed"]], ["outcome", "bootstrap_and_intervals"])
+        mirror = mutate(self.run2, "mirror.status", "NOT_EVALUABLE")
+        self.assertEqual([f["name"] for f in CMP.run_consistency(mirror)["failed"]], ["mirror_status"])
+
+    def test_no_selected_world_and_the_exactness_of_the_mean(self):
+        empty = copy.deepcopy(self.run2)
+        empty.update(worlds=[], mirror={"status": "NOT_EVALUABLE", "t_rev": None})
+        empty["selection"].update(selected=[], n_eligible=0)
+        self.assertEqual(CMP.run_consistency(empty)["failed"], [])
+        near = self.run3["h1"]["mean"].split("/")
+        off = f"{int(near[0]) * 10 ** 30 + 1}/{int(near[1]) * 10 ** 30}"  # the same double, another fraction
+        self.assertEqual([f["name"] for f in CMP.run_consistency(mutate(self.run3, "h1.mean", off))["failed"]], ["h1_mean"])
+
+    def test_no_fixture_document_contradicts_itself(self):
+        for tag in ("o2", "o3", "o4"):
+            for f6_ok in (True, False):
+                self.assertEqual(CMP.run_consistency(results_doc(tag, f6_ok))["failed"], [], (tag, f6_ok))
+
+    def test_it_is_listed_last_and_it_never_withdraws(self):
+        doc = mutate(self.run3, "selection.stop_rule_holds", False)
+        report = self.report(doc, [(mutate(doc, "worlds.0.M_E", "1/3"), checks_doc())])
+        self.assertEqual((report["pending"], report["withdrawn_blocks"]), (["resolution_agent", "run_consistency"], []))
+
+
+class ShownValueTests(CompareCase):
+    def test_a_value_is_cut_only_above_2000_characters(self):
+        self.assertEqual(CMP._short("x" * 2000), "x" * 2000)
+        cut = CMP._short("x" * 2001)
+        self.assertTrue(cut.startswith("x" * 2000) and cut.endswith("...") and "2001" in cut)
+        self.assertEqual(CMP._short(["a"] * 3), ["a"] * 3)
+        big = CMP._short({"k": "y" * 3000})
+        self.assertTrue(big.startswith('{"k":"yyy') and big.endswith("...") and "3008" in big)
+        self.assertEqual((CMP._short(None), CMP._short(7), CMP._short(True)), (None, 7, True))
+
+    def test_in_the_report(self):
+        long, longer = "r" * 500, "s" * 2500
+        report = self.one(self.run3, mutate(self.run3, "attempts.1.validity_reason", long))
+        self.assertEqual(report["computation"]["disagreements"][0]["prr"], long)
+        report = self.one(self.run3, mutate(self.run3, "attempts.1.validity_reason", longer))
+        self.assertTrue(report["computation"]["disagreements"][0]["prr"].endswith("..."))
+
+
+class RealReportTests(unittest.TestCase):
+    """The real tool on full-size inputs of the protocol: its report counts, and what it finds for a folder without RUN.json withdraws every block."""
+
+    @classmethod
+    def setUpClass(cls):
+        from audit.v06.confirm import f3_inputs as F3
+        from audit.v06.confirm import h1 as H1
+        from audit.v06.confirm import results as RES
+
+        fx = full_size_fixtures()
+        cls.chk = real_check_inputs()
+        cls.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        cls.cases = {}
+        for key in (("o4", True), ("o2", True)):
+            built = F3.build_inputs(fx.res[key], fx.seeds, H1.T_CRIT_29, True)
+            files = {path.split("/", 1)[1]: data for path, data in built.items()}
+            cls.cases[key] = (files, RES.build_results(fx.res[key], H1.T_CRIT_29, hashlib.sha256(files["MANIFEST.json"]).hexdigest()))
+
+    def checked(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, data in files.items():
+                (Path(tmp) / name).write_bytes(data)
+            return dump(self.chk.check_folder(tmp))
+
+    def test_the_report_of_a_sound_folder_counts_for_outcomes_2_and_4(self):
+        for key, (files, run) in self.cases.items():
+            data = dump(run)
+            report = CMP.run_comparison(self.schema, data, [(data, None)], checker_bytes=self.checked(files), run_sha256=sha_of(data))
+            self.assertEqual((report["status"], report["checker_reports"]["first"]["counts"], report["withdrawn_blocks"], report["run_consistency"]["failed"]),
+                             ("complete", True, [], []), key)
+
+    def test_a_folder_without_run_json(self):
+        files, run = self.cases[("o4", True)]
+        files = {k: v for k, v in files.items() if k not in ("RUN.json", "MANIFEST.json")}
+        files["MANIFEST.json"] = dump({"format": "tesaron-v0.6-prr-inputs-1", "files": {n: hashlib.sha256(d).hexdigest() for n, d in sorted(files.items())}})
+        run = mutate(run, "inputs_manifest_sha256", hashlib.sha256(files["MANIFEST.json"]).hexdigest())
+        data, found = dump(run), self.checked(files)
+        report = CMP.run_comparison(self.schema, data, [(data, None)], checker_bytes=found, repeat_bytes=found, run_sha256=sha_of(data))
+        self.assertEqual((report["checker_reports"]["first"]["counts"], report["status"], report["verdict_withdrawn"]), (True, "complete", True))
+        self.assertEqual([(t["check"], t["file"], t["state"]) for t in report["input_failures"]["tool_only"]], [("manifest", "RUN.json", "confirmed")])
+        self.assertEqual({f["file"]: f["state"] for f in report["input_failures"]["field_failures"]}, {"RUN.json": "confirmed"})
 
 
 if __name__ == "__main__":

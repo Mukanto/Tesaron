@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$comment": "audit/v06/f3/OUTPUT_SCHEMA.json (A48). Approved by the author on 2026-12-21 (part 3c-2, step A: decisions K1-K4, P1-P6, Q-A1 (a), Q-A2 (a)); frozen with the pre-registration (PREREG v0.6 section 9). The annotation x-prr-blocks is read from the raw schema, also where it stands beside a $ref.",
+  "$comment": "audit/v06/f3/OUTPUT_SCHEMA.json (A48). Approved by the author on 2026-12-21 (part 3c-2, step A: decisions K1-K4, P1-P6, Q-A1 (a), Q-A2 (a)); corrected after the independent review K4 (PREREG v0.6 section 9, the repair round); frozen with the pre-registration. The annotation x-prr-blocks is read from the raw schema, also where it stands beside a $ref.",
   "title": "Tesaron v0.6 post-run recomputation (PRR): the agent's PRR_RESULT.json and INPUT_CHECKS.json, and the run's RESULTS.json (PREREG v0.6 section 6.1; read by audit/v06/f3/compare.py)",
-  "description": "Two documents. (1) prr_result_file: written by the PRR agent as PRR_RESULT.json and by the run as RESULTS.json; the two are compared exactly, field by field, at every depth (the same keys, list lengths, JSON types and values), except h1.p (both finite repr strings in [0, 1], absolute difference at most 1e-12, never a relative tolerance). (2) input_checks_file: written by the agent only, as INPUT_CHECKS.json. Number formats: a fraction is a string \"p/q\" in lowest terms with q >= 1 (an integer n is \"n/1\", zero \"0/1\", a negative value \"-p/q\"); a double is the shortest round-trip decimal string of the IEEE binary64 value (Python repr), \"inf\"/\"-inf\" only for t, never NaN, never \"-0.0\"; counts are JSON integers; an undefined value is null. Field classes and blocks: every field carries the blocks of the nearest enclosing schema node that has the annotation x-prr-blocks; every property of the root object is annotated. The list of a field holds every printed block computed from it, directly or through another field. A field is of class H1 iff its blocks contain \"V\", and of class descriptive otherwise. A confirmed disagreement in a field withdraws every block listed for it (PREREG section 6.1, author Q-A1 (a)): an H1 field withdraws the verdict and the descriptive blocks computed from it; a descriptive field never withdraws the verdict. The schema constrains form and the presence of sections only; it never encodes a value that PRR recomputes.",
+  "description": "Two documents. (1) prr_result_file: written by the PRR agent as PRR_RESULT.json and by the run as RESULTS.json; the two are compared exactly, field by field, at every depth (the same keys, list lengths, JSON types and values), except h1.p (both finite repr strings in [0, 1], absolute difference at most 1e-12, never a relative tolerance). (2) input_checks_file: written by the agent only, as INPUT_CHECKS.json. Number formats: a fraction is a string \"p/q\" in lowest terms with q >= 1 (an integer n is \"n/1\", zero \"0/1\", a negative value \"-p/q\"); a double is the shortest round-trip decimal string of the IEEE binary64 value (Python repr), \"inf\"/\"-inf\" only for t, never NaN, never \"-0.0\"; counts are JSON integers; an undefined value is null. Field classes and blocks: every field carries the blocks of the nearest enclosing schema node that has the annotation x-prr-blocks; every property of the root object is annotated. The list of a field holds every printed block computed from it, directly or through another field. A field is of class H1 iff its blocks contain \"V\", and of class descriptive otherwise. A confirmed disagreement in a field withdraws every block listed for it (PREREG section 6.1, author Q-A1 (a)): an H1 field withdraws the verdict and the descriptive blocks computed from it; a descriptive field never withdraws the verdict. In outcome 2 there is no test: where a node has the annotation x-prr-blocks-outcome-2, that list is used instead of x-prr-blocks, so that a field computed after the selection withdraws neither the outcome sentence nor the counts, and is of class descriptive. The schema constrains form and the presence of sections only; it never encodes a value that PRR recomputes.",
   "x-prr-blocks-legend": {
     "V": "the verdict: in outcomes 3 and 4 the supported or not-supported sentence and the zero-variance line; in outcome 2 the sentence 'Not enough eligible worlds: ...'",
     "B3": "the component AUCs (section 4 block 3; in outcome 2 the component lines of the descriptive report)",
@@ -162,12 +162,12 @@
       "required": ["fold", "s12", "scores_L", "auc_L", "macro_L", "mirror", "E", "S"],
       "properties": {
         "fold": {"$ref": "#/definitions/fold"},
-        "s12": {"$ref": "#/definitions/s12", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"]},
+        "s12": {"$ref": "#/definitions/s12", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"], "x-prr-blocks-outcome-2": ["B3", "B4", "B6", "B7", "C"]},
         "scores_L": {"type": "object", "propertyNames": {"$ref": "#/definitions/claimText"}, "additionalProperties": {"$ref": "#/definitions/doublePositive"},
-                     "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"]},
-        "auc_L": {"$ref": "#/definitions/aucTriple", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7"]},
-        "macro_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"]},
-        "mirror": {"$ref": "#/definitions/fracQuad", "description": "the reversed component AUCs and the reversed macro", "x-prr-blocks": ["V", "B4"]},
+                     "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"], "x-prr-blocks-outcome-2": ["B3", "B4", "B6", "B7", "C"]},
+        "auc_L": {"$ref": "#/definitions/aucTriple", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7"], "x-prr-blocks-outcome-2": ["B3", "B4", "B6", "B7"]},
+        "macro_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"], "x-prr-blocks-outcome-2": ["B4", "B6", "B7"]},
+        "mirror": {"$ref": "#/definitions/fracQuad", "description": "the reversed component AUCs and the reversed macro", "x-prr-blocks": ["V", "B4"], "x-prr-blocks-outcome-2": ["B4"]},
         "E": {
           "type": "object", "additionalProperties": false, "required": ["c", "auc", "macro"], "x-prr-blocks": ["B7"],
           "properties": {
@@ -196,11 +196,11 @@
       "required": ["attempt", "folds", "M_L", "components_L", "mirror", "M_E", "components_E", "M_S", "components_S", "delta_h3", "h2", "contested"],
       "properties": {
         "attempt": {"$ref": "#/definitions/count", "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
-        "folds": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/definitions/worldFold"}},
-        "M_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"]},
+        "folds": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/definitions/worldFold"}, "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C"], "x-prr-blocks-outcome-2": ["B3", "B4", "B6", "B7", "C"]},
+        "M_L": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["V", "B4", "B5", "B6", "B7"], "x-prr-blocks-outcome-2": ["B4", "B6", "B7"]},
         "components_L": {"$ref": "#/definitions/fracTriple", "x-prr-blocks": ["B3", "B6", "B7"]},
         "mirror": {"type": "object", "additionalProperties": false, "required": ["M_rev"], "properties": {"M_rev": {"$ref": "#/definitions/fractionOrNull"}},
-                   "x-prr-blocks": ["V", "B4"]},
+                   "x-prr-blocks": ["V", "B4"], "x-prr-blocks-outcome-2": ["B4"]},
         "M_E": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["B7"]},
         "components_E": {"$ref": "#/definitions/fracTriple", "x-prr-blocks": ["B7"]},
         "M_S": {"$ref": "#/definitions/fractionOrNull", "x-prr-blocks": ["B6", "B7"]},
@@ -295,7 +295,7 @@
             "stop_rule_holds": {"type": "boolean"}
           }
         },
-        "outcome": {"enum": ["supported", "not_supported", "not_enough_eligible_worlds"], "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
+        "outcome": {"enum": ["supported", "not_supported", "not_enough_eligible_worlds"], "x-prr-blocks": ["V"]},
         "worlds": {"type": "array", "maxItems": 30, "items": {"$ref": "#/definitions/world"}, "description": "the selected worlds in selection order",
                    "x-prr-blocks": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"]},
         "h1": {
@@ -303,22 +303,22 @@
             {"type": "object", "additionalProperties": false,
              "required": ["n", "df", "mean", "variance", "degenerate", "t_squared", "t", "p", "crit", "reject"],
              "properties": {
-               "n": {"$ref": "#/definitions/count"}, "df": {"$ref": "#/definitions/count"},
-               "mean": {"$ref": "#/definitions/fraction", "description": "a; block 4 states 1 - a", "x-prr-blocks": ["V", "B4"]},
+               "n": {"$ref": "#/definitions/count"}, "df": {"$ref": "#/definitions/count", "description": "N - 1; used for p only", "x-prr-blocks": ["V"]},
+               "mean": {"$ref": "#/definitions/fraction", "description": "a; block 4 states 1 - a"},
                "variance": {"$ref": "#/definitions/fractionNonNeg"},
                "degenerate": {"type": "boolean"},
                "t_squared": {"$ref": "#/definitions/fractionNonNegOrNull"},
                "t": {"$ref": "#/definitions/tDouble", "description": "block 4 states -t", "x-prr-blocks": ["V", "B4"]},
-               "p": {"$ref": "#/definitions/probability", "description": "the only field with a tolerance: absolute 1e-12 (P1)"},
-               "crit": {"const": "0x1.b2f9fd22b609ap+0"},
+               "p": {"$ref": "#/definitions/probability", "description": "the only field with a tolerance: absolute 1e-12 (P1)", "x-prr-blocks": ["V"]},
+               "crit": {"const": "0x1.b2f9fd22b609ap+0", "x-prr-blocks": ["V", "B5"]},
                "reject": {"type": "boolean", "x-prr-blocks": ["V", "B5"]}
              }},
             {"type": "null"}
           ],
-          "x-prr-blocks": ["V"]
+          "x-prr-blocks": ["V", "B4", "B5"]
         },
         "mirror": {
-          "type": "object", "additionalProperties": false, "required": ["status", "t_rev"], "x-prr-blocks": ["V", "B4"],
+          "type": "object", "additionalProperties": false, "required": ["status", "t_rev"], "x-prr-blocks": ["V", "B4"], "x-prr-blocks-outcome-2": ["B4"],
           "properties": {"status": {"enum": ["PASS", "FAIL", "NOT_EVALUABLE"]}, "t_rev": {"$ref": "#/definitions/tDoubleOrNull"}}
         },
         "bootstrap": {
@@ -342,7 +342,7 @@
       },
       "allOf": [
         {
-          "$comment": "outcome 2 (fewer than 30 selected worlds): no H1 statistic, no t_rev, no bootstrap, no interval; the partial-sample report and the per-world contested values exist",
+          "$comment": "outcome 2 (fewer than 30 selected worlds): no H1 statistic, no t_rev, no bootstrap, no interval; the partial-sample report and the per-world contested values exist. With n_required selected worlds, bootstrap and intervals are null only if BOOTSTRAP.json is absent or unusable (instructions 8.5)",
           "if": {"properties": {"outcome": {"const": "not_enough_eligible_worlds"}}},
           "then": {"properties": {
             "h1": {"type": "null"}, "bootstrap": {"type": "null"}, "partial": {"type": "object"},
@@ -351,9 +351,9 @@
             "worlds": {"items": {"properties": {"contested": {"type": "object"}}}}
           }},
           "else": {"properties": {
-            "h1": {"type": "object"}, "bootstrap": {"type": "object"}, "partial": {"type": "null"},
+            "h1": {"type": "object"}, "bootstrap": {"type": ["object", "null"]}, "partial": {"type": "null"},
             "mirror": {"properties": {"t_rev": {"type": "string"}}},
-            "h2": {"properties": {"intervals": {"type": "object"}}},
+            "h2": {"properties": {"intervals": {"type": ["object", "null"]}}},
             "worlds": {"items": {"properties": {"contested": {"type": "null"}}}}
           }}
         },
@@ -401,7 +401,7 @@
 
     "input_checks_file": {
       "type": "object", "additionalProperties": false, "required": ["format", "manifest_sha256", "checks"],
-      "description": "written by the agent only; a false check is an input failure (PREREG section 6.1, author Q-A2 (a)), not a field disagreement and never compared field by field. The Independent session repeats a failed check itself; a confirmed failure withdraws the blocks of x-prr-input-blocks for the input file concerned (the verdict included where listed), never the whole report by default.",
+      "description": "written by the agent only; complete only with an entry for every check (instructions 15.2; compare.py checks this); a false check is an input failure (PREREG section 6.1, author Q-A2 (a)), not a field disagreement and never compared field by field. The Independent session repeats a failed check itself; a confirmed failure withdraws the blocks of x-prr-input-blocks for the input file concerned (the verdict included where listed), never the whole report by default.",
       "x-prr-input-blocks": {
         "MANIFEST.json": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],
         "RUN.json": ["V", "B3", "B4", "B5", "B6", "B7", "C", "O2"],

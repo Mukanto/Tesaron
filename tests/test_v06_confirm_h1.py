@@ -198,6 +198,16 @@ class StatisticTests(unittest.TestCase):
                 h1(short)
         self.assertEqual(H1.statistic([1, 1, 1]).mean, 1)  # integers are exact too
 
+    def test_p_very_near_t_zero(self):
+        # the sample of K4's finding (t about 9e-6, df 29): P(T >= t) = 1/2 - f(0) t + O(t^3), f(0) = Gamma(15) / (sqrt(29 pi) Gamma(14.5))
+        d, a = Fr(167, 10 ** 9), Fr(1, 10)
+        r = h1([Fr(1, 2) + d + a] * 15 + [Fr(1, 2) + d - a] * 15)
+        self.assertTrue(8e-6 < r.t < 1e-5, r.t)
+        density = math.exp(math.lgamma(15.0) - math.lgamma(14.5)) / math.sqrt(29 * math.pi)
+        self.assertAlmostEqual(r.p, 0.5 - density * r.t, delta=1e-14)
+        mirrored = h1([Fr(1, 2) - d + a] * 15 + [Fr(1, 2) - d - a] * 15)
+        self.assertAlmostEqual(mirrored.p, 0.5 + density * r.t, delta=1e-14)
+
     def test_the_old_float_function_is_not_used(self):
         import ast
         import inspect

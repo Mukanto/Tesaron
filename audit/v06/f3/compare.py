@@ -1,77 +1,120 @@
 #!/usr/bin/env python
 """The frozen comparison of the post-run recomputation (PREREG_v0.6 section 6.1, "The post-run recomputation", section 4, "Post-run recomputation notices", and
-section 9, "Part 3c-2, B", "The correction round"; B-K4 and B-K6).
+section 9, "Part 3c-2, B" with its correction round and "Part 3c-2, the repair round after the independent review K4"; B-K4 and B-K6).
 
-    py -B audit/v06/f3/compare.py --run RESULTS.json --prr-attempt DIR [--prr-attempt DIR] [--prr-attempt DIR] [--resolution-agent DIR]
+    py -B audit/v06/f3/compare.py --run RESULTS.json --run-sha256 HEX --prr-attempt DIR [--prr-attempt DIR] [--prr-attempt DIR] [--resolution-agent DIR]
                                   [--input-check-report REPORT.json] [--input-check-repeat REPORT.json] --out REPORT.json
 
-`--run` is the run's `RESULTS.json`. Each folder holds one agent's output (`PRR_RESULT.json`, `INPUT_CHECKS.json`). `--input-check-report` is the output of
-`audit/v06/f3/check_inputs.py` on the run's `F3_INPUTS/`, made by the Independent session; `--input-check-repeat` is a second report of the same form, made by
-the Independent session on the same inputs. `--lock` and `--schema` default to `requirements.lock` and `OUTPUT_SCHEMA.json` beside this file. The report is one
-deterministic JSON file (sorted keys, two-space indent, one final line feed); a rerun on the same files gives the same bytes. Nothing is printed but the path of the
-report and one status line. This script imports the standard library and the locked `jsonschema` (with its `referencing`) and nothing of the repository.
+`--run` is the run's `RESULTS.json` and `--run-sha256` its entry in the run manifest (64 lower-case hexadecimal digits). Each folder holds one agent's output
+(`PRR_RESULT.json`, `INPUT_CHECKS.json`). `--input-check-report` is the output of `audit/v06/f3/check_inputs.py` on the run's `F3_INPUTS/`, made by the
+Independent session; `--input-check-repeat` is a second report of the same form, made by the Independent session on the same inputs. `--lock` and `--schema`
+default to `requirements.lock` and `OUTPUT_SCHEMA.json` beside this file. The report is one deterministic JSON file (sorted keys, two-space indent, one final
+line feed), every non-ASCII character as its JSON escape, so that a character that UTF-8 cannot carry in an agent's text does not stop it; its bytes are made
+before the output file is opened. A rerun on the same files gives the same bytes. It records the SHA-256 of the lock file (`lock_sha256`) and of the schema
+(`schema_sha256`). Nothing is printed but the path of the report and one status line. Values are shown in full up to 2,000 characters; a longer one (the compact
+JSON text of an object or a list) is cut, ends with "..." and names its length. This script imports the standard library and the locked `jsonschema` (with its
+`referencing`) and nothing of the repository.
 
 Start. The installed versions of the five locked distributions are checked against `requirements.lock`, the installed files of each against the hashes of its
 dist-info `RECORD`, and the SHA-256 of the schema file against the pinned value `SCHEMA_SHA256`. Any difference refuses (exit status 3) before anything is read.
 
-Validation and comparison are two steps. Validation: `Draft7Validator` on the local schema with a `referencing` registry that holds only the schema and has no
-retrieval (a non-local `$ref` fails and never fetches). An agent is complete iff its `PRR_RESULT.json` is present, is JSON and validates; otherwise it is INCOMPLETE
-(Q-A2): never a disagreement. The same definition holds for both roles. `INPUT_CHECKS.json` is a separate audit record: one that is missing or invalid is recorded
-(`input_failures.agent_check_records`), never makes the agent incomplete, never opens another attempt, never removes a disagreement and is no input failure by itself;
-that agent has then reported no input failure. `RESULTS.json` is validated too and its errors are reported; the comparison runs anyway.
+The run's file. It is compared only if it exists, its SHA-256 is the one given, it is JSON and it validates (schema, then forms). Otherwise `RunRefused`: one
+line, exit status 3, no report.
 
-The two roles (section 6.1). The PRR attempts (`--prr-attempt`, one to three, in the order they were started) are the PRR agent and the new agents tried only because
-an earlier one could not complete; the first complete attempt is the PRR, the independent computation the comparison rests on. An attempt listed after a complete one is
-refused, complete or not. The resolution agent (`--resolution-agent`, at most one, fixed in advance) is the single second fresh agent of section 6.1. It is accepted only
-when a complete PRR has a disagreement, it is not a retry of the PRR and it is never started again; if it gives no result the disagreement is confirmed. One output
-folder never serves in two roles. A third complete agent can never become the resolution agent afterwards. A `RoleError` (no or more than three attempts, an attempt after
-a complete one, a resolution agent without a complete PRR or without a disagreement) refuses: exit status 3, no report.
+Validation and comparison are two steps. Validation, for the run's file and every agent's output: `Draft7Validator` on the local schema with a `referencing`
+registry that holds only the schema and has no retrieval (a non-local `$ref` fails and never fetches). After the schema, the forms of section 6.1 for a
+`prr_result_file` (`form_errors`, one function for the run's file and the agents'): every value that the schema declares a fraction is "p/q" in lowest terms
+(zero "0/1"), every value it declares a binary64 value is the `repr` of its double ("inf" and "-inf" only where the schema allows them), and no JSON number is a
+float at any depth. An error of form has the shape of a schema error and makes the document not valid. A p outside [0, 1] is no error of form. An agent is
+complete iff its `PRR_RESULT.json` is present, is JSON and validates; otherwise it is INCOMPLETE (Q-A2): never a disagreement. The same definition holds for
+both roles. `INPUT_CHECKS.json` is a separate audit record (see "Input failures").
 
-Comparison (P1): every field exactly, at every depth: the same keys, the same list lengths, the same JSON types (a boolean is not an integer), the same strings and
-integers. The one exception is `h1.p`: both values must be finite binary64 strings in [0, 1] in the form of the schema's `probability` (never NaN, never an infinity),
-and |p_run - p_PRR| <= 1e-12 as an absolute difference, evaluated exactly on the two doubles against the double 1e-12 (never relative). A missing, an extra or a
-wrong-typed field is a disagreement. Each disagreeing JSON path takes the `x-prr-blocks` of the nearest annotated schema node; the field is of class H1 iff "V" is in
-that list, descriptive otherwise.
+The two roles (section 6.1). The PRR attempts (`--prr-attempt`, one to three, in the order they were started) are the PRR agent and the new agents tried only
+because an earlier one could not complete; the first complete attempt is the PRR, the independent computation the comparison rests on. An attempt listed after a
+complete one is refused, complete or not. The resolution agent (`--resolution-agent`, at most one, fixed in advance) is the single second fresh agent of section
+6.1. It is accepted only when a complete PRR has a disagreement, it is not a retry of the PRR and it is never started again; if it gives no result the
+disagreement is confirmed. One output folder never serves in two roles. A third complete agent can never become the resolution agent afterwards. A `RoleError`
+(no or more than three attempts, an attempt after a complete one, a resolution agent without a complete PRR or without a disagreement) refuses: exit status 3,
+no report.
 
-Resolution (`resolve`, the one place of the rule). For every disagreement of the PRR: with no resolution agent it is `pending` (neither resolved nor confirmed; nothing is
-withdrawn for it, and the blocks it would withdraw are listed as `pending_blocks`); with a resolution agent that is not complete it is `confirmed`; with a complete
-one that agrees with the run on the field it is `first_agent_erred` (nothing withdrawn); otherwise `confirmed`. Only `confirmed` withdraws. Every disagreement stays in the
-report whatever the resolution. A descriptive field never withdraws the verdict (asserted).
+Comparison (P1): every field exactly, at every depth: the same keys, the same list lengths, the same JSON types (a boolean is not an integer), the same strings
+and integers. The one exception is `h1.p`: both values must be finite binary64 strings in [0, 1] in the form of the schema's `probability` (never NaN, never an
+infinity), and |p_run - p_PRR| <= 1e-12 as an absolute difference, evaluated exactly on the two doubles against the double 1e-12 (never relative). A missing, an
+extra or a wrong-typed field is a disagreement.
 
-Input failures (a section apart from the computation). (1) The section 3.6 checks that a complete agent (PRR or resolution agent) reported as failed in a valid
-`INPUT_CHECKS.json` and that failed again in the first report are confirmed (`confirmed_by` "input_check_report"); the others are unconfirmed. "Again" is the same
-violation in the same file: the same check, the same attempt and the same file by base name, exactly (for `attempt_files` the report's `attempt_NN.json` names the whole
-set of attempt files; an agent's entry without a file matches nothing; the reason is free text and is not compared). The blocks come from the file that the first report
-names. Failed checks of the first report that no complete agent reported as failed (by the same match; an agent's "passed" does not undo them) are `tool_only` and follow
-the rule of (2): with no valid repeat on the same inputs `pending`; the repeat report fails the same check with the same file, attempt and reason `confirmed` (the blocks
-of the file in the map are withdrawn); otherwise `unconfirmed` (nothing withdrawn, both findings kept; one that only the repeat has is unconfirmed too). They also apply
-when no attempt is complete.
-(2) The allowed-and-forbidden-fields check:
-for every file with `passed: false` in the `fields` of either report (matched by file name): with no repeat report, or one that is not valid or is about other inputs (a
-different or a null `manifest_sha256`), the failure is `pending` and the repeat report is not used; with a valid repeat on the same inputs the problems are judged per
-(file, problem text): a problem that both reports list for the file is confirmed, one that only one lists is unconfirmed, and a file with at least one confirmed problem is
-`confirmed` (the blocks of `x-prr-input-blocks` are withdrawn; a file outside the format has no entry in the map and withdraws nothing, but counts as a confirmed input
-failure); a file whose problems differ completely between the two reports is `unconfirmed`, with both lists kept.
-(3) The presence of `BOOTSTRAP.json` (`bootstrap_presence`, which is not given the run's document): present iff the
-first report has a `fields` entry for it; needed iff the PRR's own `selection` selected `n_required` worlds. Status in this order: `undetermined` (no valid report, no
-complete PRR, a null or foreign manifest hash, a resolution agent whose own selection gives the other answer), `agrees`, `pending` (they differ while the PRR has a
-pending disagreement), `failure` (they differ, in either direction): only a failure is an input failure of `BOOTSTRAP.json` (blocks B5 and B7) and it confirms an agent's
-failed `bootstrap` check that names `BOOTSTRAP.json` and that the first report does not repeat (`confirmed_by` "bootstrap_presence"). Nothing pending or unconfirmed is
-ever shown as confirmed.
+Classes and blocks. Each path takes the `x-prr-blocks` of the nearest annotated schema node; in a run whose outcome is "not_enough_eligible_worlds" a node's
+`x-prr-blocks-outcome-2` replaces it. The outcome is the one of the run's file. The field is of class H1 iff "V" is in that list, descriptive otherwise.
 
-Completeness and status. `completeness` holds `prr_complete` (some attempt is complete), `input_check_complete` (a valid first report exists and, once a PRR is complete,
-it is about the agents' inputs: its `manifest_sha256` is not null and is that of the PRR or of a complete resolution agent), `complete` (both), `attempts_used`,
-`restart_permitted` (a further PRR attempt: only if no attempt is complete and fewer than three were used; never because of a disagreement or of the input check) and the
-`reasons`. An input check that could not be made follows the rule of the incomplete PRR (section 4): nothing is withdrawn on that ground, and only the input check is made
-again with the frozen tool; the `reasons` name that cause ("the input check could not be completed: ...") apart from the reason of the PRR attempts, and never describe it
-as agents that failed. `status` is `incomplete` if not complete, else `pending` if `pending` is not empty, else `complete`. `pending` lists, in this order,
-"resolution_agent" (a disagreement has no resolution) and "input_check_repeat" (a field failure or a `tool_only` failure has no valid repetition). An incompleteness or a pending never withdraws
-anything by itself and never hides a confirmed finding: confirmed disagreements and confirmed input failures stay in `withdrawn_blocks` (`verdict_withdrawn` iff V is in it).
+Resolution (`resolve`, the one place of the rule). For every disagreement of the PRR: with no resolution agent it is `pending` (neither resolved nor confirmed;
+nothing is withdrawn for it, and the blocks it would withdraw are listed as `pending_blocks`); with a resolution agent that is not complete it is `confirmed`;
+with a complete one that agrees with the run on the field it is `first_agent_erred` (nothing withdrawn); otherwise `confirmed`. Only `confirmed` withdraws.
+Every disagreement stays in the report whatever the resolution. The field is the list: a list whose length the resolution agent shares with the run but not its
+content is not agreed. A descriptive field never withdraws the verdict (asserted). `first_confirmed_paths` names, for every block that a confirmed disagreement
+withdraws, the first confirmed field that has the block in its list: H1 fields before descriptive ones, then the root properties in the order of the schema's
+`required` list, then list positions as numbers and names by code point.
 
-Exit status: 0 complete, no confirmed disagreement and no confirmed input failure; 1 complete, with a confirmed disagreement or a confirmed input failure (also one
-whose map entry is empty); 2 usage (0 or more than 3 `--prr-attempt`, more than one `--resolution-agent`, a folder that does not exist, the same folder twice, the two
-check-input reports the same file, a repeat without a first report, an existing `--out`); 3 refused (lock, installed files, schema pin, a RoleError, a file that exists but
-cannot be read); 4 incomplete; 5 pending. A missing file is "no result"; a file that cannot be read is never taken for an agent that gave no result.
+Objections (only with a complete resolution agent). The run is compared with its document in the same way. Every path where it differs is listed in
+`objections`, unless the PRR differs from the run at the same path or at one above it (there the resolution already compares the whole value): a list whose
+length the resolution agent disputes is therefore listed, also when the PRR differs in one of its elements. Each entry has the path, the class, the blocks, the
+kind ("missing_in_resolution_agent" and "extra_in_resolution_agent" for a field that only one side has) and the three values (of the run, the PRR and the
+resolution agent); `objection_blocks` lists the blocks concerned. An objection withdraws nothing and starts no agent; it makes the status `pending`
+("objection").
+
+Which reports count (`report_problem`, the one place of the rule). A report counts only if its `manifest_sha256` is the `inputs_manifest_sha256` of the run's
+file and it is complete for the attempts of the PRR's document: `fields` has exactly one entry for `MANIFEST.json`, for `RUN.json` and for every attempt file
+(others may follow); the report states in `bootstrap_present` whether the folder holds `BOOTSTRAP.json`, and `fields` has exactly one entry for that file if
+true and none if false; `checks` has `manifest`, `attempt_files` and `bootstrap` and, for every attempt that the document lists as eligible or ineligible,
+`split_permutation`, `reports`, `truth`, `rules` and `sources`; every required (check, attempt) pair has at least one entry, and a pair with a passed entry has
+exactly one. With no complete PRR, or one about other inputs than the run's, only the hash is judged. A first report that does not count gives no failure of any
+kind, neither it nor the repeat; the presence of `BOOTSTRAP.json` is `undetermined`, the input check is not complete, and the reason stands in
+`completeness.reasons` and `checker_reports`. A repeat that does not count is no valid repeat. An agent's `INPUT_CHECKS.json` counts only if it is valid, its
+`manifest_sha256` is both that of the agent's own result and that of the run's file ("foreign" otherwise) and it is complete for the attempts of that result
+("incomplete" otherwise). A record that is missing, invalid, foreign or incomplete is noted (`input_failures.agent_check_records`), never makes the agent
+incomplete, never opens another attempt, never removes a disagreement and is no input failure by itself; that agent has then reported no input failure.
+
+Input failures (a section apart from the computation). (1) The section 3.6 checks that a complete agent (PRR or resolution agent) reported as failed in a record
+that counts and that failed again in the first report are confirmed (`confirmed_by` "input_check_report"); the others are unconfirmed. "Again" is the same
+violation in the same file: the same check, the same attempt and the same file by base name, exactly (for `attempt_files` the report's `attempt_NN.json` names
+the whole set of attempt files; an agent's entry without a file matches nothing; the reason is free text and is not compared). The blocks come from the file
+that the first report names. Failed checks of the first report that no complete agent reported as failed (by the same match; an agent's "passed" does not undo
+them) are `tool_only` and follow the rule of (2): with no valid repeat `pending`; the repeat report fails the same check with the same file, attempt and reason
+`confirmed` (the blocks of the file in the map are withdrawn); otherwise `unconfirmed` (nothing withdrawn, both findings kept; one that only the repeat has is
+unconfirmed too). They also apply when no attempt is complete.
+(2) The allowed-and-forbidden-fields check: for every file with `passed: false` in the `fields` of either report (matched by file name): with no valid repeat
+the failure is `pending`; with a valid repeat the problems are judged per (file, problem text): a problem that both reports list for the file is confirmed, one
+that only one lists is unconfirmed, and a file with at least one confirmed problem is `confirmed` (the blocks of `x-prr-input-blocks` are withdrawn; a file
+outside the format has no entry in the map and withdraws nothing, but counts as a confirmed input failure); a file whose problems differ completely between the
+two reports is `unconfirmed`, with both lists kept.
+(3) The presence of `BOOTSTRAP.json` (`bootstrap_presence`, which is not given the run's document): present iff the first report says so (`bootstrap_present`);
+needed iff the PRR's own `selection` selected `n_required` worlds. Status in this order: `undetermined` (no report that counts, no complete PRR, a PRR about
+other inputs that no complete resolution agent ties to the report, a resolution agent whose own selection gives the other answer), `agrees`, `pending` (they
+differ while the PRR has a pending disagreement), `failure` (they differ, in either direction): only a failure is an input failure of `BOOTSTRAP.json` (blocks
+B5 and B7) and it confirms an agent's failed `bootstrap` check that names `BOOTSTRAP.json` and that the first report does not repeat (`confirmed_by`
+"bootstrap_presence"). Nothing pending or unconfirmed is ever shown as confirmed.
+
+Contradictions in the run's own results (`run_consistency`, checked in the run's file in exact arithmetic; the names are those of `CONSISTENCY_CHECKS`; an
+identity whose terms the outcome does not have holds): `attempt_numbers` (n_attempts is the number of attempts), `selected_numbers` (n_eligible, the list of
+selected worlds and the list of worlds have one length), `status_counts` (each count is the number of attempts with that status), `stop_rule_holds` (true),
+`outcome` ("not enough eligible worlds" iff fewer than n_required worlds are selected, otherwise "supported" iff h1.reject), `h1_n` (n_required), `h1_df` (n -
+1), `h1_mean` (the mean of the worlds' M_L), `h1_degenerate` (iff the variance is 0), `h1_t_squared` (null iff degenerate), `mirror_status` ("PASS", or
+"NOT_EVALUABLE" with no selected world), `bootstrap_and_intervals` (both exist with n_required selected worlds), `discordance` (discordant iff (lower_bound >
+1/2) differs from h1.reject), `mean_identity` (every identity of the means that is not null is true). A failed one is listed with its detail, withdraws nothing
+and makes the status `pending` ("run_consistency"). The list is short on purpose: an error that the run and the agent share passes if it breaks none of these.
+
+Completeness and status. `completeness` holds `prr_complete` (some attempt is complete), `input_check_complete` (the first report counts), `complete` (both),
+`attempts_used`, `restart_permitted` (a further PRR attempt: only if no attempt is complete and fewer than three were used; never because of a disagreement or
+of the input check) and the `reasons`. An input check that could not be made follows the rule of the incomplete PRR (section 4): nothing is withdrawn on that
+ground, and only the input check is made again with the frozen tool; the `reasons` name that cause ("the input check could not be completed: ...") apart from
+the reason of the PRR attempts, and never describe it as agents that failed. `status` is `incomplete` if not complete, else `pending` if `pending` is not empty,
+else `complete`. `pending` lists, in this order, "resolution_agent" (a disagreement has no resolution), "input_check_repeat" (a field failure or a `tool_only`
+failure has no valid repetition), "objection" and "run_consistency". An incompleteness or a pending never withdraws anything by itself and never hides a
+confirmed finding: confirmed disagreements and confirmed input failures stay in `withdrawn_blocks` (`verdict_withdrawn` iff V is in it).
+
+Exit status: 0 complete, no confirmed disagreement and no confirmed input failure; 1 complete, with a confirmed disagreement or a confirmed input failure (also
+one whose map entry is empty); 2 usage (0 or more than 3 `--prr-attempt`, more than one `--resolution-agent`, no or a malformed `--run-sha256`, a folder that
+does not exist, the same folder twice, the two check-input reports the same file, a repeat without a first report, an existing `--out`); 3 refused (lock,
+installed files, schema pin, the run's file, a RoleError, a file that exists but cannot be read); 4 incomplete; 5 pending. An agent's missing file is "no
+result"; a file that cannot be read is never taken for an agent that gave no result.
 """
 
 from __future__ import annotations
@@ -82,6 +125,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -89,11 +133,12 @@ from fractions import Fraction
 from importlib import metadata
 from pathlib import Path
 
-__all__ = ["EXIT_INCOMPLETE", "EXIT_OK", "EXIT_PENDING", "EXIT_REFUSED", "EXIT_USAGE", "EXIT_WITHDRAWN", "MAX_PRR_ATTEMPTS", "P_PATH", "P_TOLERANCE", "RoleError",
-           "SCHEMA_SHA256", "bootstrap_presence", "check_environment", "classify", "compare_docs", "field_failures", "load_json", "main", "resolve", "run_comparison",
+__all__ = ["CONSISTENCY_CHECKS", "EXIT_INCOMPLETE", "EXIT_OK", "EXIT_PENDING", "EXIT_REFUSED", "EXIT_USAGE", "EXIT_WITHDRAWN", "MAX_PRR_ATTEMPTS", "P_PATH",
+           "P_TOLERANCE", "RoleError", "RunRefused", "SCHEMA_SHA256", "bootstrap_presence", "check_environment", "classify", "compare_docs", "field_failures",
+           "find_objections", "first_confirmed_paths", "form_errors", "load_json", "main", "report_problem", "resolve", "run_comparison", "run_consistency",
            "schema_blocks", "validate_document"]
 
-SCHEMA_SHA256 = "93c610836a93809d647c2554049b7688208ae3c9ec8a77d2ed9603e4604dc419"
+SCHEMA_SHA256 = "0902a4d0892b52dafca1304fc946347a2032dc3fae7294358a73999f99a1f9fb"
 LOCKED = ("jsonschema", "attrs", "jsonschema-specifications", "referencing", "rpds-py")
 HERE = Path(__file__).resolve().parent
 EXIT_OK, EXIT_WITHDRAWN, EXIT_USAGE, EXIT_REFUSED, EXIT_INCOMPLETE, EXIT_PENDING = 0, 1, 2, 3, 4, 5
@@ -101,9 +146,19 @@ MAX_PRR_ATTEMPTS = 3
 P_PATH = ("h1", "p")
 P_TOLERANCE = Fraction(1e-12)  # the double 1e-12, taken exactly
 PROBABILITY = re.compile(r"^((0|[1-9][0-9]*)\.[0-9]+|[1-9](\.[0-9]+)?e-[0-9]+)$")  # the schema's `probability`
-REPORT_FORMAT = "tesaron-v0.6-prr-compare-2"
-CHECKER_FORMAT = "tesaron-v0.6-prr-input-checker-1"
+REPORT_FORMAT = "tesaron-v0.6-prr-compare-3"
+CHECKER_FORMAT = "tesaron-v0.6-prr-input-checker-2"
 MAX_ERRORS = 50
+VALUE_LIMIT = 2000  # a value of the report is cut only above this many characters
+NOT_ENOUGH = "not_enough_eligible_worlds"
+GLOBAL_CHECKS = ("manifest", "attempt_files", "bootstrap")
+ATTEMPT_CHECKS = ("split_permutation", "reports", "truth", "rules", "sources")
+CONSISTENCY_CHECKS = ("attempt_numbers", "selected_numbers", "status_counts", "stop_rule_holds", "outcome", "h1_n", "h1_df", "h1_mean", "h1_degenerate",
+                      "h1_t_squared", "mirror_status", "bootstrap_and_intervals", "discordance", "mean_identity")
+_FRACTION_DEFINITIONS = ("fraction", "fractionNonNeg")  # the ...OrNull definitions are branches that refer to these
+_DOUBLE_DEFINITIONS = ("doublePositive", "tDouble", "probability")
+_FRACTION = re.compile(r"0/1|-?[1-9][0-9]*/[1-9][0-9]*")
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 _ATTEMPT_FILE = re.compile(r"^attempt_[0-9]{2,}\.json$")
 _LOCK_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s]+)((?:\s+--hash=sha256:[0-9a-f]{64})+)$")
 
@@ -227,7 +282,67 @@ def validate_document(schema: dict, definition: str, instance) -> dict:
         errors = sorted(((_path_text(list(e.absolute_path)), e.message[:160]) for e in validator.iter_errors(instance)))
     except Exception as exc:  # noqa: BLE001  an unresolvable reference or any validator failure: the document is not shown valid
         return {"valid": False, "count": 1, "errors": [{"path": "$", "message": f"validation failed: {type(exc).__name__}"}]}
+    if not errors and definition == "prr_result_file":
+        errors = [(e["path"], e["message"]) for e in form_errors(schema, definition, instance)]
     return {"valid": not errors, "count": len(errors), "errors": [{"path": p, "message": m} for p, m in errors[:MAX_ERRORS]]}
+
+
+def _fraction_form(text: str) -> bool:
+    """"p/q" in lowest terms, the zero "0/1", nothing before or after."""
+    if _FRACTION.fullmatch(text) is None:
+        return False
+    try:
+        p, q = (int(x) for x in text.split("/"))
+    except ValueError:  # more digits than an integer may be read from
+        return False
+    return math.gcd(p, q) == 1
+
+
+def _double_form(text: str) -> bool:
+    """The string is the `repr` of the double it reads as, nothing before or after."""
+    try:
+        return repr(float(text)) == text
+    except ValueError:
+        return False
+
+
+def form_errors(schema: dict, definition: str, instance) -> list:
+    """[{"path", "message"}] of the forms of PREREG section 6.1 ("Numbers", "Forms") in a document that the schema accepts. What a value must look like is taken
+    from the schema's definition that declares it, never from the look of the string (a validity reason or a name may look like a number): a fraction in lowest
+    terms with the zero "0/1"; a binary64 value equal to the `repr` of its double. No JSON number of the document is a float, at any depth (a count is a JSON
+    integer). A p outside [0, 1] is no error of form: it is a disagreement."""
+    found: set = set()
+
+    def floats(value, tokens: tuple) -> None:
+        if isinstance(value, float):
+            found.add((_path_text(tokens), "a JSON number with a decimal point or an exponent; a count is a JSON integer"))
+        elif isinstance(value, dict):
+            for key, child in value.items():
+                floats(child, tokens + (key,))
+        elif isinstance(value, list):
+            for k, child in enumerate(value):
+                floats(child, tokens + (k,))
+
+    def walk(node, value, tokens: tuple) -> None:
+        for c in _concretes(node, schema):
+            name = c.get("$ref", "").rsplit("/", 1)[-1]
+            if isinstance(value, str):
+                if name in _FRACTION_DEFINITIONS and not _fraction_form(value):
+                    found.add((_path_text(tokens), f"not a fraction in lowest terms (zero is 0/1): {_short(value)!r}"))
+                elif name in _DOUBLE_DEFINITIONS and not _double_form(value):
+                    found.add((_path_text(tokens), f"not the shortest round-trip decimal of its binary64 value: {_short(value)!r}"))
+            elif isinstance(value, dict):
+                for key, child in value.items():
+                    sub = c.get("properties", {}).get(key, c.get("additionalProperties"))
+                    if isinstance(sub, dict):
+                        walk(sub, child, tokens + (key,))
+            elif isinstance(value, list) and isinstance(c.get("items"), dict):
+                for k, child in enumerate(value):
+                    walk(c["items"], child, tokens + (k,))
+
+    floats(instance, ())
+    walk({"$ref": f"#/definitions/{definition}"}, instance, ())
+    return [{"path": p, "message": m} for p, m in sorted(found)]
 
 
 # ------------------------------------------------------------------------------------------------------------------ the comparison rule
@@ -250,11 +365,17 @@ def _jtype(v) -> str:
 
 
 def _short(v):
-    if isinstance(v, (dict, list)):
-        return f"<{_jtype(v)} of {len(v)}>"
-    if isinstance(v, str) and len(v) > 120:
-        return v[:117] + "..."
-    return v
+    """The value as the report shows it: in full up to `VALUE_LIMIT` characters (a string itself, an object or a list by its compact JSON text); a longer one is
+    cut, names its length and ends with "..."."""
+    if isinstance(v, str):
+        text = v
+    elif isinstance(v, (dict, list)):
+        text = json.dumps(v, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    else:
+        return v
+    if len(text) <= VALUE_LIMIT:
+        return v
+    return f"{text[:VALUE_LIMIT]} [cut; {len(text)} characters]..."
 
 
 def _probability(text):
@@ -345,25 +466,29 @@ def _descend(node: dict, token, schema: dict):
     return None
 
 
-def schema_blocks(schema: dict, tokens, definition: str = "prr_result_file") -> list:
+def schema_blocks(schema: dict, tokens, outcome: str, definition: str = "prr_result_file") -> list:
     """The `x-prr-blocks` of the nearest annotated schema node on the way to the JSON path `tokens` (the annotation is read from the raw node, also beside a
-    `$ref`). A path the schema does not describe (an extra field) takes the blocks of its nearest described ancestor."""
+    `$ref`). `outcome` is the run's: for "not_enough_eligible_worlds" a node's `x-prr-blocks-outcome-2` replaces its `x-prr-blocks`. A path the schema does not
+    describe (an extra field) takes the blocks of its nearest described ancestor."""
     node = {"$ref": f"#/definitions/{definition}"}
     blocks: list = []
     for token in tokens:
         node = _descend(node, token, schema)
         if node is None:
             break
-        if node.get("x-prr-blocks") is not None:
-            blocks = list(node["x-prr-blocks"])
+        own = node.get("x-prr-blocks-outcome-2") if outcome == NOT_ENOUGH else None
+        own = node.get("x-prr-blocks") if own is None else own
+        if own is not None:
+            blocks = list(own)
     return blocks
 
 
-def classify(schema: dict, disagreements: list) -> list:
-    """The disagreements with `path`, `blocks` and `class` ("H1" iff "V" is among the blocks, else "descriptive")."""
+def classify(schema: dict, disagreements: list, outcome: str) -> list:
+    """The disagreements with `path`, `blocks` and `class` ("H1" iff "V" is among the blocks, else "descriptive"); `outcome` is the run's (see
+    `schema_blocks`)."""
     out = []
     for d in disagreements:
-        blocks = schema_blocks(schema, d["tokens"])
+        blocks = schema_blocks(schema, d["tokens"], outcome)
         out.append({"path": _path_text(d["tokens"]), "tokens": list(d["tokens"]), "kind": d["kind"], "run": d["run"], "prr": d["prr"],
                     "blocks": blocks, "class": "H1" if "V" in blocks else "descriptive"})
     return out
@@ -412,6 +537,50 @@ def resolve(disagreements: list, run, *, given: bool, doc) -> list:
     return out
 
 
+_OBJECTION_KINDS = {"missing_in_prr": "missing_in_resolution_agent", "extra_in_prr": "extra_in_resolution_agent"}
+
+
+def find_objections(schema: dict, run, prr, resolution, found: list, outcome: str) -> list:
+    """Section 6.1, an objection of the second agent: the paths where the complete resolution agent's document differs from the run, except those for which a
+    path of `found` (the disagreements of the PRR) is the same or above them; a path above a disagreement of the PRR is listed. Each with the path, the class,
+    the blocks, the kind and the three values (for the kind "length" the three lengths; None where a side does not have the field)."""
+    differs = [tuple(d["tokens"]) for d in found]
+
+    def compared(tokens) -> bool:
+        return any(tokens[:len(p)] == p for p in differs)
+
+    def prr_value(d):
+        value = _get(prr, d["tokens"])
+        if value is _MISSING:
+            return None
+        return len(value) if d["kind"] == "length" else _short(value)
+
+    out = []
+    for d in classify(schema, [d for d in compare_docs(run, resolution) if not compared(tuple(d["tokens"]))], outcome):
+        out.append({"path": d["path"], "class": d["class"], "blocks": d["blocks"], "kind": _OBJECTION_KINDS.get(d["kind"], d["kind"]),
+                    "run": d["run"], "prr": prr_value(d), "resolution_agent": d["prr"]})
+    return out
+
+
+def first_confirmed_paths(schema: dict, confirmed: list) -> dict:
+    """{block: path} for every block of the confirmed disagreements: the first field that has the block in its list, H1 fields before descriptive ones, in the
+    order of the schema (PREREG section 4): the root properties in the order of the schema's `required` list, then list positions as numbers and names by code
+    point."""
+    root = schema["definitions"]["prr_result_file"]["required"]
+
+    def order(d):
+        tokens = d["tokens"]
+        head = tokens[0]
+        first = (root.index(head), "") if head in root else (len(root), head)
+        return (0 if d["class"] == "H1" else 1, first, tuple((0, t, "") if isinstance(t, int) else (1, 0, t) for t in tokens[1:]))
+
+    out: dict = {}
+    for d in sorted(confirmed, key=order):
+        for block in d["blocks"]:
+            out.setdefault(block, d["path"])
+    return out
+
+
 # ------------------------------------------------------------------------------------------------------------------ input failures
 def _base_name(file) -> str:
     return str(file).replace("\\", "/").rsplit("/", 1)[-1]
@@ -434,43 +603,90 @@ def _checker_report(doc):
         return None
     if not (doc.get("manifest_sha256") is None or isinstance(doc.get("manifest_sha256"), str)) or "manifest_sha256" not in doc:
         return None
+    if not isinstance(doc.get("bootstrap_present"), bool):
+        return None
     for c in doc["checks"]:
         if not isinstance(c, dict) or not {"check", "file", "attempt", "passed", "reason"} <= set(c) or not isinstance(c["passed"], bool):
             return None
+        if not isinstance(c["check"], str) or not all(c[k] is None or isinstance(c[k], str) for k in ("file", "reason")):
+            return None
+        if not (c["attempt"] is None or type(c["attempt"]) is int):
+            return None
     for e in doc["fields"]:
-        if not isinstance(e, dict) or not {"file", "passed", "problems"} <= set(e) or not isinstance(e["passed"], bool):
+        if not isinstance(e, dict) or not {"file", "passed", "problems"} <= set(e) or not isinstance(e["passed"], bool) or not isinstance(e["file"], str):
             return None
         if not isinstance(e["problems"], list) or not all(isinstance(x, str) for x in e["problems"]):
             return None
     return doc
 
 
-def _report_record(data, report) -> dict:
-    return {"given": data is not None, "valid": report is not None, "sha256": None if data is None else hashlib.sha256(data).hexdigest(),
-            "manifest_sha256": None if report is None else report["manifest_sha256"]}
-
-
-def _repeat_reason(first, repeat, repeat_given: bool):
-    """Why the repeat report is no repetition of the first (None if it is one): none given, not valid, or not about the same inputs (the same non-null `manifest_sha256`)."""
-    if repeat is None:
-        return "no repeat report was given" if not repeat_given else "the repeat report is missing, unreadable or not of the form of the report"
-    if first["manifest_sha256"] is None or repeat["manifest_sha256"] is None:
-        return "a report has no manifest_sha256 (no MANIFEST.json): the two reports cannot be tied to the same inputs"
-    if first["manifest_sha256"] != repeat["manifest_sha256"]:
-        return "the repeat report is about other inputs (another manifest_sha256)"
+def _missing_checks(checks: list, attempts: list) -> str | None:
+    """Why `checks` is not complete for `attempts` (of a `prr_result_file`), or None: `manifest`, `attempt_files` and `bootstrap`, and the five checks of every
+    eligible or ineligible attempt, have at least one entry each, and a pair with a passed entry has exactly one."""
+    required = [(check, None) for check in GLOBAL_CHECKS]
+    required += [(check, a["attempt"]) for a in attempts if a["status"] in ("eligible", "ineligible") for check in ATTEMPT_CHECKS]
+    entries: dict = {}
+    for c in checks:
+        entries.setdefault((c["check"], c["attempt"]), []).append(c["passed"])
+    for check, attempt in required:
+        passed = entries.get((check, attempt))
+        where = check if attempt is None else f"{check} of attempt {attempt}"
+        if passed is None:
+            return f"the check {where} has no entry"
+        if any(passed) and len(passed) != 1:
+            return f"the check {where} has a passed entry and is listed more than once"
     return None
 
 
-def field_failures(mapping: dict, first, repeat, repeat_given: bool) -> tuple:
-    """(the field failures, the reason the repetition could not be made or None). A failure is listed for every file that has `passed: false` in the `fields` of
-    either report; matched by file name, and judged per (file, problem text). No repeat report given, or one that is not valid or not about the same inputs (the same
-    non-null `manifest_sha256`): the failures of the first report are `pending` (the repetition was not made) and the repeat report is not used. A valid repeat on the
-    same inputs: a problem that both reports list for the file is confirmed (`confirmed_problems`), one that only one lists is unconfirmed (`unconfirmed_problems`); a
-    file with at least one confirmed problem is `confirmed` (an input failure of the file), else `unconfirmed` (both lists kept). Only `confirmed` withdraws
-    (`withdrawn`); a file with no entry in the map has no blocks."""
+def report_problem(report: dict, run_manifest: str, attempts: list | None) -> str | None:
+    """Why the check-inputs report does not count, or None (section 6.1, "What the comparison rests on"). It counts only if its `manifest_sha256` is
+    `run_manifest` (the `inputs_manifest_sha256` of the run's file) and it is complete for `attempts`, the PRR document's: `fields` has exactly one entry for
+    MANIFEST.json, RUN.json and every attempt file (others may follow) and `checks` is complete (`_missing_checks`). `attempts` None (no complete PRR, or one
+    about other inputs): only the hash is judged."""
+    if report["manifest_sha256"] is None:
+        return "it has no manifest_sha256 (no MANIFEST.json), so it cannot be tied to the inputs of the run"
+    if report["manifest_sha256"] != run_manifest:
+        return "it is about other inputs (its manifest_sha256 is not the inputs_manifest_sha256 of the run's file)"
+    if attempts is None:
+        return None
+    listed = [e["file"] for e in report["fields"]]
+    for name in ["MANIFEST.json", "RUN.json"] + [f"attempt_{a['attempt']:02d}.json" for a in attempts]:
+        if listed.count(name) != 1:
+            return f"it is not complete: `fields` has {listed.count(name)} entries for {name}, not one"
+    expected = 1 if report["bootstrap_present"] else 0
+    if listed.count("BOOTSTRAP.json") != expected:
+        return (f"it is not complete: `bootstrap_present` is {str(report['bootstrap_present']).lower()} and `fields` has {listed.count('BOOTSTRAP.json')} "
+                "entries for BOOTSTRAP.json")
+    missing = _missing_checks(report["checks"], attempts)
+    return None if missing is None else f"it is not complete: {missing}"
+
+
+def _report_record(data, report, problem) -> dict:
+    return {"given": data is not None, "valid": report is not None, "sha256": None if data is None else hashlib.sha256(data).hexdigest(),
+            "manifest_sha256": None if report is None else report["manifest_sha256"], "counts": report is not None and problem is None, "reason": problem}
+
+
+def _given_report(data, run_manifest: str, attempts: list | None) -> tuple:
+    """(the report if it has the form this script reads else None, why it does not count or None, the report if it counts else None) of one report's bytes."""
+    if data is None:
+        return None, None, None
+    report = _checker_report(load_json(data)[0])
+    if report is None:
+        return None, "it is not JSON or not of the form of the report", None
+    problem = report_problem(report, run_manifest, attempts)
+    return report, problem, report if problem is None else None
+
+
+def field_failures(mapping: dict, first, repeat, repeat_reason: str | None) -> list:
+    """The field failures. `first`, `repeat`: the reports that count (or None); `repeat_reason`: why there is no valid repeat (None if `repeat` is one). A
+    failure is listed for every file that has `passed: false` in the `fields` of either report; matched by file name, and judged per (file, problem text). No
+    valid repeat: the failures of the first report are `pending` (the repetition was not made). A valid repeat: a problem that both reports list for the file is
+    confirmed (`confirmed_problems`), one that only one lists is unconfirmed (`unconfirmed_problems`); a file with at least one confirmed problem is `confirmed`
+    (an input failure of the file), else `unconfirmed` (both lists kept). Only `confirmed` withdraws (`withdrawn`); a file with no entry in the map has no
+    blocks."""
     if first is None:
-        return [], None
-    reason = _repeat_reason(first, repeat, repeat_given)
+        return []
+    reason = repeat_reason
 
     def failing(report):
         return {} if report is None else {e["file"]: e["problems"] for e in report["fields"] if not e["passed"]}
@@ -488,22 +704,22 @@ def field_failures(mapping: dict, first, repeat, repeat_given: bool) -> tuple:
         out.append({"file": file, "state": state, "found_in": found_in, "problems_first": one.get(file), "problems_repeat": two.get(file),
                     "confirmed_problems": sorted(both) if reason is None else [], "unconfirmed_problems": sorted(either) if reason is None else [],
                     "blocks": _blocks_of_file(mapping, file), "withdrawn": state == "confirmed", "reason": reason if state == "pending" else None})
-    return out, reason
+    return out
 
 
 def bootstrap_presence(checker, prr_doc, resolution_state: str, resolution_doc, blocks: list, reported_by_agent: bool = False) -> dict:
     """Question 3: the presence of `BOOTSTRAP.json` in the checked folder against the selection the PRR recomputed itself. The run's document is not an input.
-    `checker`: the first check-inputs report (or None); `prr_doc`: the complete PRR's document (or None); `resolution_state`: "no_disagreement", "pending"
-    (a disagreement without a resolution agent), "no_result" or "complete"; `resolution_doc`: the complete resolution agent's document (or None); `blocks`: the
-    blocks of BOOTSTRAP.json in the map. present: the report's `fields` has an entry for BOOTSTRAP.json; needed: the PRR's `selected` has `n_required` worlds.
-    Status, in this order: `undetermined` (no valid report, no complete PRR, a null or foreign `manifest_sha256`, or a complete resolution agent whose own
-    selection gives the other answer on `needed`), `agrees` (present == needed), `pending` (they differ while the PRR has a pending disagreement), `failure`.
-    Only `failure` is an input failure of BOOTSTRAP.json."""
+    `checker`: the first check-inputs report if it counts (`report_problem`), else None; `prr_doc`: the complete PRR's document (or None); `resolution_state`:
+    "no_disagreement", "pending" (a disagreement without a resolution agent), "no_result" or "complete"; `resolution_doc`: the complete resolution agent's
+    document (or None); `blocks`: the blocks of BOOTSTRAP.json in the map. present: the report's `bootstrap_present` (the report that counts has a `fields`
+    entry for BOOTSTRAP.json iff it is true); needed: the PRR's `selected` has `n_required` worlds. Status, in this order: `undetermined` (no report that
+    counts, no complete PRR, a PRR about other inputs, or a complete resolution agent whose own selection gives the other answer on `needed`), `agrees` (present
+    == needed), `pending` (they differ while the PRR has a pending disagreement), `failure`. Only `failure` is an input failure of BOOTSTRAP.json."""
     out = {"present": None, "needed": None, "status": "undetermined", "reason": None, "blocks": [], "withdrawn": False, "reported_by_agent": reported_by_agent}
     if checker is None:
         out["reason"] = "no valid check-inputs report"
         return out
-    present = any(e["file"] == "BOOTSTRAP.json" for e in checker["fields"])
+    present = checker["bootstrap_present"]
     out["present"] = present
     if prr_doc is None:
         out["reason"] = "no complete PRR"
@@ -545,14 +761,15 @@ def _same_violation(agent: dict, tool: dict) -> bool:
     return mine == theirs
 
 
-def _agent_checks(mapping: dict, complete: list, checker, presence: dict, repeat=None, repeat_given: bool = False) -> tuple:
-    """(confirmed, unconfirmed, tool_only): the §3.6 checks that failed in a complete agent's valid INPUT_CHECKS.json (`complete`: [(role, document)]) and failed again in
-    the first report (`_same_violation`) are confirmed (`confirmed_by` "input_check_report"; `files` and `blocks` are those of the files that the first report names for the
-    matched entries); a failed `bootstrap` check that names BOOTSTRAP.json is also confirmed when the presence check shows a failure
-    (`confirmed_by` "bootstrap_presence"); the others are unconfirmed. `tool_only`: failed checks of the first report that no complete agent reported as failed (no
-    failed entry of one matches by `_same_violation`; an agent's "passed" does not undo them), and the failed checks only the repeat report has, under the same match. They
-    follow the rule of the field check: no valid repeat on the same inputs -> `pending`; the repeat fails the same check with the same file, attempt and reason ->
-    `confirmed` (the blocks of the file in the map are withdrawn); otherwise `unconfirmed` (nothing withdrawn, both findings kept). They also apply when no attempt is complete."""
+def _agent_checks(mapping: dict, complete: list, checker, presence: dict, repeat, reason: str | None) -> tuple:
+    """(confirmed, unconfirmed, tool_only): the §3.6 checks that failed in a complete agent's INPUT_CHECKS.json that counts (`complete`: [(role, document)]) and
+    failed again in the first report (`_same_violation`) are confirmed (`confirmed_by` "input_check_report"; `files` and `blocks` are those of the files that
+    the first report names for the matched entries); a failed `bootstrap` check that names BOOTSTRAP.json is also confirmed when the presence check shows a
+    failure (`confirmed_by` "bootstrap_presence"); the others are unconfirmed. `tool_only`: failed checks of the first report that no complete agent reported as
+    failed (no failed entry of one matches by `_same_violation`; an agent's "passed" does not undo them), and the failed checks only the repeat report has,
+    under the same match. They follow the rule of the field check: no valid repeat (`reason` says why) -> `pending`; the repeat fails the same check with the
+    same file, attempt and reason -> `confirmed` (the blocks of the file in the map are withdrawn); otherwise `unconfirmed` (nothing withdrawn, both findings
+    kept). They also apply when no attempt is complete. `checker` and `repeat` are the reports that count (or None)."""
     repeated = [] if checker is None else [c for c in checker["checks"] if not c["passed"]]
     confirmed, unconfirmed, seen, reported = [], [], set(), []
     for role, doc in complete:
@@ -580,7 +797,6 @@ def _agent_checks(mapping: dict, complete: list, checker, presence: dict, repeat
                                           if not c["passed"] and not any(_same_violation(a, c) for a in reported)}
 
     if checker is not None:
-        reason = _repeat_reason(checker, repeat, repeat_given)
         one, two = failed(checker), failed(repeat if reason is None else None)
         for key in sorted(set(one) | set(two), key=lambda k: (k[0], str(k[1]), str(k[2]), str(k[3]))):
             check, file, attempt, why = key
@@ -600,6 +816,11 @@ class RoleError(ValueError):
     """The roles of the agent outputs are not those of section 6.1 (see `run_comparison`): a refusal, never a report."""
 
 
+class RunRefused(ValueError):
+    """The run's file is not the one the run manifest names, or it is no result document (section 6.1, "What the comparison rests on"): a refusal, never a
+    report."""
+
+
 def _agent_output(schema: dict, definition: str, data):
     """(record, parsed document or None, document if it validates or None) of one output file (`data`: bytes or None)."""
     if data is None:
@@ -613,115 +834,207 @@ def _agent_output(schema: dict, definition: str, data):
     return record, doc, (doc if result["valid"] else None)
 
 
-def _agent(schema: dict, pair, index=None) -> dict:
-    """The record of one agent's two outputs and its two documents (not in the report; None where a file is missing or does not validate). `complete` iff
-    PRR_RESULT.json validates: INPUT_CHECKS.json is an audit record that never decides it."""
+def _checks_word(record: dict, checks, prr, run_manifest: str) -> str:
+    """What the INPUT_CHECKS.json of a complete agent is: "missing", "invalid", "foreign" (its `manifest_sha256` is not both that of the agent's own result and
+    `run_manifest`, that of the run's file), "incomplete" (not complete for the attempts of the agent's result) or "valid". Only a "valid" one is read."""
+    if checks is None:
+        return "invalid" if record["present"] else "missing"
+    if not checks["manifest_sha256"] == prr["inputs_manifest_sha256"] == run_manifest:
+        return "foreign"
+    return "incomplete" if _missing_checks(checks["checks"], prr["attempts"]) else "valid"
+
+
+def _agent(schema: dict, pair, run_manifest: str, index=None) -> tuple:
+    """(the record of one agent's two outputs, its two documents, the word of `_checks_word`). The documents are not in the report: the result is None where it
+    is missing or does not validate, the checks are None unless the word is "valid". `complete` iff PRR_RESULT.json validates: INPUT_CHECKS.json is an audit
+    record that never decides it; the word is None for an agent that is not complete."""
     prr_bytes, checks_bytes = pair
     prr_rec, _, prr_doc = _agent_output(schema, "prr_result_file", prr_bytes)
     chk_rec, _, chk_doc = _agent_output(schema, "input_checks_file", checks_bytes)
     rec = {"prr_result": prr_rec, "input_checks": chk_rec, "complete": prr_doc is not None}
     if index is not None:
         rec = {"index": index, **rec}
-    return rec, (prr_doc, chk_doc)
+    word = None if prr_doc is None else _checks_word(chk_rec, chk_doc, prr_doc, run_manifest)
+    return rec, (prr_doc, chk_doc if word == "valid" else None), word
 
 
-def _checks_record(agent) -> str | None:
-    """What the INPUT_CHECKS.json of a complete agent is: "valid", "missing" or "invalid"; None if there is no complete agent in the role."""
-    if agent is None or not agent["complete"]:
-        return None
-    record = agent["input_checks"]
-    return "valid" if record["valid"] else ("invalid" if record["present"] else "missing")
+def _run_document(schema: dict, run_bytes, run_sha256: str) -> tuple:
+    """(record, document) of the run's file. RunRefused if the file is missing, has another SHA-256 than `run_sha256`, is not JSON or does not validate."""
+    if run_bytes is None:
+        raise RunRefused("the run's file is missing")
+    if hashlib.sha256(run_bytes).hexdigest() != run_sha256:
+        raise RunRefused("the SHA-256 of the run's file is not the one given for it (--run-sha256)")
+    record, _, doc = _agent_output(schema, "prr_result_file", run_bytes)
+    if doc is None:
+        if record["json_error"] is not None:
+            raise RunRefused(f"the run's file is not JSON ({record['json_error']})")
+        first = record["schema_errors"]["errors"][0]
+        raise RunRefused(f"the run's file does not validate ({record['schema_errors']['count']} errors; the first: {first['path']}: {first['message']})")
+    record["expected_sha256"] = run_sha256
+    return record, doc
 
 
-def run_comparison(schema: dict, run_bytes, prr_attempts: list, resolution=None, checker_bytes=None, repeat_bytes=None) -> dict:
-    """The comparison report (a dict). `prr_attempts`: the PRR agents' `(PRR_RESULT bytes or None, INPUT_CHECKS bytes or None)` pairs in the order they were started
-    (one to three); `resolution`: the resolution agent's pair, or None if no resolution agent was started (`(None, None)`: it was started and gave nothing);
-    `checker_bytes`, `repeat_bytes`: the first and the repeat check-inputs report. RoleError if there is no attempt or more than `MAX_PRR_ATTEMPTS`, an attempt is listed
-    after a complete one, a resolution agent is given without a complete PRR or without a disagreement."""
+def run_consistency(run: dict) -> dict:
+    """{"checked": [names], "failed": [{"name", "detail"}]}: the identities of `CONSISTENCY_CHECKS` in the run's own (valid) document, in exact arithmetic. An
+    identity whose terms the outcome does not have holds. A failed one withdraws nothing."""
+    selection, h1, boot = run["selection"], run["h1"], run["bootstrap"]
+    attempts, selected, worlds = run["attempts"], selection["selected"], run["worlds"]
+    enough = len(selected) >= selection["n_required"]
+    failed: list = []
+
+    def need(name: str, holds: bool, detail: str) -> None:
+        if not holds:
+            failed.append({"name": name, "detail": detail})
+
+    need("attempt_numbers", selection["n_attempts"] == len(attempts), f"n_attempts is {selection['n_attempts']}, the list holds {len(attempts)} attempts")
+    need("selected_numbers", selection["n_eligible"] == len(selected) == len(worlds),
+         f"n_eligible {selection['n_eligible']}, selected {len(selected)}, worlds {len(worlds)}")
+    listed = {status: sum(1 for a in attempts if a["status"] == status) for status in selection["counts"]}
+    need("status_counts", selection["counts"] == listed, f"the counts are {selection['counts']}, the attempts give {listed}")
+    need("stop_rule_holds", selection["stop_rule_holds"] is True, "stop_rule_holds is not true")
+    expected = NOT_ENOUGH if not enough else (None if h1 is None else ("supported" if h1["reject"] else "not_supported"))
+    need("outcome", run["outcome"] == expected, f"the outcome is {run['outcome']}; {len(selected)} of {selection['n_required']} worlds are selected"
+         + ("" if h1 is None else f" and reject is {h1['reject']}"))
+    if h1 is not None:
+        need("h1_n", h1["n"] == selection["n_required"], f"h1.n is {h1['n']}, n_required is {selection['n_required']}")
+        need("h1_df", h1["df"] == h1["n"] - 1, f"df is {h1['df']}, n is {h1['n']}")
+        values = [w["M_L"] for w in worlds]
+        mean = None if not values or None in values else sum((Fraction(v) for v in values), Fraction(0)) / len(values)
+        need("h1_mean", Fraction(h1["mean"]) == mean, "h1.mean is not the mean of the worlds' M_L")
+        zero = Fraction(h1["variance"]) == 0
+        need("h1_degenerate", h1["degenerate"] == zero, f"degenerate is {h1['degenerate']}, the variance is {_short(h1['variance'])}")
+        need("h1_t_squared", (h1["t_squared"] is None) == h1["degenerate"], f"degenerate is {h1['degenerate']}, t_squared is {_short(h1['t_squared'])}")
+    status = "NOT_EVALUABLE" if not selected else "PASS"
+    need("mirror_status", run["mirror"]["status"] == status, f"the mirror status is {run['mirror']['status']}, expected {status}")
+    if enough:
+        need("bootstrap_and_intervals", boot is not None and run["h2"]["intervals"] is not None, "the bootstrap or the intervals are null")
+    if h1 is not None and boot is not None:
+        follows = (Fraction(boot["lower_bound"]) > Fraction(1, 2)) != h1["reject"]
+        need("discordance", boot["discordant"] == follows, f"discordant is {boot['discordant']}; the bound and reject give {follows}")
+    identity = run["h2"]["mean_identity"]
+    false = [] if identity is None else sorted(level for level, holds in identity.items() if holds is False)
+    need("mean_identity", not false, f"the identity of the means is false for {', '.join(false)}")
+    return {"checked": list(CONSISTENCY_CHECKS), "failed": failed}
+
+
+def run_comparison(schema: dict, run_bytes, prr_attempts: list, resolution=None, checker_bytes=None, repeat_bytes=None, *, run_sha256: str,
+                   lock_sha256: str | None = None) -> dict:
+    """The comparison report (a dict). `run_bytes`: the run's RESULTS.json and `run_sha256` its entry in the run manifest; `prr_attempts`: the PRR agents'
+    `(PRR_RESULT bytes or None, INPUT_CHECKS bytes or None)` pairs in the order they were started (one to three); `resolution`: the resolution agent's pair, or
+    None if no resolution agent was started (`(None, None)`: it was started and gave nothing); `checker_bytes`, `repeat_bytes`: the first and the repeat
+    check-inputs report; `lock_sha256`: the SHA-256 of the lock file, recorded. RunRefused if the run's file is missing, has another hash or does not validate.
+    RoleError if there is no attempt or more than `MAX_PRR_ATTEMPTS`, an attempt is listed after a complete one, a resolution agent is given without a complete
+    PRR or without a disagreement."""
     n = len(prr_attempts)
     if not 1 <= n <= MAX_PRR_ATTEMPTS:
         raise RoleError("one to three PRR attempts are needed")
-    run_record, run_doc, _ = _agent_output(schema, "prr_result_file", run_bytes)
-    attempts, docs = [], []
+    run_record, run = _run_document(schema, run_bytes, run_sha256)
+    outcome, run_manifest = run["outcome"], run["inputs_manifest_sha256"]
+    attempts, docs, words = [], [], []
     for k, pair in enumerate(prr_attempts):
         if any(a["complete"] for a in attempts):
             raise RoleError("an attempt is listed after a complete one: once a PRR is complete no further attempt is accepted")
-        rec, d = _agent(schema, pair, k)
+        rec, d, word = _agent(schema, pair, run_manifest, k)
         attempts.append(rec)
         docs.append(d)
+        words.append(word)
     first = next((k for k, a in enumerate(attempts) if a["complete"]), None)
     prr_doc, prr_checks = docs[first] if first is not None else (None, None)
     given = resolution is not None
     if given and first is None:
         raise RoleError("a resolution agent is given but no PRR attempt is complete")
-    res_rec = res_doc = res_checks = None
+    res_rec = res_doc = res_checks = res_word = None
     if given:
-        res_rec, (res_doc, res_checks) = _agent(schema, resolution)
+        res_rec, (res_doc, res_checks), res_word = _agent(schema, resolution, run_manifest)
         res_rec = {"given": True, **res_rec}
-        if not res_rec["complete"]:
-            res_doc = res_checks = None
-    run = run_doc if run_doc is not None else {}  # a RESULTS.json that is missing or unreadable: every field of the PRR is then a disagreement
     found = compare_docs(run, prr_doc) if first is not None else []
     if given and not found:
         raise RoleError("a resolution agent is given but the PRR has no disagreement")
     mapping = schema["definitions"]["input_checks_file"]["x-prr-input-blocks"]
-    resolved = resolve(classify(schema, found), run, given=given, doc=res_doc)
+    resolved = resolve(classify(schema, found, outcome), run, given=given, doc=res_doc)
     confirmed = [d for d in resolved if d["resolution"] == "confirmed"]
     pending_items = [d for d in resolved if d["resolution"] == "pending"]
     blocks = sorted({b for d in confirmed for b in d["blocks"]})
     verdict = "V" in blocks
     assert verdict == any(d["class"] == "H1" for d in confirmed), "a descriptive field must never withdraw the verdict"
+    paths = first_confirmed_paths(schema, confirmed)
     for d in resolved:
         del d["tokens"]
-    # the input check
-    checker = _checker_report(load_json(checker_bytes)[0]) if checker_bytes is not None else None
-    repeat = _checker_report(load_json(repeat_bytes)[0]) if repeat_bytes is not None else None
-    fields, repeat_reason = field_failures(mapping, checker, repeat, repeat_bytes is not None)
+    objections = [] if res_doc is None else find_objections(schema, run, prr_doc, res_doc, found, outcome)
+    # the input check: which reports count
+    judged = prr_doc["attempts"] if prr_doc is not None and prr_doc["inputs_manifest_sha256"] == run_manifest else None
+    first_report, first_problem, checker = _given_report(checker_bytes, run_manifest, judged)
+    second_report, second_problem, repeat = _given_report(repeat_bytes, run_manifest, judged)
+    if repeat is not None:
+        repeat_reason = None
+    elif repeat_bytes is None:
+        repeat_reason = "no repeat report was given"
+    else:
+        repeat_reason = f"the repeat report does not count: {second_problem}"
+    fields = field_failures(mapping, checker, repeat, repeat_reason)
     state = "no_disagreement" if not found else ("pending" if not given else ("complete" if res_doc is not None else "no_result"))
     reported_boot = prr_checks is not None and any(c["check"] == "bootstrap" and not c["passed"] for c in prr_checks["checks"])
     presence = bootstrap_presence(checker, prr_doc, state, res_doc, list(mapping.get("BOOTSTRAP.json", [])), reported_boot)
+    if checker is None and first_report is not None:
+        presence["reason"] = f"the check-inputs report does not count: {first_problem}"
     agents = ([("prr", prr_checks)] if prr_checks is not None else []) + ([("resolution", res_checks)] if res_checks is not None else [])
-    confirmed_checks, unconfirmed_checks, tool_only = _agent_checks(mapping, agents, checker, presence, repeat, repeat_bytes is not None)
+    confirmed_checks, unconfirmed_checks, tool_only = _agent_checks(mapping, agents, checker, presence, repeat, repeat_reason)
     confirmed_fields = [f for f in fields if f["withdrawn"]]
     confirmed_tool = [t for t in tool_only if t["withdrawn"]]
     input_blocks = sorted({b for c in confirmed_checks for b in c["blocks"]} | {b for f in confirmed_fields for b in f["blocks"]}
                           | {b for t in confirmed_tool for b in t["blocks"]} | set(presence["blocks"]))
     n_input_confirmed = len(confirmed_checks) + len(confirmed_fields) + len(confirmed_tool) + (1 if presence["withdrawn"] else 0)
     # completeness (section 4)
-    tied = None if prr_doc is None else {prr_doc["inputs_manifest_sha256"]} | ({res_doc["inputs_manifest_sha256"]} if res_doc is not None else set())
-    on_agents_inputs = checker is not None and (tied is None or (checker["manifest_sha256"] is not None and checker["manifest_sha256"] in tied))
+    checked = checker is not None
     reasons = []
     if first is None:
         reasons.append("no PRR attempt is complete (a PRR_RESULT.json that validates against the schema)")
-    if checker is None:
+    if first_report is None:
         reasons.append("the input check could not be completed: no valid check-inputs report was given (the tool could not be run, stopped with an error or left no valid report)")
-    elif not on_agents_inputs:
-        reasons.append("the input check could not be completed: the report is not about the inputs the PRR worked on (it has no manifest_sha256, or another one than the PRR's or the resolution's)")
-    completeness = {"complete": first is not None and on_agents_inputs, "prr_complete": first is not None, "input_check_complete": on_agents_inputs,
+    elif not checked:
+        reasons.append(f"the input check could not be completed: the check-inputs report does not count: {first_problem}")
+    completeness = {"complete": first is not None and checked, "prr_complete": first is not None, "input_check_complete": checked,
                     "attempts_used": n, "restart_permitted": first is None and n < MAX_PRR_ATTEMPTS, "reasons": reasons}
+    consistency = run_consistency(run)
     pending = []
     if pending_items:
         pending.append("resolution_agent")
     if any(f["state"] == "pending" for f in fields) or any(t["state"] == "pending" for t in tool_only):
         pending.append("input_check_repeat")
+    if objections:
+        pending.append("objection")
+    if consistency["failed"]:
+        pending.append("run_consistency")
     status = "incomplete" if not completeness["complete"] else ("pending" if pending else "complete")
     withdrawn = sorted(set(blocks) | set(input_blocks))
-    records = {"prr": _checks_record(None if first is None else attempts[first]), "resolution": _checks_record(res_rec)}
+    records = {"prr": None if first is None else words[first], "resolution": res_word}
+    reports = {"first": _report_record(checker_bytes, first_report, first_problem), "repeat": _report_record(repeat_bytes, second_report, second_problem)}
+    repeat_pending = any(f["state"] == "pending" for f in fields) or any(t["state"] == "pending" for t in tool_only)
     return {
-        "format": REPORT_FORMAT, "schema_sha256": SCHEMA_SHA256, "run_results": run_record, "prr_attempts": attempts, "prr_attempt": first,
-        "resolution_agent": res_rec, "checker_reports": {"first": _report_record(checker_bytes, checker), "repeat": _report_record(repeat_bytes, repeat)},
-        "status": status, "completeness": completeness, "pending": pending,
+        "format": REPORT_FORMAT, "schema_sha256": SCHEMA_SHA256, "lock_sha256": lock_sha256, "run_results": run_record, "prr_attempts": attempts,
+        "prr_attempt": first, "resolution_agent": res_rec, "checker_reports": reports,
+        "status": status, "completeness": completeness, "pending": pending, "run_consistency": consistency,
         "computation": {"disagreements": resolved, "withdrawn_blocks": blocks, "pending_blocks": sorted({b for d in pending_items for b in d["blocks"]}),
-                        "verdict_withdrawn": verdict, "first_confirmed_path": confirmed[0]["path"] if confirmed else None},
-        "input_failures": {"checker_report_valid": checker is not None, "confirmed": confirmed_checks, "unconfirmed": unconfirmed_checks, "field_failures": fields,
-                           "field_repeat_reason": repeat_reason if any(f["state"] == "pending" for f in fields) or any(t["state"] == "pending" for t in tool_only) else None, "bootstrap_presence": presence,
+                        "verdict_withdrawn": verdict, "first_confirmed_paths": paths, "objections": objections,
+                        "objection_blocks": sorted({b for d in objections for b in d["blocks"]})},
+        "input_failures": {"checker_report_valid": first_report is not None, "confirmed": confirmed_checks, "unconfirmed": unconfirmed_checks,
+                           "field_failures": fields, "field_repeat_reason": repeat_reason if repeat_pending else None, "bootstrap_presence": presence,
                            "tool_only": tool_only, "n_confirmed": n_input_confirmed, "withdrawn_blocks": input_blocks, "agent_check_records": records},
         "withdrawn_blocks": withdrawn, "verdict_withdrawn": "V" in withdrawn, "n_confirmed": len(confirmed) + n_input_confirmed,
     }
 
 
 def report_bytes(report: dict) -> bytes:
-    return (json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    """The report's file: JSON with an escape for every non-ASCII character, so that no text of an agent (a lone surrogate included) can stop the writing."""
+    return (json.dumps(report, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii")
+
+
+def _say(line: str, stream) -> None:
+    """Print a line; a character that the stream cannot show is printed as its escape."""
+    try:
+        print(line, file=stream)
+    except UnicodeEncodeError:
+        print(line.encode("ascii", "backslashreplace").decode("ascii"), file=stream)
 
 
 def _read(path: Path):
@@ -735,6 +1048,7 @@ def _read(path: Path):
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="compare.py", description="Compare the run's RESULTS.json with the PRR agents' results (PREREG v0.6 section 6.1).")
     ap.add_argument("--run", required=True, type=Path, help="the run's RESULTS.json")
+    ap.add_argument("--run-sha256", required=True, help="the SHA-256 of RESULTS.json from the run manifest, 64 lower-case hexadecimal digits")
     ap.add_argument("--prr-attempt", action="append", default=[], type=Path, help="a PRR attempt's output folder, in the order started; one to three")
     ap.add_argument("--resolution-agent", action="append", default=[], type=Path, help="the resolution agent's output folder; at most one")
     ap.add_argument("--input-check-report", type=Path, default=None, help="the output of check_inputs.py")
@@ -746,6 +1060,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _usage_problem(args) -> str | None:
+    if _SHA256_HEX.fullmatch(args.run_sha256) is None:
+        return "--run-sha256 takes 64 lower-case hexadecimal digits"
     if not 1 <= len(args.prr_attempt) <= MAX_PRR_ATTEMPTS:
         return "one to three --prr-attempt folders are needed"
     if len(args.resolution_agent) > 1:
@@ -773,20 +1089,20 @@ def main(argv=None, *, dist_lookup=metadata.distribution) -> int:
         return EXIT_USAGE if exc.code else EXIT_OK
     problem = _usage_problem(args)
     if problem is not None:
-        print(f"usage: {problem}", file=sys.stderr)
+        _say(f"usage: {problem}", sys.stderr)
         return EXIT_USAGE
     try:
         lock_bytes, schema_bytes = _read(args.lock), _read(args.schema)
     except OSError as exc:
-        print(f"refused: a file cannot be read ({type(exc).__name__})", file=sys.stderr)
+        _say(f"refused: a file cannot be read ({type(exc).__name__})", sys.stderr)
         return EXIT_REFUSED
     if lock_bytes is None or schema_bytes is None:
-        print("refused: requirements.lock or the schema cannot be read", file=sys.stderr)
+        _say("refused: requirements.lock or the schema cannot be read", sys.stderr)
         return EXIT_REFUSED
     problems = check_environment(lock_bytes.decode("utf-8", "replace"), schema_bytes, dist_lookup)
     if problems:
         for p in problems[:20]:
-            print(f"refused: {p}", file=sys.stderr)
+            _say(f"refused: {p}", sys.stderr)
         return EXIT_REFUSED
     schema = json.loads(schema_bytes.decode("utf-8"))
     try:
@@ -799,15 +1115,17 @@ def main(argv=None, *, dist_lookup=metadata.distribution) -> int:
         repeat = None if args.input_check_repeat is None else _read(args.input_check_repeat)
         run_bytes = _read(args.run)
     except OSError as exc:
-        print(f"refused: a file exists but cannot be read ({type(exc).__name__}); it is not read as an agent that gave no result", file=sys.stderr)
+        _say(f"refused: a file exists but cannot be read ({type(exc).__name__}); it is not read as an agent that gave no result", sys.stderr)
         return EXIT_REFUSED
     try:
-        report = run_comparison(schema, run_bytes, pairs, resolution, checker, repeat)
-    except RoleError as exc:
-        print(f"refused: {exc}", file=sys.stderr)
+        report = run_comparison(schema, run_bytes, pairs, resolution, checker, repeat, run_sha256=args.run_sha256,
+                                lock_sha256=hashlib.sha256(lock_bytes).hexdigest())
+    except (RoleError, RunRefused) as exc:
+        _say(f"refused: {' '.join(str(exc).split())}", sys.stderr)
         return EXIT_REFUSED
+    data = report_bytes(report)  # made before the file is opened: no empty report can remain
     with open(args.out, "xb") as fh:
-        fh.write(report_bytes(report))
+        fh.write(data)
     withdrawn = report["withdrawn_blocks"]
     if report["status"] == "incomplete":
         code = EXIT_INCOMPLETE
@@ -815,8 +1133,8 @@ def main(argv=None, *, dist_lookup=metadata.distribution) -> int:
         code = EXIT_PENDING
     else:
         code = EXIT_WITHDRAWN if report["n_confirmed"] else EXIT_OK
-    print(f"{args.out}")
-    print(f"status {report['status']}; withdrawn blocks: {', '.join(withdrawn) if withdrawn else 'none'}")
+    _say(f"{args.out}", sys.stdout)
+    _say(f"status {report['status']}; withdrawn blocks: {', '.join(withdrawn) if withdrawn else 'none'}", sys.stdout)
     return code
 
 
