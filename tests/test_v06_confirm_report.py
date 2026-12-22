@@ -186,12 +186,19 @@ class FixedTextTests(unittest.TestCase):
     def test_the_scope_text_is_the_authors_text_of_section_1(self):
         for paragraph in R.SCOPE_TEXT:
             self.assertIn(norm(paragraph), PREREG_N)
-        self.assertEqual(len(R.SCOPE_TEXT), 4)
+        self.assertEqual(len(R.SCOPE_TEXT), 5)
 
     def test_the_expected_result_text_is_the_authors_text_of_section_2(self):
         for paragraph in R.EXPECTED_TEXT:
             self.assertIn(norm(paragraph), PREREG_N)
         self.assertEqual(len(R.EXPECTED_TEXT), 3)
+
+    def test_the_paragraphs_come_in_the_order_of_the_prereg(self):
+        for paragraphs, count in ((R.SCOPE_TEXT, 5), (R.EXPECTED_TEXT, 3), (R.LIMITATIONS_TEXT, 2)):
+            positions = [PREREG_N.find(norm(paragraph)) for paragraph in paragraphs]
+            self.assertEqual(len(positions), count)
+            self.assertNotIn(-1, positions)
+            self.assertEqual(positions, sorted(set(positions)))
 
     def test_the_sentences_of_section_4(self):
         self.assertEqual(R.INVALID_SENTENCE, prereg_sentence("No verdict: the prespecified validity check"))

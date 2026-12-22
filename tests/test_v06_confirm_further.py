@@ -140,7 +140,7 @@ class FurtherByHandTests(unittest.TestCase):
 
     def test_the_t2_reading_table_and_the_not_yet_evaluated_items(self):
         lines = self.lines
-        for h1, t2_, reading in (("rejected", "holds", "Both within-component ordinal discrimination and non-deterioration by the band "
+        for h1, t2_, reading in (("supported", "holds", "Both within-component ordinal discrimination and non-deterioration by the band "
                                                         "criterion are observed."),):
             self.assertIn(f"| {h1} | {t2_} | {reading} |", lines)
             self.assertIn(norm(reading), PREREG_N)
@@ -170,8 +170,10 @@ class OutcomeTwoTests(unittest.TestCase):
             res, lines = run(n_eligible, 30 if not n_eligible else 3, pad=pad)
             self.assertEqual(res.outcome, VD.NOT_ENOUGH)
             text = chr(10).join(lines)
-            for absent in (R.FURTHER_HEADING, R.INTERPRETATION_HEADING, "T-2-L", "Sensitivity arms", "≥ 5/≥ 5", "reading table"):
+            for absent in (R.FURTHER_HEADING, R.INTERPRETATION_HEADING, "Sensitivity arms", "≥ 5/≥ 5", "reading table"):
                 self.assertNotIn(absent, text)
+            self.assertEqual(lines.count(R.LIMITATIONS_TEXT[1]), 1)  # the fixed block names T-2-L (PREREG 4, block 9); no other line may
+            self.assertNotIn("T-2-L", chr(10).join(x for x in lines if x != R.LIMITATIONS_TEXT[1]))
             self.assertIsNotNone(res.further)  # computed (the contested atoms are printed from it), not printed
 
     def test_zero_eligible_worlds_still_compute_every_further_item_as_not_computable(self):
@@ -374,6 +376,8 @@ class LayoutTests(unittest.TestCase):
     def test_t2_s_and_the_four_cross_fitted_rows_are_printed_with_their_status(self):
         res, lines = run(2, 2)
         text = chr(10).join(lines)
+        self.assertEqual((res.outcome, lines.count("T-2 (secondary, descriptive; never merged with H1)")), (VD.SUPPORTED, 1))
+        self.assertEqual([x.split(" (")[0] for x in lines if x.startswith("T-2") and "in-sample" in x], ["T-2-L"])  # only T-2-L is in-sample
         # T-2-S by hand: both worlds have T-2-L HOLDS and 12 HOLDS of 20 permutations: corrected 13/21 each; P(X >= 2) = 169/441 = 0.3832
         self.assertIn("T-2-S (the learned degrees shuffled among the sources, 20 permutations per world; the seeds of the perm role): over "
                       "2 worlds with a defined T-2-L, HOLDS in 2; sum of h_w = H_w / 20 1.20; undefined permutations 4; one-sided "
@@ -390,7 +394,7 @@ class LayoutTests(unittest.TestCase):
                       "not computable; descriptive; not a T-2 decision; not compared with v0.5", lines)
 
     def test_the_four_interpretation_cases_by_fixture(self):
-        # 1. a row applies: 30 worlds of which 28 HOLDS (T-2-L holds) with H1 supported -> row (rejected, holds)
+        # 1. a row applies: 30 worlds of which 28 HOLDS (T-2-L holds) with H1 supported -> row (supported, holds)
         class Furthers:
             def __init__(self, worlds):
                 self.t2 = T2.run(worlds)
@@ -403,7 +407,7 @@ class LayoutTests(unittest.TestCase):
         w = lambda outcome: T2.WorldT2(outcome, (20, 20, 20), None, 60, 0, F(1), s_outcomes=("HOLDS",) * 20, fold_outcomes=("HOLDS",) * 4)
         holding = [w("HOLDS")] * 28 + [w("FAILS")] * 2
         lines = R.interpretation_lines(R.ReportData(h1=h1(True), further=Furthers(holding)))
-        self.assertIn("Applicable row: H1 rejected, T-2 holds: " + T2.READING_ROWS[0][2], lines)
+        self.assertIn("Applicable row: H1 supported, T-2 holds: " + T2.READING_ROWS[0][2], lines)
         # 2. H1 has no verdict (function level: outcome 2's report does not print this section)
         lines = R.interpretation_lines(R.ReportData(h1=None, further=Furthers(holding)))
         self.assertEqual(lines[-1], "No row of the H1 × T-2 reading table applies: H1 has no verdict.")

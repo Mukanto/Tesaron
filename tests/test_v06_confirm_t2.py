@@ -21,6 +21,7 @@ from tests.test_v06_confirm_report import PREREG_N, norm
 
 F = Fraction
 ROOT = Path(__file__).resolve().parent.parent
+PREREG = (ROOT / "prereg" / "PREREG_v0.6.md").read_text(encoding="utf-8")
 
 
 def statements(n, wrong_by_rank):
@@ -167,7 +168,17 @@ class ReadingTableTests(unittest.TestCase):
             self.assertIn(f"| {h1} | {t2_} | {reading} |", PREREG_N, (h1, t2_))
         self.assertEqual(len(T2.READING_ROWS), 4)
         text = Path(ROOT / "prereg/PREREG_v0.6.md").read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r"\| (?:not )?rejected \| (?:holds|fails) \|", text)), 4)
+        self.assertEqual(len(re.findall(r"\| (?:not )?supported \| (?:holds|fails) \|", text)), 4)
+
+    def test_the_prereg_table_has_exactly_these_four_rows_and_none_says_rejected(self):
+        lines = [line.strip() for line in PREREG.split("\n")]
+        self.assertEqual(lines.count("| H1 | T-2 | Reading |"), 1)
+        start = lines.index("| H1 | T-2 | Reading |") + 2  # past the header and its separator
+        end = next(k for k in range(start, len(lines)) if not lines[k].startswith("|"))
+        rows = lines[start:end]
+        self.assertEqual(rows, [f"| {h1} | {t2_} | {reading} |" for h1, t2_, reading in T2.READING_ROWS])
+        self.assertEqual(len(rows), 4)
+        self.assertFalse(any("rejected" in row.lower() for row in rows))
 
     def test_the_interpretation_prints_the_table_verbatim_with_the_applicable_row_marked(self):
         from audit.v06.confirm import report as R
@@ -184,11 +195,11 @@ class ReadingTableTests(unittest.TestCase):
         for index, (h1, t2_, reading) in enumerate(T2.READING_ROWS):
             row = f"| {h1} | {t2_} | {reading} |"
             self.assertIn(row, norm(" ".join(lines)).replace("=> ", ""))  # the row text is verbatim; the marker is a prefix
-            self.assertIn(("=> " if index == 0 else "") + row, lines)  # H1 rejected, T-2 holds: row 0 is marked, no other row is
-        self.assertIn("Applicable row: H1 rejected, T-2 holds: " + T2.READING_ROWS[0][2], lines)
+            self.assertIn(("=> " if index == 0 else "") + row, lines)  # H1 supported, T-2 holds: row 0 is marked, no other row is
+        self.assertIn("Applicable row: H1 supported, T-2 holds: " + T2.READING_ROWS[0][2], lines)
         self.assertEqual(sum(1 for line in lines if line.startswith("=> ")), 1)
         lines = R.interpretation_lines(data(False))
-        self.assertIn("=> | not rejected | holds | " + T2.READING_ROWS[2][2] + " |", lines)
+        self.assertIn("=> | not supported | holds | " + T2.READING_ROWS[2][2] + " |", lines)
         self.assertIn(norm(T2.READING_FIXED_SENTENCE), PREREG_N)
         for row in T2.READING_ROWS:
             self.assertIn(norm(row[2]), PREREG_N)
@@ -341,6 +352,26 @@ class ReadingFunctionTests(unittest.TestCase):
         self.assertEqual(T2.reading(None, "insufficient worlds"), ("none", [T2.NO_H1, T2.NO_T2]))  # both
         self.assertEqual(T2.reading(self.h1(True), "something else"), ("uncovered",))  # both have a result, no row covers it
 
+    def test_the_row_of_h1_supported_or_not_is_the_marked_and_the_applicable_one(self):
+        from audit.v06.confirm import report as R
+
+        class Further:
+            def __init__(self, decision):
+                self.t2 = type("T", (), {"decision": decision})()
+
+        cases = [(True, "HOLDS", "supported", "holds"), (True, "not HOLDS", "supported", "fails"),
+                 (False, "HOLDS", "not supported", "holds"), (False, "not HOLDS", "not supported", "fails")]
+        for reject, decision, h1_word, t2_word in cases:
+            verdict = T2.reading(self.h1(reject), decision)
+            self.assertEqual(verdict[0], "row")
+            self.assertEqual(T2.READING_ROWS[verdict[1]][:2], (h1_word, t2_word))
+            lines = R.interpretation_lines(R.ReportData(h1=self.h1(reject), further=Further(decision)))
+            marked = [line for line in lines if line.startswith("=> ")]
+            self.assertEqual(len(marked), 1)
+            a, b, c = marked[0][len("=> | "):-len(" |")].split(" | ")
+            self.assertEqual((a, b), (h1_word, t2_word))
+            self.assertEqual(lines[-1], f"Applicable row: H1 {a}, T-2 {b}: {c}")
+
     def test_the_fixed_sentences_are_verbatim_in_the_prereg(self):
         for text in (T2.NO_ROW_PREFIX.strip(), T2.NO_H1, T2.NO_T2, T2.UNCOVERED_SENTENCE):
             self.assertIn(norm(text), PREREG_N)
@@ -362,6 +393,57 @@ class ReadingFunctionTests(unittest.TestCase):
             self.assertEqual(lines[-1], sentence)
             self.assertFalse(any(line.startswith("=> ") for line in lines))  # no row is marked
             self.assertEqual(sum(1 for line in lines if line.startswith("| ") and "|---|" not in line and "| H1 |" not in line), 4)
+
+
+# the wording the printed report no longer holds (PREREG 3.2, V4): H1 is the claim, so it is "supported" or "not supported"
+OLD_H1_WORDING = ("rejection of h1", "h1 is rejected", "h1 is not rejected", "h1 rejected", "h1 not rejected", "h1 rejection")
+
+
+def old_h1_wording(lines) -> list:
+    text = " ".join(" ".join(lines).split()).lower()
+    return [phrase for phrase in OLD_H1_WORDING if phrase in text]
+
+
+class PrintedWordingTests(unittest.TestCase):
+    def printed(self, n_eligible, n_required, reverse=False, pad=0):
+        from audit.v06.confirm import attempts as AT
+        from audit.v06.confirm import primary as P
+        from audit.v06.confirm import report as R
+        from audit.v06.ttest import t_crit_95
+
+        labels = fixture_labels()
+        if reverse:  # every label turned over: the world value is 1 - 5/6, so H1 is not supported
+            labels = tuple({claim: not value for claim, value in fold.items()} for fold in labels)
+        attempts = [AT.AttemptRecord(i, "eligible", record=fixture_record(), labels=labels, t2=T2.WorldT2(
+            "HOLDS", (20, 20, 20), None, 60, 0, F(1), s_outcomes=("HOLDS",) * 20, fold_outcomes=("HOLDS",) * 4))
+                    for i in range(n_eligible)]
+        attempts += [AT.AttemptRecord(n_eligible + i, "generation_failed") for i in range(pad)]
+        result = AT.AttemptsResult(tuple(attempts), tuple(range(n_eligible)), (), n_required, max(n_required, len(attempts)), (), None)
+        res = P.analyze(result, 2451656541, crit=t_crit_95(max(n_eligible - 1, 1)))
+        return res.outcome, R.lines(res.outcome, P.report_data(res))
+
+    def test_the_search_finds_the_old_sentences(self):
+        self.assertEqual(old_h1_wording(["On the basis of ... considerations, rejection of H1 may be", "expected."]), ["rejection of h1"])
+        self.assertEqual(old_h1_wording(["If H1 is not rejected, this would be a meaningful finding."]), ["h1 is not rejected"])
+        self.assertEqual(old_h1_wording(["requiring H1 rejection followed by H3 rejection"]), ["h1 rejection"])
+        self.assertEqual(old_h1_wording(["Applicable row: H1 rejected, T-2 holds"]), ["h1 rejected"])
+        self.assertEqual(old_h1_wording(["Applicable row: H1 not rejected, T-2 holds"]), ["h1 not rejected"])
+        self.assertEqual(old_h1_wording(["Results wording: IF H1 IS REJECTED"]), ["h1 is rejected"])
+
+    def test_no_complete_report_speaks_of_h1_as_rejected(self):
+        from audit.v06.confirm import report as R
+        from audit.v06.confirm import verdict as VD
+
+        for outcome, args, row in ((VD.SUPPORTED, (16, 16), "supported"), (VD.NOT_SUPPORTED, (16, 16, True), "not supported"),
+                                   (VD.NOT_ENOUGH, (2, 3, False, 3), None)):
+            found, lines = self.printed(*args)
+            self.assertEqual(found, outcome)
+            self.assertEqual(old_h1_wording(lines), [], outcome)
+            if row is None:
+                self.assertNotIn(R.INTERPRETATION_HEADING, lines)
+            else:
+                self.assertIn(R.INTERPRETATION_HEADING, lines)
+                self.assertIn(f"Applicable row: H1 {row}, T-2 holds: ", "\n".join(lines))
 
 
 if __name__ == "__main__":

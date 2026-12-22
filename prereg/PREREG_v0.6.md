@@ -27,7 +27,7 @@
 - **The question in words (author, D1 reworded 2026-12-01):** "Do the learned system's final scores distinguish
   ordinally, within the OC/OR/D components, reference-correct from reference-incorrect claims?" The wording "Do the
   learned degrees carry accuracy information?" is not used for H1.
-- **Scope and interpretation limit of H1 (author, fixed text):**
+- **Scope and interpretation limit of H1 (author, fixed text; the paragraph on the highest scores added 2026-12-22, V1):**
   > Under the prespecified synthetic world-generating distribution and evaluation protocol, v0.6 tests confirmatorily
   > the ordinal discrimination of the L arm's final system scores within the OC/OR/D components, through whether the
   > equal-weight macro-AUC exceeds the chance reference of 0.50.
@@ -39,12 +39,19 @@
   > H1 is not independent confirmatory evidence that the learned source degrees carry source-specific accuracy
   > information. Nor does it test the cross-layer OC–OR–D ordering or global ordinal monotonicity over all claims.
   >
+  > A macro-AUC above 0.50 is compatible with accuracy deteriorating at the highest scores, including within a component.
+  > H1 gives no guarantee about the error rate of the highest-scored claims.
+  >
   > Because of H3's descriptive status in v0.6, the H1 result will not be interpreted as a source-specific learning
   > contribution.
   - H1 tests the chance reference AUC = 0.50, not a separate control arm.
   - H1 does not require each of OC, OR and D to exceed 0.50; it requires their equal-weight mean to exceed 0.50.
-  - Results wording: if H1 is rejected, "the system scores showed ordinal discrimination" may be said; "source-reliability
+  - Results wording: if H1 is supported, "the system scores showed ordinal discrimination" may be said; "source-reliability
     learning succeeded" may not.
+- **H1 within the thesis (author's definition of 2026-11-30, R1-6; entered here 2026-12-22, V2):** "A-7(b) investigates,
+  under the prespecified synthetic world distribution and evaluation protocol, the within-component ordinal discrimination
+  of the learned system's scores, and the additional contribution of the correct assignment of source degrees over random
+  assignment." H1 tests the first part. It does not answer the second part, which v0.6 reports descriptively only (H3).
 
 **What v0.6 does not test:**
 - **Source-specific learning (B3; the plan's goal, §3: "beyond the ordering that the architecture itself produces").**
@@ -61,7 +68,8 @@
 - **The cross-component ordering and global monotonicity.** The macro-AUC never compares claims of different
   components. The pooled cross-component AUC and the T-2 band analyses are descriptive (§3.3).
 - **Natural-language input, real knowledge graphs and open-world generalization** (§4, limitations block).
-- **Reading (a) of A-7 (T-1)**, answered in v0.2–v0.4; it is not computed.
+- **Reading (a) of A-7 (T-1).** T-1 failed in v0.2 and was not demonstrated in v0.3; v0.4 was a diagnosis without a
+  verdict. It is not computed.
 
 The run is labelled a **model test of a confirmatory hypothesis on new synthetic worlds**.
 
@@ -92,30 +100,38 @@ The run is labelled a **model test of a confirmatory hypothesis on new synthetic
 | Everything on test worlds | prospective | their seeds need a salt drawn only after the freeze commit is public (§8). |
 
 **Factors that bear on H1, known before the run** (expectations, in both directions; no real pilot rate exists):
-- **Toward rejection, without any learning:** the max over agreeing reporters, the min over premises and the ordered
-  class typicalities order correctness for any assignment of degrees to sources (v0.5 blind review 1, R1-1); v0.5's
-  pooled band errors fell from 0.507 to 0.179; the unthresholded universe brings many low-typicality claims into OC and D
-  whose scores are the same in every arm.
-- **Toward rejection, through learning:** a wrong report is more likely than a correct one to meet an opposing report or
+- **Toward support of H1, without any learning:** the max over agreeing reporters, the min over premises and the ordered
+  class typicalities can produce ordinal discrimination even without informative source-degree assignment (v0.5 blind
+  review 1, R1-1); v0.5's pooled band errors fell from 0.507 to 0.179; the unthresholded universe brings many
+  low-typicality claims into OC and D whose scores are the same in every arm.
+- **Toward support of H1, through learning:** a wrong report is more likely than a correct one to meet an opposing report or
   a derived contradiction and to lower its source's degree; cross-fitting keeps that signal only to the extent that it
   transfers across folds.
 - **Against, or limiting:** conflicts expose only part of the wrong evidence (v0.4, P-R1: about a fifth); training
   evidence per source is at the threshold (F = 4 with no margin); contested atoms whose two claims fall into different
   components are never compared by the macro-AUC (R1-15); a component can be below 0.50 while the macro-AUC is above it.
 
-**Expected result.** The report prints the author's fixed text with a valid H1 verdict (§4):
+**What the estimator's blame rests on, known before the run (2026-12-22, V3).** A truth-free development diagnostic: no
+correctness label and no reliability was read. On the development draws 0–29, with four training sets each (120 in all),
+S-12 was run with the rules and with every rule removed. The counts are sums over the 120 training sets, so one report can
+count in up to three of them. Of 5,674 implications with the rules, 2,753 also occur without any rule (two directly opposing
+reports) and 2,921 only with the rules; 187 occur only without the rules. The Spearman correlation of the eight source degrees
+between the two runs had median 0.76 and quartiles 0.57 and 0.88. This describes how the estimator works. It does not show
+how much of its information about accuracy comes from either kind of conflict.
 
-> On the basis of the previously known v0.5 results and the present architectural considerations, rejection of H1 may
-> be expected. Such an outcome would support the ordinal discriminative ability of the learned system's final scores,
-> but would not answer the main forward-looking scientific claim of A-7(b): whether learned source-specific reliability
-> degrees carry accuracy information beyond the architecture and structural reporting opportunities. v0.6 cannot test
-> that claim confirmatorily; H3 is descriptive following the K0 diagnosis in plasmode run 3 and will be reported
-> descriptively regardless of H1's result.
+**Expected result.** The report prints the author's fixed text (reworded 2026-12-22, V2 and V4) with a valid H1 verdict (§4):
+
+> On the basis of the previously known v0.5 results and the present architectural considerations, support for H1
+> (rejection of H0) may be expected. Such an outcome would support the first part of A-7(b), the within-component ordinal
+> discrimination of the learned system's final scores. It would not answer the second part, the main forward-looking
+> scientific claim: whether learned source-specific reliability degrees carry accuracy information beyond the
+> architecture and structural reporting opportunities. v0.6 cannot test that claim confirmatorily; H3 is descriptive
+> following the K0 diagnosis in plasmode run 3 and will be reported descriptively regardless of H1's result.
 >
-> H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not rejected, this would be a
-> meaningful finding against the expected ordinal discrimination of the present system and would warrant reassessment
-> of the current ordinal-validity expectation. Non-rejection alone, however, does not establish that ordinal validity
-> is absent.
+> H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not supported (H0 is not rejected), this
+> would be a meaningful finding against the expected ordinal discrimination of the present system and would warrant
+> reassessment of the current ordinal-validity expectation. Non-rejection alone, however, does not establish that ordinal
+> validity is absent.
 >
 > The expectation concerning H1 reflects information already known from v0.5 and the present architecture. It does not
 > constitute knowledge of the v0.6 result or justify subsequent design adaptation.
@@ -159,7 +175,10 @@ author):
 - **Arms** (the same claim universe in every arm; §3.1, universe):
   - **learned (L):** the S-12 estimator (`SPEC_v0.5.md`) run on the training folds −f, with the shared class facts of
     μ⁺ ≥ α_e = 0.7; d_s = (n_s − c_s + 1)/(n_s + 2); applied as the source support of the evaluation fold's relation
-    units (a unit channel's μ is the largest d_s over its reporting sources).
+    units (a unit channel's μ is the largest d_s over its reporting sources). S-12 measures a report's individual
+    contribution to conflicts in the deductive closure. Directly opposing reports can create such conflicts without rule
+    application, and multiple reports supplying the same fact can prevent individual implication. The estimator is
+    therefore sensitive to both direct inter-source disagreement and rule-mediated conflict (V3; the counts are in §2).
   - **shuffled (S):** the 16 within-pair permutations of L's degrees in each world-fold (§3.3, H3).
   - **equal (E):** every source at one common degree c, the median of the sources' S-12 estimates on the pass's training
     folds (author, R1-1). The smallest and the largest of the same eight estimates give two complementary descriptive
@@ -219,9 +238,13 @@ author):
   (§6.3); the report states whether the degenerate case occurred (U8). Printing (author, U5): "t(29) = +∞ (all 30 world
   values equal)" for s_M = 0 and M̄ > 0.50; "t(29) = −∞ (all 30 world values equal)" for M̄ < 0.50; "t(29) = 0.00
   (zero-variance convention)" for M̄ = 0.50; with the p-values 0, 1 and 0.5 printed by the rule below.
-- **Decision:** H1 is rejected iff t ≥ t₀.₉₅,N−1, the exact 95% quantile of Student's t with N − 1 degrees of freedom
+- **Decision:** H0 is rejected, and H1 is supported, iff t ≥ t₀.₉₅,N−1, the exact 95% quantile of Student's t with N − 1
+  degrees of freedom
   (`audit.v06.ttest.t_crit_95`; 1.69913 at N = 30; the rounded 1.6991 is display only); a t exactly equal to the
   critical value rejects (A.8, T3). The t-test alone decides (D2.5).
+- **Wording (author, 2026-12-22, V4):** H1 is the claim itself, so the printed report says "H1 is supported" or "not
+  supported". Elsewhere in this file, in the code and in the records, "H1 rejected" is shorthand for "the H1 test rejects
+  H0", that is, H1 is supported, and "H1 not rejected" for its opposite.
 - **The pinned threshold (author, 2026-12-06, Q3):** the critical value is the binary64 number t_crit =
   `0x1.b2f9fd22b609ap+0` (float.hex; as_integer_ratio 3826093921775693 / 2251799813685248; decimal 1.6991270265334948),
   the output of `audit.v06.ttest.t_crit_95(29)` recorded here. The runner uses this pinned constant and never generates a
@@ -390,10 +413,30 @@ closure; it does not establish independence.
 
    | H1 | T-2 | Reading |
    |---|---|---|
-   | rejected | holds | Both within-component ordinal discrimination and non-deterioration by the band criterion are observed. |
-   | rejected | fails | Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet the T-2 condition. |
-   | not rejected | holds | Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination is not confirmed. |
-   | not rejected | fails | Neither measurement met its own success condition. |
+   | supported | holds | Both within-component ordinal discrimination and non-deterioration by the band criterion are observed. |
+   | supported | fails | Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet the T-2 condition. |
+   | not supported | holds | Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination is not confirmed. |
+   | not supported | fails | Neither measurement met its own success condition. |
+
+**The highest-scored claims, L arm only (author, 2026-12-22, V1).** Defined before the run and computed after it. It is not
+part of the run: `RESULTS.json`, `F3_INPUTS/` and `REPORT.txt` do not hold it, and the post-run recomputation (PRR) does not
+cover it.
+- **When:** only with a valid H1 verdict (outcomes 3 and 4), on the same selected eligible worlds, after the results are
+  published. A separate script computes it from the published run package with the frozen functions of arm L. It changes no
+  frozen file, and it is published with its counts and labelled "descriptive, defined before the run, computed after it".
+  First it must reproduce every published component AUC of arm L exactly; otherwise its numbers are not reported.
+- **The set:** in one evaluation fold and one component with n claims, k = ⌈n/10⌉ and the cut is the k-th largest score of the
+  component. The set holds every claim with a score at or above the cut, so all ties at the cut are in it.
+- **The values, exact fractions:** the error rate of the set, the error rate of the whole component, their difference, and the
+  share of the component's claims that the set holds.
+- **The summary:** the mean over a world's four folds, then U4's summary over the worlds (§4), for OC, OR and D separately. The
+  components are never averaged. The numbers of claims and of wrong claims are given per world, fold and component.
+- **No test,** interval, threshold or success criterion. It cannot change H1 or its reading.
+- **What it can show is limited.** 10% is a convention. The following counts are truth-free, from the development draws 0–29
+  (360 component-folds). In OR nearly every score is one of the eight source degrees (9,143 of 9,145 claims), so the set is in
+  effect the claims reported by the source with the highest degree (1,965 of the 1,975 claims in the sets), and its share had
+  median 0.21 (at most 0.44). The median share was 0.10 in OC and 0.11 in D. Most OC scores do not depend on the source
+  degrees (832 of 7,200 can change with them). A mean over worlds can hide a world with a strong deterioration.
 
 **Structural reports (truth-free).** Per world and fold: claim counts by OC, OR and D; the share of source-independent
 claims per component; D's composition by rule and polarity (R1-13); fold-level group sizes; tie-group multiplicities;
@@ -502,32 +545,36 @@ eligible worlds obtained are presented.
 8. **HB:** "Plasmode run 3, H1 boundary (π = 1): 111 of 2,000 rejections at N = 30 (0.0555); 6,005 of 110,000 over the N
    grid (0.0546); the 55 grid points share the same power bank and are not independent experiments. No criterion was
    prespecified for HB. These results are reported descriptively and do not alter the H1 threshold or sample size."
-9. **The limitations block (R1-16, author's text):**
+9. **The limitations block (R1-16, author's text; three sentences changed 2026-12-22, V3, V4 and a correction):**
    > These results come from synthetic worlds generated by code written by the same model family that designed and
    > coded the system. The decoder was given the true rules. They say nothing about natural-language input or about
    > calibration.
    >
-   > The estimator's conflict handling, like the decoder's, is supplied with the true rules. There is one world
-   > generator (D4); the worlds and the system come from one model family. Unseen sources are not tested (D3), and no
-   > open-world generalization is evaluated. Class evidence is a shared context: OC is not held out and is scored in
-   > every evaluation pass. Cross-fold logical dependence is limited, not removed; the safety wall addresses only the
-   > direct training-closure overlap. The estimand depends on the eligibility rule (D2.4), the four-fold atom-cluster
-   > design (F = 4), and the generation settings (m = 4, ω = 1). H1 is within-component: it does not test cross-component
-   > ordering or isolate the contribution of the learned source degrees. H3 is descriptive and is reported independently
-   > of H1. In Run 3's simulated plasmode experiments, the historical sequential rejection rule (R1 ∩ R3), requiring H1
-   > rejection followed by H3 rejection, was met in 763 of 2,000 opportunity-conditional (κ = 0) K0 experiments (38.15%)
-   > at N = 30. This is a diagnostic of that historical sequential rule under K0; it is neither the full H3 null nor an
-   > estimate of the nominal type-I error, and it is not an inferential result for the current descriptive H3 analysis.
-   > It is not subtracted from or used to correct the H3 contrast. It indicates that opportunity and coverage
-   > information can produce an apparent matched within-pair L–S difference even at κ = 0 under this diagnostic setup.
-   > The secondary T-2 analysis is in-sample and provides no evidence about unseen data.
+   > The estimator's conflict handling, like the decoder's, is supplied with the true rules. Neither H1 nor H3
+   > identifies the contribution of rule-mediated conflict relative to direct disagreement in estimating source
+   > degrees. There is one world generator (D4); the worlds and the system come from one model family. Unseen sources
+   > are not tested (D3), and no open-world generalization is evaluated. Class evidence is a shared context: OC is not
+   > held out and is scored in every evaluation pass. Cross-fold logical dependence is limited, not removed; the safety
+   > wall addresses only the direct training-closure overlap. The estimand depends on the eligibility rule (D2.4), the
+   > four-fold atom-cluster design (F = 4), and the generation settings (m = 4, ω = 1). H1 is within-component: it does
+   > not test cross-component ordering or isolate the contribution of the learned source degrees. H3 is descriptive and
+   > is reported independently of H1. In Run 3's simulated plasmode experiments, the historical sequential rejection
+   > rule (R1 ∩ R3), requiring a rejection by the H1 test followed by one by the H3 test, was met in 763 of 2,000
+   > opportunity-conditional (κ = 0) K0 experiments (38.15%) at N = 30. This is a diagnostic of that historical
+   > sequential rule under K0; it is neither the full H3 null nor an estimate of the nominal type-I error, and it is
+   > not an inferential result for the current descriptive H3 analysis. It is not subtracted from or used to correct
+   > the H3 contrast. It indicates that opportunity and coverage information can produce an apparent matched
+   > within-pair L–S difference even at κ = 0 under this diagnostic setup. T-2-L is in-sample and provides no evidence
+   > about unseen data; the cross-fitted T-2 is descriptive. Neither provides evidence about unseen sources or worlds
+   > from another generator.
 
 
 **No H1 × H3 meaning table:** H3 has no outcome categories. The H1 × T-2 reading table of §3.3 is printed in the
 interpretation section.
 
 **After block 9 (author, 2026-12-07, 2b-6 (a)), outcomes 3 and 4:** a section "Further descriptive analyses (§3.3)" prints the
-remaining analyses of §3.3 in the order of §3.3, each with its own definitions; then a section "Interpretation"
+remaining analyses of §3.3 in the order of §3.3, each with its own definitions (not the highest-scored claims, which the
+run does not compute); then a section "Interpretation"
 prints the H1 × T-2 reading table verbatim with the applicable row marked. If no row applies, the report prints
 "No row of the H1 × T-2 reading table applies: " followed by the reason or reasons that hold, chosen from the actual
 case: "H1 has no verdict." and/or "T-2 has no decision (insufficient worlds)." (both when both hold). If both have a
@@ -581,7 +628,7 @@ reading of each, whether it can change the verdict, and the analysis that shows 
 |---|---|---|---|---|
 | I-1 | superiority against the chance reference 0.50 (D1) | non-inferiority, as T-2 | it changes what is tested | T-2 (§3.3) |
 | I-2 | within components, equal-weight macro-AUC (D2.2, R1-6) | all claims pooled | yes | the pooled AUC (§3.3) |
-| I-3 | the unthresholded common universe (D2.3) | v0.5's 0.50 floor | yes | T-2-L at the 0.50 floor |
+| I-3 | the unthresholded common universe (D2.3) | v0.5's 0.50 floor | yes | no isolated floor sensitivity; T-2-L compares under several simultaneous changes (floor, population, in-sample learning, statistic) |
 | I-4 | eligibility at one correct and one wrong claim per component and fold (D2.4) | a higher minimum | yes | the ≥ 5/≥ 5 sensitivity |
 | I-5 | four-fold cross-fitting (D3, F = 4) | in-sample learning | yes | the in-sample arm; the cross-fitted and in-sample T-2 |
 | I-6 | the primary universe keeps claims exposed to the training closure (R1-2) | remove them | yes | the safety-wall sensitivity |
@@ -5252,6 +5299,28 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
   - Whether the synced manifest survives a real power failure was not tested.
 - **A deviation of the coder.** One command without `-B` left eight bytecode files under `audit/v06/`, six of them new (155 in all, 149 before). They are ignored by git and were not removed; the last N2 cleaning (§8 step 10.5) covers them.
 
+### The commit of the package writing (2026-12-22, recorded afterwards)
+
+- **The author's approval:** "6 dosyalık commit'i, dört metin önerini ve küçük düzeltmeleri onaylıyorum" (I approve the commit of 6 files, your four text proposals and the small corrections). It includes the two corrections of the approved text named above.
+- **The commit:** `7a43e4c65e31bb28087126c5bc1dc7b8ef86fc26`, parent `c793b114e881b12e05132130becdab65b1933170`: 6 files (1 new, 5 changed). Not pushed.
+- **Checks before it, all held:** exactly the 6 approved files staged, all of mode 100644; every staged blob equal to its working file; the 5 code and test files byte-identical to those of the full run of 2,928 tests, and this file to the text of the 399 tests; the 517 frozen entries unchanged; `git diff --cached --check` clean. **After it:** a clean working tree.
+
+### Four changes of the interpretation texts, V1 to V4 (2026-12-22)
+
+- **What they are.** Changes of what the texts say. H1's statistic, threshold, N, eligibility and verdict rule, the arms, the gate, `RESULTS.json`, `F3_INPUTS/` and A's two files do not change. No result of v0.6 was known to anyone.
+- **Where they came from.** An external model (requested `gpt-6.3-astra`, the arrangement recorded above) reviewed the chain from the theory to the published sentences of v0.5. The designer mapped its findings to v0.6 and put V1 to V3 to the author. The author then asked for that model's view without the designer's recommendations. For this, excerpts of this file (§1, §2, §3.1, §3.3, §4, §5) were sent to it, with the author's permission; it was the first text of this file that it saw. Shortly before, it had reviewed the draft plan of v0.7, which names v0.6's score and components, the condition that v0.6 is finished first, and the running time of the counting tool on 100 worlds; it holds no result. Its answer proposed the table of V1 and found V4.
+- **V1, the highest scores.** A macro-AUC above 0.50 does not exclude errors among the highest-scored claims (30 lowest and 10 highest of 100 claims wrong: AUC 0.75). The scope text of §1 says so, and §3.3 defines a small descriptive analysis before the run, computed after it.
+- **V2, the meaning of A-7(b).** The author's definition of 2026-11-30 has two parts, and this file did not say that H1 tests the first. §1 quotes it, and the expected-result text of §2 names both parts. "Answered in v0.2–v0.4" for reading (a) now states the three outcomes. Neither the designer's question to the author nor the material sent to the external model had mentioned this definition; the designer found it while checking the answer.
+- **V3, the estimator.** S-12 also reacts to two directly opposing reports without any rule. §2 holds the counts, §3.1 describes it, and the limitations block says that v0.6 does not separate the two kinds of conflict. The estimator does not change.
+- **V4, "rejection of H1".** The report would have printed "H1 is supported" next to "rejection of H1 may be expected". H1 is the claim, so the second phrase said the opposite of what it meant. The author's text of 2026-11-30 was right ("H0 rejected"); the phrase came in with the text of 2026-12-01. The printed texts now say "supported" or "H0 rejected", also in the H1 × T-2 table and in the limitations block; §3.2 explains the shorthand that stays elsewhere.
+- **Small corrections.** §2 said that the architecture orders correctness "for any assignment of degrees to sources". On toy data (the maximum over the reporters, eight sources) the reversed assignment gave an AUC of 0.31 to 0.47, so the text now says what the review showed. In §5, I-3 named T-2-L as if it isolated the 0.50 floor. The limitations block called the whole T-2 analysis in-sample, although the cross-fitted T-2 exists.
+- **Not followed.** The external model also proposed to drop "a meaningful finding" from the sentence for an unsupported H1. The designer advised against it and the author did not change it: at the smallest effect of the design (AUC 0.556) the simulated power at N = 30 was 1.000 (Wilson lower bound 0.9986), and the text already says that non-rejection alone does not show absence.
+- **The scope of the code:** `audit/v06/confirm/report.py` and `audit/v06/confirm/t2.py` (texts only), and the tests that compare them with this file: `tests/test_v06_confirm_report.py`, `tests/test_v06_confirm_t2.py`, `tests/test_v06_confirm_further.py`.
+- **The code of V1 to V4.** A new coder changed the five files named above and no other. In `report.py` and `t2.py` only strings changed. One heading that this file does not hold changed as well, for the reason given for the limitations block: "T-2 (secondary, in-sample, descriptive; never merged with H1)" is now "T-2 (secondary, descriptive; never merged with H1)". The console line of `gate/certify.py` that counts "H1 rejected" keeps the shorthand of §3.2.
+- **The tests.** Five new ones: the order of the printed paragraphs is that of this file; the H1 × T-2 table of this file has exactly the four rows of the code; each of the four combinations marks its own row; no complete report of outcomes 2, 3 and 4 speaks of H1 as rejected, and the search finds the old sentences. One existing assertion was narrowed: a report of outcome 2 must not name T-2-L, except in the limitations block, which now does.
+- **The designer's verification.** Ten reports of all outcomes with a printed scope or reading table were printed from hand-made fixtures with the code of `7a43e4c` and with the new code. They differ only in the approved lines, and every changed line stands in this file word by word, except the heading named above. The syntax trees of the two modules are equal apart from strings. The coder's eight mutants were all caught.
+- **The full test run:** 2026-12-22T06:12:31Z to 2026-12-22T06:23:43Z, six parallel copies of the working tree (sealed files as empty placeholders): 2933 tests, the number that `discover` counts (2928 before, and the 5 new ones), none failed, 5 skipped. The working tree also held the corrections of four public documents (`README.md`, `LIMITATIONS.md`, `REPORT_v0.4.md`, `REPORT_v0.5.md`), which the author approved separately and which are not part of this change; no test reads them. This record was added after the run.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
@@ -5353,6 +5422,7 @@ production function against itself, is not a verification. The boundary cases of
 | A38 | §3.3 | safety-wall sensitivity | `audit.v06.estimate.s12_closure` (reuse) and `confirm.masks.safety_wall(...)` (new) | training reports −f, class units → the excluded atoms (both polarities); recomputed AUCs | class facts with μ⁺ ≥ 0.7 only; the same mask in every arm; reported for the five arms L, S, E, IN and TRUE (2b-4) |
 | A39 | §3.3 | T-2 secondary | frozen `audit.v05.runner.arms.band_outcome`, `wilson_row`, `undefined_as_fails_row`, `flat_profile_probability`, `poisson_binomial`, `tail_at_least` (frozen); `confirm.t2.run(...)` (new wrapper: in-sample degrees on the whole `D_derive` at ω = 1, T-2-S with 20 permutations, the cross-fitted T-2) | → the T-2 rows and the reading table | the frozen functions are imported, never copied; H_min(N_d) as in §3.3; the reading table printed verbatim; T-2-S uses the frozen `audit/v05/runner/variants.py` permutation, unchanged, with a seeder that returns the table's `perm` seed for index 20 i + p (i the raw attempt index) and refuses any other role or index (2b-1); the cross-fitted T-2: four fold rows (HOLDS, FAILS, undefined, evaluable, the Wilson lower bound over defined world-folds with the frozen v0.5 level and formula), never pooled, no decision, each with the status "descriptive; not a T-2 decision; not compared with v0.5" (2b-2) |
 | A39b | §3.3 | structural reports | `confirm.structure.world_report(...)` (new; modelled on `audit.v06.structural.world_structure`) | → counts only | the allowlist of §3.3; after the run the aggregate correct and wrong counts |
+| A39c | §3.3 | the highest-scored claims (V1) | none in the run; a separate script after the run, outside the frozen files | the published run package → the four values per world, fold and component, and their summaries | not reported unless the script reproduces every published component AUC of arm L exactly |
 
 ### A.5 Fidelity controls (§6.1)
 

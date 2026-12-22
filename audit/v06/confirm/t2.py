@@ -54,12 +54,12 @@ __all__ = ["CROSS_FITTED_STATUS", "NO_ROW_PREFIX", "READING_FIXED_SENTENCE", "RE
 READING_FIXED_SENTENCE = "T-2 cannot change any result of H1 or H3, or its reading."
 # (H1, T-2, reading): the table of section 3.3, item 4, verbatim
 READING_ROWS = (
-    ("rejected", "holds", "Both within-component ordinal discrimination and non-deterioration by the band criterion are observed."),
-    ("rejected", "fails", "Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet "
-                          "the T-2 condition."),
-    ("not rejected", "holds", "Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination "
-                              "is not confirmed."),
-    ("not rejected", "fails", "Neither measurement met its own success condition."),
+    ("supported", "holds", "Both within-component ordinal discrimination and non-deterioration by the band criterion are observed."),
+    ("supported", "fails", "Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet "
+                           "the T-2 condition."),
+    ("not supported", "holds", "Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination "
+                               "is not confirmed."),
+    ("not supported", "fails", "Neither measurement met its own success condition."),
 )
 INSUFFICIENT = "insufficient worlds"
 CROSS_FITTED_STATUS = "descriptive; not a T-2 decision; not compared with v0.5"
@@ -245,7 +245,7 @@ def reading(h1, decision: str) -> tuple:
     reasons = ([NO_H1] if h1 is None else []) + ([NO_T2] if decision == INSUFFICIENT else [])
     if reasons:
         return ("none", reasons)
-    h1_key = "rejected" if h1.reject else "not rejected"
+    h1_key = "supported" if h1.reject else "not supported"
     t2_key = {"HOLDS": "holds", "not HOLDS": "fails"}.get(decision)
     for index, (a, b, _) in enumerate(READING_ROWS):
         if (a, b) == (h1_key, t2_key):
