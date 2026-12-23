@@ -398,6 +398,31 @@ class RepairRoundTests(unittest.TestCase):
             (folder / name).mkdir()
             self.five_failed(CHK.check_folder(folder, **DEFAULTS), name, k)
 
+    def test_a_listed_attempt_file_that_is_absent_has_a_failed_entry_and_five_failed_checks(self):
+        for k, gap in ((0, True), (2, True), (4, False)):  # a generation failure too; in the middle and as the last one
+            name = f"attempt_{k:02d}.json"
+            report = check({n: d for n, d in self.files.items() if n != name})  # the manifest still lists it
+            expected = [("manifest", name, None)] + [(c, name, k) for c in CHK.ATTEMPT_CHECKS]
+            expected += [("attempt_files", "attempt_NN.json", None)] if gap else []
+            self.assertEqual(bad(report), sorted(expected), name)
+            self.assertEqual({c["reason"] for c in report["checks"] if c["attempt"] == k},
+                             {"the status of the attempt file cannot be read: listed in the manifest but absent"}, name)
+            self.assertEqual([f for f in report["fields"] if not f["passed"]], [{"file": name, "passed": False, "problems": ["the file is missing"]}])
+            attempts = [f["file"] for f in report["fields"] if f["file"].startswith("attempt_")]
+            self.assertEqual(attempts, [f"attempt_{j:02d}.json" for j in range(5)], name)  # one entry each, in order
+
+    def test_only_an_attempt_file_that_the_manifest_lists_is_taken_for_absent(self):
+        files = with_manifest({n: d for n, d in self.files.items() if n != "attempt_04.json"})  # neither listed nor there
+        report = check(files)
+        self.assertEqual((bad(report), self.failed_fields(report)), ([], []))
+        manifest = reload_json(files, "MANIFEST.json")
+        long = "attempt_" + "1" * 5000 + ".json"  # no file can have this name, and its index cannot be read as an integer
+        manifest["files"].update({long: "0" * 64, "attempt_05.json\n": "0" * 64, "other.json": "0" * 64})
+        report = check({**files, "MANIFEST.json": dump(manifest)})
+        self.assertEqual(bad(report), sorted([("manifest", n, None) for n in (long, "attempt_05.json\n", "other.json")]))
+        self.assertEqual(self.failed_fields(report), [])
+        CHK.report_bytes(report)
+
     def test_a_known_status_without_data_has_no_checks(self):
         report = check(self.files)
         statuses = {k: reload_json(self.files, f"attempt_{k:02d}.json")["stage_status"] for k in range(5)}

@@ -26,9 +26,8 @@ run's own numbers.
   in `NOTES.md`.
 - **Your own code.** Write it yourself. Do not import `tesaron`, `audit` or any other code of the project, and do not read any
   file outside your task folder.
-- **Python with the standard library only:** `fractions`, `math`, `json`, `hashlib`, `itertools`, `functools`, `collections`,
-  and for file access, text parsing and the command line `os`, `pathlib`, `glob`, `re` and `sys`. No NumPy, no `random`, no
-  `statistics`, no `decimal`, no third-party package.
+- **Python with the standard library only.** Every module of it is allowed except `random`, `statistics` and `decimal`. No
+  NumPy, no third-party package.
 
 ## 2. The trust boundary
 
@@ -208,7 +207,7 @@ their positions 0, 1, … in this order are the **selection order**.
   each of the four statuses.
 - `stop_rule_holds` is true iff either the n_required-th eligible attempt is the last attempt file, or fewer than `n_required`
   attempts are eligible and `n_attempts` = `max_attempts`.
-- **Outcome:** with `n_required` selected worlds: `"supported"` if the decision of section 7.3 rejects, else `"not_supported"`;
+- **Outcome:** with `n_required` selected worlds: `"supported"` if the decision of section 8.3 rejects, else `"not_supported"`;
   with fewer: `"not_enough_eligible_worlds"`. (PRR never sees an invalid run.)
 
 ## 7. Step 2: the learned arm L of a selected world (every fold)

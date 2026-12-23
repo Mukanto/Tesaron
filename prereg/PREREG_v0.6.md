@@ -620,8 +620,8 @@ block's heading.
    report prints: "The bootstrap lower bound and the bootstrap discordance statement are withdrawn: the post-run
    recomputation confirmed a disagreement in the bootstrap computation (⟨path⟩) (§6.1). The H1 verdict does not depend on the
    bootstrap and stands." (After notice 1, its last sentence is left out.) If block 5 is withdrawn because of an H1 field
-   (the mean, the variance, the critical value or the decision), notice 2 is printed for it instead, and ⟨b⟩ goes with the
-   verdict sentence.
+   (any whose list contains it), notice 2 is printed for it instead, and ⟨b⟩ goes with the verdict sentence. If
+   `BOOTSTRAP.json` is a verified input failure, notice 4 is printed for blocks 5 and 7 and this notice is not.
 4. **An input failure:** "The post-run recomputation found a defect in the run's own inputs: ⟨check⟩ in ⟨file⟩ (§6.1).
    ⟨The withdrawn items⟩ are withdrawn."
 5. **An incomplete PRR:** "Not independently recomputed after the run. The post-run recomputation could not be completed by
@@ -632,6 +632,8 @@ block's heading.
    gives the run's value; nothing is withdrawn."; "A direct computation from the agreed inputs does not give the run's
    value.", with notices 1 to 3 for the blocks of the field; "It could not be settled. Nothing is withdrawn on this ground,
    and this report is not a final report."
+7. **A contradiction in the run's own results:** "The run's own results contradict each other: ⟨identity⟩ (§6.1). Nothing
+   is withdrawn on this ground, and this report is not a final report."
 
 ⟨path⟩ in a notice is the first confirmed field that has the notice's block in its list, H1 fields before descriptive ones,
 in the order of the schema.
@@ -728,12 +730,17 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     is a disagreement.
   - **Forms (K4).** An agent's value in another form than the one fixed under "Numbers" is an error of form, like any
     other that the schema refuses, and the result does not validate: a fraction not in lowest terms, a decimal that is
-    not the `repr` of its double, a count written as 30.0. It is never a disagreement about a number that is right.
+    not the `repr` of its double, a count written as 30.0. It is never a disagreement about a number that is right. The
+    second agent is not started again, so the script puts an error of form in its result right and notes it, and the
+    result counts.
   - **What the comparison rests on (K4).** The script compares only the run's `RESULTS.json` whose SHA-256 is its entry
     in the run manifest (§8 step 12), and refuses any other file. It uses a report of `check_inputs.py`, or an agent's
     `INPUT_CHECKS.json`, only if the report is about the inputs that this `RESULTS.json` names and holds an entry for
     every file and every check. A report that fails this is no evidence: no failure is claimed from it, and the input
-    check is not complete until a valid report exists.
+    check is not complete until a valid report exists. Before an agent starts and after it has finished, the Independent
+    session checks every file of its `inputs/` against the run's: `F3_INPUTS/MANIFEST.json` by its hash in the run
+    manifest, the others by that file. No agent is started on other inputs; a difference found afterwards goes to the
+    author before anything is compared.
   - **A contradiction in the run's own results (K4).** Two equal files prove nothing if both contradict themselves. The
     script therefore checks a fixed list of identities in the run's file (§9, the repair round). If one fails, it
     withdraws nothing by itself, the comparison is not complete, the author is told, and the report is not final. The
@@ -758,16 +765,17 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     - **A field disagreement** sends the task to a second fresh agent with the same instructions and the same inputs (as
       PREREG_v0.5 §6.1, in both classes). If the second agent agrees with the run on the disagreeing field, the first agent
       erred and nothing is withdrawn. Otherwise, whether it agrees with the first agent, with neither, or gives no result, the
-      disagreement is confirmed. A confirmed disagreement withdraws every block listed for the field (Q-A1 (a)): an H1 field
-      withdraws the verdict (in outcome 2, the outcome sentence and the count lines, and only for a field of the attempts or
-      the selection) and the descriptive blocks computed from the same values, while the blocks that do not depend on it
+      disagreement is confirmed. Each disagreement is judged in its own respect only: the value, the type, the length of
+      a list, or the presence of a field. A confirmed disagreement withdraws every block listed for the field (Q-A1 (a)): an
+      H1 field withdraws the verdict (in outcome 2, the outcome sentence and the count lines, and only for a field of the
+      attempts or the selection) and the descriptive blocks computed from the same values, while the blocks that do not depend on it
       stand. The asymmetry holds: a descriptive field never
       withdraws the verdict (P5). A confirmed disagreement in the bootstrap lower bound or the discordance withdraws the bound
       in the verdict sentence and block 5, and the verdict stands; one in E, S, H3 or H2 withdraws the block that prints it.
     - **An objection of the second agent (author, 2026-12-22, 3 (a)).** The second agent recomputes everything, so it
-      can differ from the run in a field where the first agent agrees with the run. The script lists every such field
-      with its blocks. Nothing is withdrawn for it by itself, and no third agent is started. The Independent session
-      settles the objections by this rule, fixed here:
+      can differ from the run where the first agent agrees with it, or in another respect. The script lists every
+      difference of the second agent that is not a confirmed disagreement, with its blocks. Nothing is withdrawn for it
+      by itself, and no third agent is started. The Independent session settles the objections by this rule, fixed here:
       1. they are taken in the order of the computation (instructions, sections 6 to 13);
       2. each is computed directly from the values and input files that define it, as settled so far, with the formula
          of the instructions, by a short program that is published (p within its tolerance);
@@ -803,7 +811,7 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     >   NOTES.md go directly into it. Put your own code in output\code\ and scratch files in output\scratch\. Write nothing
     >   else.
     > - Running code: only with ⟨interpreter⟩ -B, with PYTHONDONTWRITEBYTECODE=1. Give the full path each time. Standard
-    >   library only, as listed in section 1 of the instructions; other packages are installed on this machine and must not be
+    >   library only, as section 1 of the instructions says; other packages are installed on this machine and must not be
     >   imported.
     > - Read and write only inside the task folder, except for that interpreter. No network, no git, no other agents, no search
     >   in earlier material.
@@ -1823,8 +1831,10 @@ derived from these numbers. The binomial model assumes independent attempts with
 13. **Post-run recomputation and the blind post-run audit** in the Independent session (§6.1). This is the run-specific
     PRR; the report of step 14 is designated final and approved only after it is completed (§6.1). Its order (K4):
     1. the Independent session takes the SHA-256 of `RESULTS.json` and of `F3_INPUTS/MANIFEST.json` from the run
-       manifest whose hash it received (step 12);
-    2. the PRR agent, with the starting message of §6.1; its transcript and its `NOTES.md` are read;
+       manifest whose hash it received (step 12), and checks the run's `F3_INPUTS/` and the agent's copy against them
+       (§6.1);
+    2. the PRR agent, with the starting message of §6.1; its inputs are checked again (§6.1), and its transcript and its
+       `NOTES.md` are read;
     3. `check_inputs.py` on the run's `F3_INPUTS/`, and once more if it reports a failure;
     4. `compare.py` with the hash of 1; then, only for a disagreement, the resolution agent and `compare.py` again with
        its folder;
@@ -3436,23 +3446,29 @@ derived from these numbers. The binomial model assumes independent attempts with
       manifest. The script refuses (exit status 3, no report) a run file that is missing, cannot be read, does not
       validate or has another hash.
     - **Forms.** After the schema, an agent's `PRR_RESULT.json` and the run's file are checked for the forms of §6.1:
-      every fraction in lowest terms, every double equal to the `repr` of its value, every count a JSON integer. An
-      error makes the document not valid. A p outside [0, 1] stays a disagreement, if the schema accepts its form.
+      every fraction in lowest terms, every double equal to the `repr` of its value (only `h1.crit` is written as its
+      `float.hex`, which the schema fixes), every count a JSON integer. An error makes the document not valid. In the
+      resolution agent's result alone, a string that the schema declares a fraction or a double and that reads as a number
+      is written in the right form (a fraction in lowest terms, also a zero such as "0/5"; a double as its `repr`), and a
+      whole JSON number as an integer; if the document then validates, it counts, and the report lists what was put right.
+      A p outside [0, 1] stays a disagreement, if the schema accepts its form.
     - **The blocks.** If the run's outcome is outcome 2, a node's `x-prr-blocks-outcome-2` is used where it exists, else
       `x-prr-blocks`. The class follows from the list that is used.
-    - **Objections.** With a complete resolution agent, every path where it differs from the run is listed as an
-      objection, with the three values, the blocks and the class, unless the PRR differs from the run at the same path or
-      at one above it (there the resolution already compares the whole value). A list whose length the second agent
-      disputes is therefore listed, also when the PRR differs in one of its elements. An objection withdraws nothing.
-      `pending` then holds "objection".
+    - **Resolution and objections.** With a complete resolution agent, each disagreement of the PRR is judged in its own
+      respect: for a list of another length only the length; for another type only the type, and the value too if the
+      run's is a single value; for a missing field its presence and its type, and the value too if it is a single value.
+      Every other difference of the resolution agent from the run, at every path that is not a confirmed disagreement,
+      is an objection, with the three values, the blocks and the class. An objection withdraws nothing. `pending` then
+      holds "objection". So a disagreement withdraws a block only if the resolution agent, too, differs from the run in
+      a field of that block or gives no value for it.
     - **Input check reports.** A report counts only if its `manifest_sha256` is the `inputs_manifest_sha256` of the
       run's file and it is complete: `fields` has exactly one entry for `MANIFEST.json`, for `RUN.json` and for every
-      attempt file of the PRR's `attempts` (others may follow); `checks` has `manifest`, `attempt_files` and
-      `bootstrap`, and the five checks for every attempt that the PRR lists as eligible or ineligible. For
+      attempt file of the `attempts` in the run's file (others may follow); `checks` has `manifest`, `attempt_files` and
+      `bootstrap`, and the five checks for every attempt that the run's file lists as eligible or ineligible. For
       `BOOTSTRAP.json` the report states in `bootstrap_present` (true or false) whether the folder holds the file; `fields`
       has exactly one entry for it if true and none if false, else the report is not complete. The rule of question 3
       rests on this statement. A report that does not count is recorded with the reason, gives no failure and
-      leaves the input check incomplete. With no complete PRR, or one about other inputs, only the hash is judged.
+      leaves the input check incomplete. An error of an agent in its own list of attempts does not touch this measure.
     - **An agent's `INPUT_CHECKS.json`** counts only if its `manifest_sha256` is that of the agent's own result and that
       of the run's file, and it is complete in the same sense. Otherwise it is recorded as "foreign" or "incomplete", with
       the consequences of an invalid record.
@@ -3477,8 +3493,8 @@ derived from these numbers. The binomial model assumes independent attempts with
     - the field check looks at every value at every depth: a rule's id is a string, and no class unit names a relation
       atom or an atom twice. A class unit outside the vocabulary is no failure (instructions, section 5.1);
     - a malformed value never stops the tool: a check that it makes impossible is a failed check with the reason. An
-      attempt file whose status cannot be read (no regular file, no JSON, no object, an unknown `stage_status`) fails its
-      five checks.
+      attempt file whose status cannot be read (listed but absent, no regular file, no JSON, no object, an unknown
+      `stage_status`) has a failed entry in `fields` and fails its five checks.
   - **`ttest.py`:** `t_cdf` uses the complementary form for |t| ≤ 1 and t² ≤ df: with y = t²/(df + t²), ½ ± ½·I_y(½,
     df/2). For every other t the code stays as it is. `t_crit_95(29)` keeps its value bit for bit, and p for df = 29 is
     within 10⁻¹⁴ of a reference computed with at least 40 digits, on a fixed grid from |t| = 10⁻¹² to 6, both signs. The
@@ -3491,6 +3507,14 @@ derived from these numbers. The binomial model assumes independent attempts with
     stay on record; they are repeated because the material changed (C3), not because of their result.
   - **The stop rule (author, 2026-12-22).** After this round a further one is opened only for a defect through which a
     wrong number passes or a right one is withdrawn. Any other finding is recorded as a limitation.
+  - **The last repairs, after the check of the changed places (author, 2026-12-22).** That check found one such defect and
+    two more that need wrong files (§10). The bullets above state the repaired rules. Changed: `INSTRUCTIONS_F3.md`,
+    `compare.py`, `check_inputs.py`, `tests/test_v06_prr_b_compare.py` and `tests/test_v06_prr_b_check_inputs.py`, with
+    `tests/test_v06_prr_c_rehearsal.py` only as far as these require; a need to change another file stops the work and
+    goes to the author. A test with random pairs of damaged results of both agents shows the last sentence of
+    "Resolution and objections", and that no difference of the second agent stays unlisted. Afterwards: the full test run,
+    the commit, the packages and both rehearsals again (C3), and a confirmation by the reviewer of that check, for its own
+    findings only. The next review is that of §8 step 6.
 
 ## 10. Changes, drafts and repairs
 
@@ -5614,6 +5638,46 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The designer's check.** Every change of the code was read. A program written from the text before the code was seen holds the examples of K4 and of the external model and the changed copies of both plans, on the packages of 2026-12-22: 105 checks, all as expected. The checker's reports on the two sound packages equal the old ones except for the format name and the new statement `bootstrap_present`. Both comparisons stay without a disagreement and without a contradiction. The coder's 43 mutants were all caught.
 - **Tests.** The full run on the final code, in six separate copies: 3,046 tests, none failed, 6 skipped (one more than before: a test that needs the right to create a link). This record was added after that run; the modules that name this file were run again with it before the commit. The earlier run on the first version of this code had one failure, the test of the driver that the second conflict explains (3,034 tests). No other earlier expectation changed except those that follow from the approved rules.
 - **Not done yet, each with the author's approval:** the two packages again, the two rehearsals with new agents, the check of the changed places.
+
+### The commit of the repair round (2026-12-22, recorded afterwards)
+
+- **The author's approval:** "Önerilerine katılıyorum" (I agree with your proposals), to the record above, the two short additions and one local commit of 13 files.
+- **The commit:** `68336cfb3a7669c33e25d8e96ce645261b8ef41a`, parent `c4e5c9ee6e0fcbcd54638ff0a3682a7151924eb4`: 13 files. Not pushed. Before it the 60 modules that name this file ran again with the record: 1,867 tests, none failed, 5 skipped. After it the tree was clean and the 517 frozen entries were unchanged.
+
+### Part 3c-2, C: both rehearsals again after the repair round (2026-12-22)
+
+- **The author's approval:** "Paketlerin üretimini ve iki prova ajanını zincir olarak onaylıyorum" (I approve the production of the packages and the two rehearsal agents as a chain). They were repeated because the material had changed (C3), not because of a result.
+- **The production** from `68336cf`: each package twice, both pairs byte-identical. Against the first production the inputs are the same. The one changed result is `h1.p` of the large package, by 8·10⁻¹⁶: the repaired formula.
+- **The agents:** two new opus agents of the Independent session, first `a9a7280e55242e046` (the small rehearsal), then `a1207c7325f4f13d0` (the large one).
+- **The result: both are successful by the six conditions of §9.** All 74,634 values of the small one and all 151,490 of the large one are equal, p bit for bit. The input checks (83 and 158) all pass, on the tool's side and on the agents'. On the changed copies `compare.py` lists exactly the two changed values and the one contradiction that follows from them.
+- **A deviation without effect:** the agent of the large rehearsal used the standard module `copy`, which section 1 of the instructions did not list, in a test script only.
+- **An error of the designer:** the first script that compared the small rehearsal had two slips of writing. It was repaired and run again; its first output is kept.
+
+### The check of the changed places (2026-12-22)
+
+- **The author's approval:** "Dar denetimin görev metnini ve başlatılmasını onaylıyorum" (I approve the task text of the narrow check and its start).
+- **The task:** one new opus agent of the Independent session (`a0472d12029182079`), with the diff of the repair round, the texts, the code, the tests and both rehearsals. The passages of this section that name flaws found by others were left out of its copy, and the task said so. It wrote its own list of expectations before it opened the code.
+- **Its verdict: accept with repairs.** One finding of class A (a wrong number passes or a right one is withdrawn), two of class B (the same, but only with wrong files), eight of class C. It found no path on which a wrong number passes unnoticed. p, the critical value, the block lists and the refusals are as the text demands, and both rehearsals meet the six conditions.
+- **A-1.** The first agent has a list of another length (for example one selected world too few). The second agent has the run's length and errs in one unrelated descriptive value inside the list. The script compared the whole list, said "confirmed" and withdrew every block and a right verdict.
+- **B-1, B-2.** An agent whose copy of the inputs lacks a file, or that worked on other inputs, was read as evidence about the run.
+- **C.** A wrong section number that was left in the instructions (7.3 for 8.3); an error in the first agent's own list of attempts made a sound input report unusable; an error of form of the second agent counted as a confirmation; two gaps in the printed notices; the list of modules, which again was not followed; a hash that was taken and not used; an attempt file that is listed but absent.
+- **The designer reproduced** A-1, B-1, B-2 and every finding of class C that concerns the code. All references to sections in the instructions were read: 7.3 was the only wrong one.
+- **The designer's mistake.** The external model had shown the core of A-1 in its opinion on K4 (above, "Not followed": the list whose length the second agent confirms). The designer rejected it because the behaviour matched the approved rule. The rule itself was at fault. The author: "Onaylı kurallarda mutlaka hatalar yapmışızdır. Bu konuda çok katı olmana gerek yok" (we have certainly made mistakes in approved rules; you need not be very strict about this).
+- **The findings of the external model that were not followed were read again.** One more is taken: the tolerance of p is now the exact 10⁻¹², as P1 says. Two stay as they are:
+  - its split of block 5: the bound is printed in the verdict sentence only, and it stays in `RESULTS.json` if that sentence is withdrawn;
+  - the phrase "a meaningful finding" for an unsupported H1 (V1 to V4, above).
+
+### The last repairs (2026-12-22)
+
+- **The author's approval:** "(a), son onarımın metnini ve kodlamasını onaylıyorum" ((a), I approve the text and the coding of the last repairs). Not chosen: (b), to record the findings as limitations.
+- **Added by the designer after the approval,** shown to the author before the commit: `h1.crit` is the one double that is not written as its `repr`; a missing field is judged by its type too (§9); which strings are put right in the second agent's result (§9: those that read as a number, a zero such as "0/5" included); the exact tolerance of p in the code.
+- **A second mistake of the designer, found before the commit.** The first version of that addition put a result right only if the schema accepted it. A right zero written "0/5", which the schema refuses, would then have confirmed the first agent's error and withdrawn a right verdict. The approved wording was wider, and the text follows it again.
+- **The code.** A new coder changed `compare.py`, `check_inputs.py` and their two test files, and no other file; `tests/test_v06_prr_c_rehearsal.py` did not have to change. Beside the approved rules it closed three small gaps of the tools: a position was read through a text as if it were a list; a very long name in a manifest would have stopped the checker; a fraction written with a decimal exponent above 10,000 is not read, because it would never end. The report's format is now "tesaron-v0.6-prr-compare-4". The checker's report on a sound folder is unchanged.
+- **Expectations of earlier tests that changed,** each because the text changed: a difference inside a list whose length only was disputed is now an objection; without a complete PRR a report must be complete too; "2/4" and "0/5" no longer make the second agent's result unusable.
+- **The designer's check.** Every change was read. Programs written from the text before the code was seen: the 105 checks of the repair round again, 30 more for these repairs, and 799 random pairs of damaged results on the two packages; all as expected. The random test of the suite computes its expectation by a walk of its own. The coder's 47 mutants were all caught.
+- **Tests.** The full run on the final code, in six separate copies: 2026-12-22T20:21:59Z to 2026-12-22T20:39:23Z, 3,068 tests, the number that `discover` counts (3,046 before), none failed, 6 skipped. This record was added after that run; the modules that name this file were run again with it before the commit.
+- **Known and kept.** If the second agent gives no usable result at all, the first agent's disagreement counts as confirmed (§6.1, the author's decision of 2026-12-22 and the rule of v0.5). This can withdraw a right number. It is a convention on the cautious side: the report then says less, never something wrong.
+- **Not done yet, each with the author's approval:** the commit, the two packages again, the two rehearsals with new agents, the confirmation by the reviewer for its own findings.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 

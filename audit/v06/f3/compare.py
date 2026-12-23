@@ -27,7 +27,18 @@ registry that holds only the schema and has no retrieval (a non-local `$ref` fai
 (zero "0/1"), every value it declares a binary64 value is the `repr` of its double ("inf" and "-inf" only where the schema allows them), and no JSON number is a
 float at any depth. An error of form has the shape of a schema error and makes the document not valid. A p outside [0, 1] is no error of form. An agent is
 complete iff its `PRR_RESULT.json` is present, is JSON and validates; otherwise it is INCOMPLETE (Q-A2): never a disagreement. The same definition holds for
-both roles. `INPUT_CHECKS.json` is a separate audit record (see "Input failures").
+both roles, with the one exception of the next paragraph. `INPUT_CHECKS.json` is a separate audit record (see "Input failures").
+
+Forms of the second agent. In the `PRR_RESULT.json` of the resolution agent alone, a document that is not valid as it is given has its forms put right: a string
+where the schema declares a fraction or a binary64 value, that reads as a number (`Fraction` for a fraction, `float` for a binary64 value) and is not in the
+right form, is written in the right form (a fraction in lowest terms, so also a zero such as "0/5" or "0"; a binary64 value as the `repr` of its double), and a
+whole JSON number that was read as a float, such as 30.0, as an integer (only below 2^53 in size, where the number read is exact). The document is then
+validated again in the same way, and if it is valid it counts as the agent's result. Nothing else is changed: a JSON number where a string is declared, a
+missing or an extra field and every other error of the schema remain, and the document then gives no result. A number is never changed (for a binary64 value the
+number is its double); a text that reads as another number than the one meant is simply another value. A text for a fraction with a decimal exponent above 10000
+in size is not read. The record keeps the SHA-256 of the file as it was given and gets `forms_put_right` (`path`, `given`, `written`; the first 50 by path) and
+`forms_put_right_count` (all of them). No document stops this step, whatever it holds. An error of form of a PRR attempt leaves it incomplete, and one of the
+run's file refuses it.
 
 The two roles (section 6.1). The PRR attempts (`--prr-attempt`, one to three, in the order they were started) are the PRR agent and the new agents tried only
 because an earlier one could not complete; the first complete attempt is the PRR, the independent computation the comparison rests on. An attempt listed after a
@@ -39,38 +50,46 @@ no report.
 
 Comparison (P1): every field exactly, at every depth: the same keys, the same list lengths, the same JSON types (a boolean is not an integer), the same strings
 and integers. The one exception is `h1.p`: both values must be finite binary64 strings in [0, 1] in the form of the schema's `probability` (never NaN, never an
-infinity), and |p_run - p_PRR| <= 1e-12 as an absolute difference, evaluated exactly on the two doubles against the double 1e-12 (never relative). A missing, an
-extra or a wrong-typed field is a disagreement.
+infinity), and |p_run - p_PRR| <= 10^-12 as an absolute difference, evaluated exactly on the two doubles against the exact number 10^-12 (never relative). A
+missing, an extra or a wrong-typed field is a disagreement.
 
 Classes and blocks. Each path takes the `x-prr-blocks` of the nearest annotated schema node; in a run whose outcome is "not_enough_eligible_worlds" a node's
 `x-prr-blocks-outcome-2` replaces it. The outcome is the one of the run's file. The field is of class H1 iff "V" is in that list, descriptive otherwise.
 
 Resolution (`resolve`, the one place of the rule). For every disagreement of the PRR: with no resolution agent it is `pending` (neither resolved nor confirmed;
 nothing is withdrawn for it, and the blocks it would withdraw are listed as `pending_blocks`); with a resolution agent that is not complete it is `confirmed`;
-with a complete one that agrees with the run on the field it is `first_agent_erred` (nothing withdrawn); otherwise `confirmed`. Only `confirmed` withdraws.
-Every disagreement stays in the report whatever the resolution. The field is the list: a list whose length the resolution agent shares with the run but not its
-content is not agreed. A descriptive field never withdraws the verdict (asserted). `first_confirmed_paths` names, for every block that a confirmed disagreement
-withdraws, the first confirmed field that has the block in its list: H1 fields before descriptive ones, then the root properties in the order of the schema's
-`required` list, then list positions as numbers and names by code point.
+with a complete one that agrees with the run on the disagreement it is `first_agent_erred` (nothing withdrawn); otherwise `confirmed`. Only `confirmed`
+withdraws. Every disagreement stays in the report whatever the resolution. Each disagreement is judged in its own respect only (`_agrees`). For a list of
+another length only the length: the resolution agent has a list there, of the run's length, whatever its elements are. For another type the type: it has the
+run's JSON type there, and, if the run has a single value there (no object and no list), also that value. For a field that only one side has, its presence, the
+same as in the run; a field that the run has is agreed only with the run's JSON type, and, if it is a single value, also with that value. For another value the
+run's type and value (`h1.p` within its tolerance). A path that the run has and the resolution agent's document does not (below a shorter list, for example) is
+not agreed. So a disagreement withdraws a block only if the resolution agent, too, differs from the run at that path, or gives no value there. A descriptive
+field never withdraws the verdict (asserted). `first_confirmed_paths` names, for every block that a confirmed disagreement withdraws, the first confirmed field
+that has the block in its list: H1 fields before descriptive ones, then the root properties in the order of the schema's `required` list, then list positions as
+numbers and names by code point.
 
-Objections (only with a complete resolution agent). The run is compared with its document in the same way. Every path where it differs is listed in
-`objections`, unless the PRR differs from the run at the same path or at one above it (there the resolution already compares the whole value): a list whose
-length the resolution agent disputes is therefore listed, also when the PRR differs in one of its elements. Each entry has the path, the class, the blocks, the
-kind ("missing_in_resolution_agent" and "extra_in_resolution_agent" for a field that only one side has) and the three values (of the run, the PRR and the
-resolution agent); `objection_blocks` lists the blocks concerned. An objection withdraws nothing and starts no agent; it makes the status `pending`
-("objection").
+Objections (only with a complete resolution agent). The run is compared with its document in the same way. Every difference at a path that is not a CONFIRMED
+disagreement of the PRR (the same path) is listed in `objections`; a disagreement above or below it does not matter. So a path where the PRR differs too, but
+where the resolution is `first_agent_erred`, is listed if the resolution agent differs there in another respect, and so is every difference of the resolution
+agent inside a list or an object whose length or type only was disputed. Each entry has the path, the class, the blocks, the kind
+("missing_in_resolution_agent" and "extra_in_resolution_agent" for a field that only one side has) and the three values (of the run, the PRR and the resolution
+agent; for the kind "length" the three lengths); a value is null where that side does not have the field, and the PRR's length is null where the PRR has no list
+there. `objection_blocks` lists the blocks concerned. An objection withdraws nothing and starts no agent; it makes the status `pending` ("objection"). Every
+difference between the run and a complete resolution agent is therefore in the report, as a confirmed disagreement at its path or as an objection.
 
 Which reports count (`report_problem`, the one place of the rule). A report counts only if its `manifest_sha256` is the `inputs_manifest_sha256` of the run's
-file and it is complete for the attempts of the PRR's document: `fields` has exactly one entry for `MANIFEST.json`, for `RUN.json` and for every attempt file
+file and it is complete for the `attempts` of the run's file: `fields` has exactly one entry for `MANIFEST.json`, for `RUN.json` and for every attempt file
 (others may follow); the report states in `bootstrap_present` whether the folder holds `BOOTSTRAP.json`, and `fields` has exactly one entry for that file if
-true and none if false; `checks` has `manifest`, `attempt_files` and `bootstrap` and, for every attempt that the document lists as eligible or ineligible,
+true and none if false; `checks` has `manifest`, `attempt_files` and `bootstrap` and, for every attempt that the run's file lists as eligible or ineligible,
 `split_permutation`, `reports`, `truth`, `rules` and `sources`; every required (check, attempt) pair has at least one entry, and a pair with a passed entry has
-exactly one. With no complete PRR, or one about other inputs than the run's, only the hash is judged. A first report that does not count gives no failure of any
-kind, neither it nor the repeat; the presence of `BOOTSTRAP.json` is `undetermined`, the input check is not complete, and the reason stands in
-`completeness.reasons` and `checker_reports`. A repeat that does not count is no valid repeat. An agent's `INPUT_CHECKS.json` counts only if it is valid, its
-`manifest_sha256` is both that of the agent's own result and that of the run's file ("foreign" otherwise) and it is complete for the attempts of that result
-("incomplete" otherwise). A record that is missing, invalid, foreign or incomplete is noted (`input_failures.agent_check_records`), never makes the agent
-incomplete, never opens another attempt, never removes a disagreement and is no input failure by itself; that agent has then reported no input failure.
+exactly one. What an agent lists as its attempts does not change this measure, with no complete PRR or one about other inputs either. A first report that does
+not count gives no failure of any kind, neither it nor the repeat; the presence of `BOOTSTRAP.json` is `undetermined`, the input check is not complete, and the
+reason stands in `completeness.reasons` and `checker_reports`. A repeat that does not count is no valid repeat. An agent's `INPUT_CHECKS.json` counts only if it
+is valid, its `manifest_sha256` is both that of the agent's own result and that of the run's file ("foreign" otherwise) and it is complete in the same sense,
+for the `attempts` of the run's file ("incomplete" otherwise). A record that is missing, invalid, foreign or incomplete is noted
+(`input_failures.agent_check_records`), never makes the agent incomplete, never opens another attempt, never removes a disagreement and is no input failure by
+itself; that agent has then reported no input failure.
 
 Input failures (a section apart from the computation). (1) The section 3.6 checks that a complete agent (PRR or resolution agent) reported as failed in a record
 that counts and that failed again in the first report are confirmed (`confirmed_by` "input_check_report"); the others are unconfirmed. "Again" is the same
@@ -144,9 +163,9 @@ HERE = Path(__file__).resolve().parent
 EXIT_OK, EXIT_WITHDRAWN, EXIT_USAGE, EXIT_REFUSED, EXIT_INCOMPLETE, EXIT_PENDING = 0, 1, 2, 3, 4, 5
 MAX_PRR_ATTEMPTS = 3
 P_PATH = ("h1", "p")
-P_TOLERANCE = Fraction(1e-12)  # the double 1e-12, taken exactly
+P_TOLERANCE = Fraction(1, 10**12)  # the exact number 10^-12
 PROBABILITY = re.compile(r"^((0|[1-9][0-9]*)\.[0-9]+|[1-9](\.[0-9]+)?e-[0-9]+)$")  # the schema's `probability`
-REPORT_FORMAT = "tesaron-v0.6-prr-compare-3"
+REPORT_FORMAT = "tesaron-v0.6-prr-compare-4"
 CHECKER_FORMAT = "tesaron-v0.6-prr-input-checker-2"
 MAX_ERRORS = 50
 VALUE_LIMIT = 2000  # a value of the report is cut only above this many characters
@@ -160,6 +179,8 @@ _DOUBLE_DEFINITIONS = ("doublePositive", "tDouble", "probability")
 _FRACTION = re.compile(r"0/1|-?[1-9][0-9]*/[1-9][0-9]*")
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 _ATTEMPT_FILE = re.compile(r"^attempt_[0-9]{2,}\.json$")
+_EXPONENT = re.compile(r"[eE][-+]?(\d+(?:_\d+)*)")
+_MAX_EXPONENT = 10000  # a text of a fraction with a larger decimal exponent is not read: its integers would have that many digits
 _LOCK_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s]+)((?:\s+--hash=sha256:[0-9a-f]{64})+)$")
 
 
@@ -270,18 +291,24 @@ def _path_text(tokens) -> str:
     return out
 
 
-def validate_document(schema: dict, definition: str, instance) -> dict:
-    """{"valid": bool, "count": n, "errors": [{"path", "message"}, ...first MAX_ERRORS]}: `instance` against `definitions/<definition>` of the local schema, with
-    a registry that holds nothing else and fetches nothing. A reference that cannot be resolved is one error, never a retrieval."""
+def _schema_errors(schema: dict, definition: str, instance) -> list:
+    """The errors [(path, message)], sorted, of `instance` against `definitions/<definition>` of the local schema alone (no forms), with a registry that holds
+    nothing else and fetches nothing. A reference that cannot be resolved is one error, never a retrieval."""
     from jsonschema import Draft7Validator
     from referencing import Registry
 
     wrapper = {"$schema": schema.get("$schema"), "definitions": schema["definitions"], "$ref": f"#/definitions/{definition}"}
     try:
         validator = Draft7Validator(wrapper, registry=Registry())
-        errors = sorted(((_path_text(list(e.absolute_path)), e.message[:160]) for e in validator.iter_errors(instance)))
+        return sorted(((_path_text(list(e.absolute_path)), e.message[:160]) for e in validator.iter_errors(instance)))
     except Exception as exc:  # noqa: BLE001  an unresolvable reference or any validator failure: the document is not shown valid
-        return {"valid": False, "count": 1, "errors": [{"path": "$", "message": f"validation failed: {type(exc).__name__}"}]}
+        return [("$", f"validation failed: {type(exc).__name__}")]
+
+
+def validate_document(schema: dict, definition: str, instance) -> dict:
+    """{"valid": bool, "count": n, "errors": [{"path", "message"}, ...first MAX_ERRORS]}: `instance` against the schema (`_schema_errors`) and, for a
+    `prr_result_file` that the schema accepts, against the forms (`form_errors`)."""
+    errors = _schema_errors(schema, definition, instance)
     if not errors and definition == "prr_result_file":
         errors = [(e["path"], e["message"]) for e in form_errors(schema, definition, instance)]
     return {"valid": not errors, "count": len(errors), "errors": [{"path": p, "message": m} for p, m in errors[:MAX_ERRORS]]}
@@ -306,31 +333,56 @@ def _double_form(text: str) -> bool:
         return False
 
 
-def form_errors(schema: dict, definition: str, instance) -> list:
-    """[{"path", "message"}] of the forms of PREREG section 6.1 ("Numbers", "Forms") in a document that the schema accepts. What a value must look like is taken
-    from the schema's definition that declares it, never from the look of the string (a validity reason or a name may look like a number): a fraction in lowest
-    terms with the zero "0/1"; a binary64 value equal to the `repr` of its double. No JSON number of the document is a float, at any depth (a count is a JSON
-    integer). A p outside [0, 1] is no error of form: it is a disagreement."""
-    found: set = set()
+def _fraction_written(text: str) -> str | None:
+    """The fraction that `text` stands for, as "p/q" in lowest terms, or None if it cannot be read as one."""
+    try:
+        if any(int(exponent) > _MAX_EXPONENT for exponent in _EXPONENT.findall(text)):
+            return None
+        value = Fraction(text)
+        return f"{value.numerator}/{value.denominator}"
+    except (ValueError, ZeroDivisionError):  # more digits than an integer may be read from
+        return None
 
-    def floats(value, tokens: tuple) -> None:
-        if isinstance(value, float):
-            found.add((_path_text(tokens), "a JSON number with a decimal point or an exponent; a count is a JSON integer"))
-        elif isinstance(value, dict):
-            for key, child in value.items():
-                floats(child, tokens + (key,))
-        elif isinstance(value, list):
-            for k, child in enumerate(value):
-                floats(child, tokens + (k,))
+
+def _double_written(text: str) -> str | None:
+    """The `repr` of the double that `text` reads as, or None."""
+    try:
+        return repr(float(text))
+    except ValueError:
+        return None
+
+
+def _form_faults(schema: dict, definition: str, instance) -> list:
+    """[(tokens, message, written)] of the errors of form in a parsed JSON document, whatever it holds (see `form_errors`): a string where the schema declares
+    a fraction or a binary64 value and that is not in its form, and a JSON number that is a float. `written` is the same number in the right form, or None if
+    there is none (a string that does not read as a number, a JSON number that is not whole or too large to have been read exactly). The floats are searched
+    without recursion, as the document may be nested as deeply as the reader of JSON allows; the second walk goes only as deep as the schema does."""
+    found: dict = {}
+
+    def floats() -> None:
+        stack = [(instance, None)]  # (value, (the link of the parent, its token) or None at the root)
+        while stack:
+            value, link = stack.pop()
+            if isinstance(value, float):
+                tokens: list = []
+                while link is not None:
+                    link, token = link
+                    tokens.append(token)
+                exact = value.is_integer() and abs(value) < 2**53
+                found[tuple(reversed(tokens)), "a JSON number with a decimal point or an exponent; a count is a JSON integer"] = int(value) if exact else None
+            elif isinstance(value, dict):
+                stack.extend((child, (link, key)) for key, child in value.items())
+            elif isinstance(value, list):
+                stack.extend((child, (link, k)) for k, child in enumerate(value))
 
     def walk(node, value, tokens: tuple) -> None:
         for c in _concretes(node, schema):
             name = c.get("$ref", "").rsplit("/", 1)[-1]
             if isinstance(value, str):
                 if name in _FRACTION_DEFINITIONS and not _fraction_form(value):
-                    found.add((_path_text(tokens), f"not a fraction in lowest terms (zero is 0/1): {_short(value)!r}"))
+                    found[tokens, f"not a fraction in lowest terms (zero is 0/1): {_short(value)!r}"] = _fraction_written(value)
                 elif name in _DOUBLE_DEFINITIONS and not _double_form(value):
-                    found.add((_path_text(tokens), f"not the shortest round-trip decimal of its binary64 value: {_short(value)!r}"))
+                    found[tokens, f"not the shortest round-trip decimal of its binary64 value: {_short(value)!r}"] = _double_written(value)
             elif isinstance(value, dict):
                 for key, child in value.items():
                     sub = c.get("properties", {}).get(key, c.get("additionalProperties"))
@@ -340,9 +392,33 @@ def form_errors(schema: dict, definition: str, instance) -> list:
                 for k, child in enumerate(value):
                     walk(c["items"], child, tokens + (k,))
 
-    floats(instance, ())
+    floats()
     walk({"$ref": f"#/definitions/{definition}"}, instance, ())
+    return [(tokens, message, written) for (tokens, message), written in found.items()]
+
+
+def form_errors(schema: dict, definition: str, instance) -> list:
+    """[{"path", "message"}] of the forms of PREREG section 6.1 ("Numbers", "Forms") in a document that the schema accepts. What a value must look like is taken
+    from the schema's definition that declares it, never from the look of the string (a validity reason or a name may look like a number): a fraction in lowest
+    terms with the zero "0/1"; a binary64 value equal to the `repr` of its double. No JSON number of the document is a float, at any depth (a count is a JSON
+    integer). A p outside [0, 1] is no error of form: it is a disagreement."""
+    found = {(_path_text(tokens), message) for tokens, message, _ in _form_faults(schema, definition, instance)}
     return [{"path": p, "message": m} for p, m in sorted(found)]
+
+
+def _put_forms_right(schema: dict, definition: str, document) -> list:
+    """Puts right, in `document` itself, every error of form that has a right form, and returns [{"path", "given", "written"}] of these, sorted by path. Any
+    parsed JSON document; only the resolution agent's result is treated so (PREREG section 6.1, "Forms")."""
+    done = []
+    for tokens, _, written in _form_faults(schema, definition, document):
+        if written is None or not tokens:  # no right form, or the whole document is a number, which is no result in any form
+            continue
+        holder = document
+        for token in tokens[:-1]:
+            holder = holder[token]
+        done.append({"path": _path_text(tokens), "given": _short(holder[tokens[-1]]), "written": written})
+        holder[tokens[-1]] = written
+    return sorted(done, key=lambda d: d["path"])
 
 
 # ------------------------------------------------------------------------------------------------------------------ the comparison rule
@@ -499,28 +575,37 @@ _MISSING = object()
 
 
 def _get(doc, tokens):
+    """The value of `doc` at the path, or `_MISSING`: a name is looked up in an object only and a position in a list only."""
     for tok in tokens:
-        try:
-            doc = doc[tok]
-        except (KeyError, IndexError, TypeError):
+        if isinstance(tok, int):
+            if not (isinstance(doc, list) and 0 <= tok < len(doc)):
+                return _MISSING
+        elif not (isinstance(doc, dict) and tok in doc):
             return _MISSING
+        doc = doc[tok]
     return doc
 
 
-def _agrees(run, other, tokens) -> bool:
-    theirs = _get(other, tokens)
-    mine = _get(run, tokens)
-    if theirs is _MISSING or mine is _MISSING:
-        return mine is _MISSING and theirs is _MISSING
-    found: list = []
-    _walk(mine, theirs, tuple(tokens), found)
-    return not found
+def _agrees(run, other, tokens, kind: str) -> bool:
+    """Whether `other`, the resolution agent's document, agrees with the run on a disagreement of this kind at this path, judged in its own respect only
+    (section 6.1; see "Resolution" in the module docstring)."""
+    mine, theirs = _get(run, tokens), _get(other, tokens)
+    if mine is _MISSING or theirs is _MISSING:
+        return mine is theirs  # agreed only if neither has it (a field that only the PRR has)
+    if kind == "length":
+        return isinstance(theirs, list) and len(theirs) == len(mine)
+    if _jtype(theirs) != _jtype(mine):
+        return False
+    if isinstance(mine, (dict, list)):
+        return True
+    return _p_agree(mine, theirs) if tuple(tokens) == P_PATH else mine == theirs
 
 
 def resolve(disagreements: list, run, *, given: bool, doc) -> list:
     """Section 6.1, the ONE place of the rule. `given`: a resolution agent was started; `doc`: its complete result (a document) or None if it gave none. Per
     disagreement of the PRR: not given: `pending` (neither resolved nor confirmed); given without a complete result: `confirmed`; given with one that agrees with the
-    run on the field: `first_agent_erred`; otherwise (it agrees with the PRR, with neither, or the field is missing): `confirmed`. Only `confirmed` withdraws.
+    run on the disagreement (`_agrees`): `first_agent_erred`; otherwise (it agrees with the PRR, with neither, or gives no value): `confirmed`. Only
+    `confirmed` withdraws.
     Adds `resolution` and `resolution_agrees_with_run` (None unless the resolution agent gave a complete result)."""
     out = []
     for d in disagreements:
@@ -531,7 +616,7 @@ def resolve(disagreements: list, run, *, given: bool, doc) -> list:
         elif doc is None:
             item["resolution"] = "confirmed"
         else:
-            item["resolution_agrees_with_run"] = _agrees(run, doc, d["tokens"])
+            item["resolution_agrees_with_run"] = _agrees(run, doc, d["tokens"], d["kind"])
             item["resolution"] = "first_agent_erred" if item["resolution_agrees_with_run"] else "confirmed"
         out.append(item)
     return out
@@ -540,23 +625,21 @@ def resolve(disagreements: list, run, *, given: bool, doc) -> list:
 _OBJECTION_KINDS = {"missing_in_prr": "missing_in_resolution_agent", "extra_in_prr": "extra_in_resolution_agent"}
 
 
-def find_objections(schema: dict, run, prr, resolution, found: list, outcome: str) -> list:
-    """Section 6.1, an objection of the second agent: the paths where the complete resolution agent's document differs from the run, except those for which a
-    path of `found` (the disagreements of the PRR) is the same or above them; a path above a disagreement of the PRR is listed. Each with the path, the class,
-    the blocks, the kind and the three values (for the kind "length" the three lengths; None where a side does not have the field)."""
-    differs = [tuple(d["tokens"]) for d in found]
-
-    def compared(tokens) -> bool:
-        return any(tokens[:len(p)] == p for p in differs)
+def find_objections(schema: dict, run, prr, resolution, resolved: list, outcome: str) -> list:
+    """Section 6.1, an objection of the second agent: every difference of the complete resolution agent's document from the run at a path that is not that of a
+    CONFIRMED disagreement among `resolved` (the disagreements of the PRR after `resolve`, with their `tokens`). Each with the path, the class, the blocks, the
+    kind and the three values (for the kind "length" the three lengths; None where a side does not have the field, and for the PRR's length also where it has
+    no list there)."""
+    confirmed = {tuple(d["tokens"]) for d in resolved if d["resolution"] == "confirmed"}
 
     def prr_value(d):
         value = _get(prr, d["tokens"])
-        if value is _MISSING:
-            return None
-        return len(value) if d["kind"] == "length" else _short(value)
+        if d["kind"] == "length":
+            return len(value) if isinstance(value, list) else None
+        return None if value is _MISSING else _short(value)
 
     out = []
-    for d in classify(schema, [d for d in compare_docs(run, resolution) if not compared(tuple(d["tokens"]))], outcome):
+    for d in classify(schema, [d for d in compare_docs(run, resolution) if tuple(d["tokens"]) not in confirmed], outcome):
         out.append({"path": d["path"], "class": d["class"], "blocks": d["blocks"], "kind": _OBJECTION_KINDS.get(d["kind"], d["kind"]),
                     "run": d["run"], "prr": prr_value(d), "resolution_agent": d["prr"]})
     return out
@@ -638,17 +721,14 @@ def _missing_checks(checks: list, attempts: list) -> str | None:
     return None
 
 
-def report_problem(report: dict, run_manifest: str, attempts: list | None) -> str | None:
+def report_problem(report: dict, run_manifest: str, attempts: list) -> str | None:
     """Why the check-inputs report does not count, or None (section 6.1, "What the comparison rests on"). It counts only if its `manifest_sha256` is
-    `run_manifest` (the `inputs_manifest_sha256` of the run's file) and it is complete for `attempts`, the PRR document's: `fields` has exactly one entry for
-    MANIFEST.json, RUN.json and every attempt file (others may follow) and `checks` is complete (`_missing_checks`). `attempts` None (no complete PRR, or one
-    about other inputs): only the hash is judged."""
+    `run_manifest` (the `inputs_manifest_sha256` of the run's file) and it is complete for `attempts`, those of the run's file: `fields` has exactly one entry
+    for MANIFEST.json, RUN.json and every attempt file (others may follow) and `checks` is complete (`_missing_checks`)."""
     if report["manifest_sha256"] is None:
         return "it has no manifest_sha256 (no MANIFEST.json), so it cannot be tied to the inputs of the run"
     if report["manifest_sha256"] != run_manifest:
         return "it is about other inputs (its manifest_sha256 is not the inputs_manifest_sha256 of the run's file)"
-    if attempts is None:
-        return None
     listed = [e["file"] for e in report["fields"]]
     for name in ["MANIFEST.json", "RUN.json"] + [f"attempt_{a['attempt']:02d}.json" for a in attempts]:
         if listed.count(name) != 1:
@@ -666,7 +746,7 @@ def _report_record(data, report, problem) -> dict:
             "manifest_sha256": None if report is None else report["manifest_sha256"], "counts": report is not None and problem is None, "reason": problem}
 
 
-def _given_report(data, run_manifest: str, attempts: list | None) -> tuple:
+def _given_report(data, run_manifest: str, attempts: list) -> tuple:
     """(the report if it has the form this script reads else None, why it does not count or None, the report if it counts else None) of one report's bytes."""
     if data is None:
         return None, None, None
@@ -821,8 +901,10 @@ class RunRefused(ValueError):
     report."""
 
 
-def _agent_output(schema: dict, definition: str, data):
-    """(record, parsed document or None, document if it validates or None) of one output file (`data`: bytes or None)."""
+def _agent_output(schema: dict, definition: str, data, put_right: bool = False):
+    """(record, parsed document or None, document if it validates or None) of one output file (`data`: bytes or None). `put_right` (the resolution agent's
+    result): a document that is not valid as given has its forms put right and is validated again; if it is valid then, it is the document, and the record names
+    what was put right (its `sha256` stays that of the file as given)."""
     if data is None:
         return {"present": False, "sha256": None, "valid": False, "json_error": None, "schema_errors": {"count": 0, "errors": []}}, None, None
     doc, error = load_json(data)
@@ -830,31 +912,39 @@ def _agent_output(schema: dict, definition: str, data):
     if error is not None:
         return record, None, None
     result = validate_document(schema, definition, doc)
+    if put_right and not result["valid"]:
+        written = load_json(data)[0]  # a second reading of the same bytes, to be changed
+        done = _put_forms_right(schema, definition, written)
+        again = validate_document(schema, definition, written) if done else result
+        if again["valid"]:
+            doc, result = written, again
+            record["forms_put_right"], record["forms_put_right_count"] = done[:MAX_ERRORS], len(done)
     record["valid"], record["schema_errors"] = result["valid"], {"count": result["count"], "errors": result["errors"]}
     return record, doc, (doc if result["valid"] else None)
 
 
-def _checks_word(record: dict, checks, prr, run_manifest: str) -> str:
+def _checks_word(record: dict, checks, prr, run_manifest: str, attempts: list) -> str:
     """What the INPUT_CHECKS.json of a complete agent is: "missing", "invalid", "foreign" (its `manifest_sha256` is not both that of the agent's own result and
-    `run_manifest`, that of the run's file), "incomplete" (not complete for the attempts of the agent's result) or "valid". Only a "valid" one is read."""
+    `run_manifest`, that of the run's file), "incomplete" (not complete for `attempts`, those of the run's file) or "valid". Only a "valid" one is read."""
     if checks is None:
         return "invalid" if record["present"] else "missing"
     if not checks["manifest_sha256"] == prr["inputs_manifest_sha256"] == run_manifest:
         return "foreign"
-    return "incomplete" if _missing_checks(checks["checks"], prr["attempts"]) else "valid"
+    return "incomplete" if _missing_checks(checks["checks"], attempts) else "valid"
 
 
-def _agent(schema: dict, pair, run_manifest: str, index=None) -> tuple:
-    """(the record of one agent's two outputs, its two documents, the word of `_checks_word`). The documents are not in the report: the result is None where it
-    is missing or does not validate, the checks are None unless the word is "valid". `complete` iff PRR_RESULT.json validates: INPUT_CHECKS.json is an audit
-    record that never decides it; the word is None for an agent that is not complete."""
+def _agent(schema: dict, pair, run: dict, index=None, put_right: bool = False) -> tuple:
+    """(the record of one agent's two outputs, its two documents, the word of `_checks_word`). `run` is the run's document; `put_right` as in `_agent_output`,
+    for the result only. The documents are not in the report: the result is None where it is missing or does not validate, the checks are None unless the word
+    is "valid". `complete` iff PRR_RESULT.json validates: INPUT_CHECKS.json is an audit record that never decides it; the word is None for an agent that is not
+    complete."""
     prr_bytes, checks_bytes = pair
-    prr_rec, _, prr_doc = _agent_output(schema, "prr_result_file", prr_bytes)
+    prr_rec, _, prr_doc = _agent_output(schema, "prr_result_file", prr_bytes, put_right)
     chk_rec, _, chk_doc = _agent_output(schema, "input_checks_file", checks_bytes)
     rec = {"prr_result": prr_rec, "input_checks": chk_rec, "complete": prr_doc is not None}
     if index is not None:
         rec = {"index": index, **rec}
-    word = None if prr_doc is None else _checks_word(chk_rec, chk_doc, prr_doc, run_manifest)
+    word = None if prr_doc is None else _checks_word(chk_rec, chk_doc, prr_doc, run["inputs_manifest_sha256"], run["attempts"])
     return rec, (prr_doc, chk_doc if word == "valid" else None), word
 
 
@@ -934,7 +1024,7 @@ def run_comparison(schema: dict, run_bytes, prr_attempts: list, resolution=None,
     for k, pair in enumerate(prr_attempts):
         if any(a["complete"] for a in attempts):
             raise RoleError("an attempt is listed after a complete one: once a PRR is complete no further attempt is accepted")
-        rec, d, word = _agent(schema, pair, run_manifest, k)
+        rec, d, word = _agent(schema, pair, run, k)
         attempts.append(rec)
         docs.append(d)
         words.append(word)
@@ -945,7 +1035,7 @@ def run_comparison(schema: dict, run_bytes, prr_attempts: list, resolution=None,
         raise RoleError("a resolution agent is given but no PRR attempt is complete")
     res_rec = res_doc = res_checks = res_word = None
     if given:
-        res_rec, (res_doc, res_checks), res_word = _agent(schema, resolution, run_manifest)
+        res_rec, (res_doc, res_checks), res_word = _agent(schema, resolution, run, put_right=True)
         res_rec = {"given": True, **res_rec}
     found = compare_docs(run, prr_doc) if first is not None else []
     if given and not found:
@@ -958,13 +1048,12 @@ def run_comparison(schema: dict, run_bytes, prr_attempts: list, resolution=None,
     verdict = "V" in blocks
     assert verdict == any(d["class"] == "H1" for d in confirmed), "a descriptive field must never withdraw the verdict"
     paths = first_confirmed_paths(schema, confirmed)
+    objections = [] if res_doc is None else find_objections(schema, run, prr_doc, res_doc, resolved, outcome)
     for d in resolved:
         del d["tokens"]
-    objections = [] if res_doc is None else find_objections(schema, run, prr_doc, res_doc, found, outcome)
     # the input check: which reports count
-    judged = prr_doc["attempts"] if prr_doc is not None and prr_doc["inputs_manifest_sha256"] == run_manifest else None
-    first_report, first_problem, checker = _given_report(checker_bytes, run_manifest, judged)
-    second_report, second_problem, repeat = _given_report(repeat_bytes, run_manifest, judged)
+    first_report, first_problem, checker = _given_report(checker_bytes, run_manifest, run["attempts"])
+    second_report, second_problem, repeat = _given_report(repeat_bytes, run_manifest, run["attempts"])
     if repeat is not None:
         repeat_reason = None
     elif repeat_bytes is None:

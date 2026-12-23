@@ -14,12 +14,15 @@ import io
 import json
 import math
 import os
+import random
+import re
 import socket
 import sys
 import tempfile
 import unittest
 import urllib.request
 from contextlib import redirect_stderr, redirect_stdout
+from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
@@ -484,7 +487,7 @@ class RolesTests(CompareCase):
         doc = json.loads(a.decode("utf-8"))
         self.assertEqual(a, (json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii"))
         self.assertEqual(list(doc), sorted(doc))
-        self.assertEqual(doc["format"], "tesaron-v0.6-prr-compare-3")
+        self.assertEqual(doc["format"], "tesaron-v0.6-prr-compare-4")
         for gone in ("agents", "prr_agent", "second_agent", "second_agent_needed", "first_confirmed_path"):
             self.assertNotIn(gone, doc)
             self.assertNotIn(gone, doc["computation"])
@@ -1318,6 +1321,26 @@ class RealToolTests(CompareCase):
     def boot(self, report):
         return report["input_failures"]["bootstrap_presence"]
 
+    def test_a_listed_attempt_file_that_is_absent_gives_a_report_that_counts_and_two_confirm_the_failure(self):
+        for k, others in ((2, [("attempt_files", "attempt_NN.json")]), (4, [])):  # one in the middle (a gap), the last one (no gap)
+            name = f"attempt_{k:02d}.json"
+            with tempfile.TemporaryDirectory() as tmp:
+                for file, data in self.files.items():  # the manifest of `build_inputs` lists every file
+                    if file != name:
+                        (Path(tmp) / file).write_bytes(data)
+                found = self.chk.check_folder(tmp, n_required=2, max_attempts=64, replicates=10000, t_crit=float.hex(CRITS["o3"]))
+            run, prr = self.docs(found)
+            self.assertIn(run["attempts"][k]["status"], ("eligible", "ineligible"))
+            report = self.report(run, [(prr, checks_doc(manifest=found["manifest_sha256"]))], checker=found, repeat=found)
+            self.assertEqual((report["checker_reports"]["first"]["counts"], report["checker_reports"]["repeat"]["counts"], report["status"]),
+                             (True, True, "complete"), name)
+            confirmed = sorted((t["check"], t["file"]) for t in report["input_failures"]["tool_only"] if t["state"] == "confirmed")
+            self.assertEqual(confirmed, sorted([("manifest", name), *others, *((check, name) for check in ATTEMPT_CHECKS)]), name)
+            self.assertEqual({f["file"]: f["state"] for f in report["input_failures"]["field_failures"]}, {name: "confirmed"})
+            self.assertEqual((report["verdict_withdrawn"], report["withdrawn_blocks"]), (True, sorted(ALL)))
+            alone = self.report(run, [(prr, checks_doc(manifest=found["manifest_sha256"]))], checker=found)
+            self.assertEqual((alone["checker_reports"]["first"]["counts"], alone["status"], alone["withdrawn_blocks"]), (True, "pending", []), name)
+
     def test_the_fields_entry_is_a_faithful_presence_signal_also_when_the_file_is_not_json(self):
         entries = lambda r: [f for f in r["fields"] if f["file"] == "BOOTSTRAP.json"]
         with_file = self.folder_report(self.files)
@@ -1682,19 +1705,24 @@ class ObjectionTests(CompareCase):
             self.assertEqual((report["status"], report["pending"], report["withdrawn_blocks"], report["n_confirmed"]), ("pending", ["objection"], [], 0), path)
 
     def test_no_objection_if_the_resolution_agent_agrees_or_is_not_complete(self):
-        for resolution in ((copy.deepcopy(self.run3), checks_doc()), (None, None), (mutate(self.run3, "h1.mean", "2/4"), None)):
+        for resolution in ((copy.deepcopy(self.run3), checks_doc()), (None, None), (mutate(self.run3, "h1.mean", None), None)):
             report = self.report(self.run3, [(self.erred(), checks_doc())], resolution=resolution)
             self.assertEqual((report["computation"]["objections"], report["computation"]["objection_blocks"]), ([], []))
             self.assertNotIn("objection", report["pending"])
         alone = self.report(self.run3, [(self.erred(), checks_doc())])
         self.assertEqual(alone["computation"]["objections"], [])
 
-    def test_only_the_same_path_or_one_below_a_prr_disagreement_is_no_objection(self):
+    def test_only_a_confirmed_disagreement_at_the_same_path_is_no_objection(self):
         shorter = copy.deepcopy(self.run3)
         shorter["selection"]["selected"].pop()  # a disagreement at $.selection.selected
         element = mutate(self.run3, "selection.selected.0", 0)  # a disagreement at $.selection.selected[0]
-        for prr, resolution in ((shorter, element), (element, mutate(self.run3, "selection.selected.0", 1)), (shorter, shorter)):
+        for prr, resolution in ((element, mutate(self.run3, "selection.selected.0", 1)), (shorter, shorter), (element, element)):
             self.assertEqual(self.both(prr, resolution)["computation"]["objections"], [], CMP.compare_docs(self.run3, prr))
+        # a path below the PRR's disagreement: the resolution agent has the run's length, what it has inside is another question
+        report = self.both(shorter, element)
+        self.assertEqual([(o["path"], o["kind"], o["run"], o["prr"], o["resolution_agent"]) for o in report["computation"]["objections"]],
+                         [("$.selection.selected[0]", "value", self.run3["selection"]["selected"][0], self.run3["selection"]["selected"][0], 0)])
+        self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["pending"]), ("first_agent_erred", ["objection"]))
         # a path above the PRR's disagreement: the resolution compared one element only, the length is another question
         report = self.both(element, shorter)
         self.assertEqual([(o["path"], o["kind"], o["run"], o["prr"], o["resolution_agent"]) for o in report["computation"]["objections"]],
@@ -1824,14 +1852,19 @@ class ReportCountTests(CompareCase):
         self.assertEqual((result["checker_reports"]["first"]["counts"], result["completeness"]["input_check_complete"]), (True, True))
         self.assertEqual(len(result["input_failures"]["tool_only"]), 2)
 
-    def test_without_a_complete_prr_or_with_one_about_other_inputs_only_the_hash_is_judged(self):
+    def test_a_report_is_judged_by_the_runs_attempts_also_with_no_complete_prr_or_one_about_other_inputs(self):
         empty = {"format": CMP.CHECKER_FORMAT, "manifest_sha256": MSHA, "bootstrap_present": False, "checks": [], "fields": []}
-        none = self.report(self.run3, [(None, None)], checker=empty)
-        self.assertEqual((none["checker_reports"]["first"]["counts"], none["completeness"]["input_check_complete"]), (True, True))
+        lacking = checker_doc()
+        lacking["checks"] = [c for c in lacking["checks"] if (c["check"], c["attempt"]) != ("rules", 4)]
         other = mutate(self.run3, "inputs_manifest_sha256", "3" * 64)
-        report = self.report(self.run3, [(other, checks_doc(manifest="3" * 64))], checker=empty)
-        self.assertEqual((report["checker_reports"]["first"]["counts"], report["completeness"]["input_check_complete"]), (True, True))
-        self.assertEqual((report["input_failures"]["bootstrap_presence"]["status"], report["input_failures"]["agent_check_records"]["prr"]),
+        for attempts in ([(None, None)], [(other, checks_doc(manifest="3" * 64))]):
+            for bad in (empty, lacking):
+                report = self.report(self.run3, attempts, checker=bad)
+                self.assertEqual((report["checker_reports"]["first"]["counts"], report["completeness"]["input_check_complete"]), (False, False))
+                self.assertIn("not complete", report["checker_reports"]["first"]["reason"])
+            sound = self.report(self.run3, attempts, checker=checker_doc())
+            self.assertEqual((sound["checker_reports"]["first"]["counts"], sound["completeness"]["input_check_complete"]), (True, True))
+        self.assertEqual((sound["input_failures"]["bootstrap_presence"]["status"], sound["input_failures"]["agent_check_records"]["prr"]),
                 ("undetermined", "foreign"))
 
     def agent_cases(self):
@@ -2010,6 +2043,566 @@ class RealReportTests(unittest.TestCase):
         self.assertEqual((report["checker_reports"]["first"]["counts"], report["status"], report["verdict_withdrawn"]), (True, "complete", True))
         self.assertEqual([(t["check"], t["file"], t["state"]) for t in report["input_failures"]["tool_only"]], [("manifest", "RUN.json", "confirmed")])
         self.assertEqual({f["file"]: f["state"] for f in report["input_failures"]["field_failures"]}, {"RUN.json": "confirmed"})
+
+
+class RespectTests(CompareCase):
+    """The last repairs: each disagreement is judged in its own respect only, and every other difference of the resolution agent is an objection."""
+
+    def both(self, prr, resolution, run=None, schema=None):
+        return self.report(run or self.run3, [(prr, checks_doc())], resolution=(resolution, checks_doc()), schema=schema)
+
+    def shorter(self):
+        """The run with one world less: a list of another length."""
+        out = copy.deepcopy(self.run3)
+        out["worlds"].pop()
+        return out
+
+    def outcome(self, report):
+        c = report["computation"]
+        return ([(d["path"], d["resolution"]) for d in c["disagreements"]], [(o["path"], o["kind"]) for o in c["objections"]], report["withdrawn_blocks"])
+
+    def test_a_list_of_another_length_is_judged_by_its_length_alone(self):
+        for path, value in (("worlds.0.M_E", "1/3"), ("worlds.0.M_L", "1/3")):  # a descriptive value, an H1 value
+            report = self.both(self.shorter(), mutate(self.run3, path, value))
+            shown = "$." + path.replace(".0.", "[0].")
+            self.assertEqual(self.outcome(report), ([("$.worlds", "first_agent_erred")], [(shown, "value")], []), path)
+            self.assertEqual((report["status"], report["pending"], report["verdict_withdrawn"], report["n_confirmed"]),
+                             ("pending", ["objection"], False, 0), path)
+        # the second agent wrong in the length too: confirmed
+        longer = copy.deepcopy(self.run3)
+        longer["worlds"].append(copy.deepcopy(longer["worlds"][0]))
+        for resolution in (self.shorter(), longer):
+            report = self.both(self.shorter(), mutate(resolution, "worlds.0.M_E", "1/3"))
+            (d,) = report["computation"]["disagreements"]
+            self.assertEqual((d["path"], d["resolution"], report["verdict_withdrawn"], report["withdrawn_blocks"]),
+                             ("$.worlds", "confirmed", True, sorted(ALL)))
+            self.assertEqual([o["path"] for o in report["computation"]["objections"]], ["$.worlds[0].M_E"])
+
+    def test_another_type_is_judged_by_the_type_and_the_inside_of_an_object_is_an_objection(self):
+        prr = mutate(self.run3, "bootstrap", None)
+        inside = mutate(self.run3, "bootstrap.lower_bound", "1/97")
+        report = self.both(prr, inside)
+        self.assertEqual(self.outcome(report), ([("$.bootstrap", "first_agent_erred")], [("$.bootstrap.lower_bound", "value")], []))
+        (o,) = report["computation"]["objections"]
+        self.assertEqual((o["prr"], o["run"], o["resolution_agent"]), (None, self.run3["bootstrap"]["lower_bound"], "1/97"))  # the PRR has nothing there
+        self.assertEqual(self.outcome(self.both(prr, prr))[0], [("$.bootstrap", "confirmed")])
+        # a list where the run has an object (no valid result has this form: on the function level)
+        run = self.run3
+        first, second = mutate(run, "h3.summaries", []), mutate(run, "h3.summaries.OC.mean", "1/9")
+        resolved = CMP.resolve(CMP.classify(self.schema3, CMP.compare_docs(run, first), run["outcome"]), run, given=True, doc=second)
+        self.assertEqual([(d["kind"], d["resolution"]) for d in resolved], [("type", "first_agent_erred")])
+        (o,) = CMP.find_objections(self.schema3, run, first, second, resolved, run["outcome"])
+        self.assertEqual((o["path"], o["prr"], o["resolution_agent"]), ("$.h3.summaries.OC.mean", None, "1/9"))
+        # the run has a list and the PRR none: a second agent with a list of another length agrees on the type, and its length is an objection at the same path
+        first, second = mutate(run, "worlds", None), self.shorter()
+        resolved = CMP.resolve(CMP.classify(self.schema3, CMP.compare_docs(run, first), run["outcome"]), run, given=True, doc=second)
+        self.assertEqual([(d["path"], d["resolution"]) for d in resolved], [("$.worlds", "first_agent_erred")])
+        self.assertEqual([(o["path"], o["kind"], o["prr"]) for o in CMP.find_objections(self.schema3, run, first, second, resolved, run["outcome"])],
+                         [("$.worlds", "length", None)])
+        # a list of another length where the PRR has no list: the PRR's length is null
+        first, second = mutate(run, "worlds", None), self.shorter()
+        found = CMP.classify(self.schema3, CMP.compare_docs(run, mutate(run, "worlds.0.M_E", "1/3")), run["outcome"])
+        resolved = CMP.resolve(found, run, given=True, doc=second)
+        (o,) = [o for o in CMP.find_objections(self.schema3, run, first, second, resolved, run["outcome"]) if o["path"] == "$.worlds"]
+        self.assertEqual((o["kind"], o["run"], o["prr"], o["resolution_agent"]), ("length", 2, None, 1))
+        for nothing in ("x" * 2, {"a": 1, "b": 2}):  # a string or an object has no list length either
+            found = CMP.find_objections(self.schema3, run, mutate(run, "worlds", nothing), second, resolved, run["outcome"])
+            self.assertEqual([o["prr"] for o in found if o["path"] == "$.worlds"], [None])
+
+    def test_another_type_of_a_single_value_needs_the_runs_value_too(self):
+        prr = mutate(self.run3, "worlds.0.M_E", None)
+        for resolution, word in ((self.run3, "first_agent_erred"), (mutate(self.run3, "worlds.0.M_E", "1/97"), "confirmed"), (prr, "confirmed")):
+            (d,) = self.both(prr, resolution)["computation"]["disagreements"]
+            self.assertEqual((d["kind"], d["resolution"]), ("type", word), resolution["worlds"][0]["M_E"])
+        # h1.p keeps its tolerance, whatever the kind of the disagreement
+        p = float(self.run3["h1"]["p"])
+        for first in (mutate(self.run3, "h1.p", None), mutate(self.run3, "h1.p", repr(p + 2e-12))):
+            found = CMP.classify(self.schema3, CMP.compare_docs(self.run3, first), self.run3["outcome"])
+            for value, word in ((repr(p + 5e-13), "first_agent_erred"), (repr(p + 2e-12), "confirmed")):
+                (d,) = CMP.resolve(found, self.run3, given=True, doc=mutate(self.run3, "h1.p", value))
+                self.assertEqual(d["resolution"], word, value)
+
+    def test_a_missing_field_is_judged_by_its_presence_and_a_single_value(self):
+        claims = self.run3["attempts"][3]["folds"][0]["claims"]
+        claim = sorted(claims)[0]
+        where = f'$.attempts[3].folds[0].claims["{claim}"]'
+        prr = copy.deepcopy(self.run3)
+        del prr["attempts"][3]["folds"][0]["claims"][claim]  # the run's value is an object
+        changed = copy.deepcopy(self.run3)
+        changed["attempts"][3]["folds"][0]["claims"][claim]["correct"] = not claims[claim]["correct"]
+        self.assertEqual(self.outcome(self.both(prr, self.run3)), ([(where, "first_agent_erred")], [], []))
+        self.assertEqual(self.outcome(self.both(prr, changed)), ([(where, "first_agent_erred")], [(where + ".correct", "value")], []))
+        self.assertEqual(self.outcome(self.both(prr, prr))[0], [(where, "confirmed")])
+        null = copy.deepcopy(self.run3)
+        null["attempts"][3]["folds"][0]["claims"][claim] = None  # not the run's JSON type: on the function level
+        found = CMP.classify(self.schema3, CMP.compare_docs(self.run3, prr), self.run3["outcome"])
+        self.assertEqual([d["resolution"] for d in CMP.resolve(found, self.run3, given=True, doc=null)], ["confirmed"])
+        # a single value: the type and the value too
+        scores = self.run3["worlds"][0]["folds"][0]["scores_L"]
+        claim = sorted(scores)[0]
+        prr = copy.deepcopy(self.run3)
+        del prr["worlds"][0]["folds"][0]["scores_L"][claim]
+        other = copy.deepcopy(self.run3)
+        other["worlds"][0]["folds"][0]["scores_L"][claim] = "0.0625"
+        for resolution, word in ((self.run3, "first_agent_erred"), (other, "confirmed"), (prr, "confirmed")):
+            (d,) = self.both(prr, resolution)["computation"]["disagreements"]
+            self.assertEqual((d["kind"], d["resolution"]), ("missing_in_prr", word))
+
+    def test_a_field_that_only_the_prr_or_only_the_second_agent_has(self):
+        more = copy.deepcopy(self.run2)
+        more["partial"]["validity_reasons"]["another reason"] = 1
+        where = '$.partial.validity_reasons["another reason"]'
+        report = self.both(more, self.run2, run=self.run2, schema=self.schema2)
+        self.assertEqual(self.outcome(report), ([(where, "first_agent_erred")], [], []))
+        report = self.both(more, more, run=self.run2, schema=self.schema2)
+        self.assertEqual(self.outcome(report), ([(where, "confirmed")], [], ["O2"]))
+        report = self.both(mutate(self.run2, "worlds.0.M_E", "1/3"), more, run=self.run2, schema=self.schema2)
+        self.assertEqual(self.outcome(report)[1:], ([(where, "extra_in_resolution_agent")], []))
+
+    def test_a_list_is_not_read_by_position_through_a_string(self):
+        run = self.run3
+        first = mutate(run, "selection.selected.0", 97)
+        second = mutate(run, "selection.selected", "3456789")  # a string has positions too, but no list is there
+        found = CMP.classify(self.schema3, CMP.compare_docs(run, first), run["outcome"])
+        second["selection"]["selected"] = [str(run["selection"]["selected"][0])]
+        self.assertEqual([d["resolution"] for d in CMP.resolve(found, run, given=True, doc=second)], ["confirmed"])
+        text = mutate(run, "attempts.3.validity_reason", None)
+        text["attempts"] = "abcdefgh"
+        self.assertIs(CMP._get(text, ("attempts", 0)), CMP._MISSING)
+        self.assertIs(CMP._get(run, ("attempts", 99)), CMP._MISSING)
+        self.assertIs(CMP._get(run, ("attempts", "0")), CMP._MISSING)
+
+    def test_the_command_withdraws_nothing_for_a_wrong_length_beside_an_unrelated_error(self):
+        from audit.v06.confirm import h1 as H1
+        from audit.v06.confirm import results as RES
+
+        base = RES.build_results(full_size_fixtures().res[("o4", True)], H1.T_CRIT_29, MSHA)
+        shorter = copy.deepcopy(base)
+        shorter["worlds"].pop()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for folder, doc in (("a", shorter), ("r", mutate(base, "worlds.0.M_E", "1/3"))):
+                (tmp / folder).mkdir()
+                (tmp / folder / "PRR_RESULT.json").write_bytes(dump(doc))
+                (tmp / folder / "INPUT_CHECKS.json").write_bytes(dump(checks_doc()))
+            (tmp / "RESULTS.json").write_bytes(dump(base))
+            (tmp / "checker.json").write_bytes(dump(checker_doc()))
+            args = ["--run", str(tmp / "RESULTS.json"), "--run-sha256", sha_of(dump(base)), "--prr-attempt", str(tmp / "a"), "--resolution-agent",
+                    str(tmp / "r"), "--input-check-report", str(tmp / "checker.json"), "--out", str(tmp / "o.json")]
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                code = CMP.main(args)
+            report = json.loads((tmp / "o.json").read_text(encoding="utf-8"))
+        self.assertEqual((code, report["status"], report["withdrawn_blocks"], report["verdict_withdrawn"]), (CMP.EXIT_PENDING, "pending", [], False))
+        self.assertEqual([o["path"] for o in report["computation"]["objections"]], ["$.worlds[0].M_E"])
+
+
+class RunsAttemptsTests(CompareCase):
+    """The last repairs: the completeness of a report is measured by the attempts of the run's file, never by an agent's list."""
+
+    def sound(self, leave_out=()):
+        """A complete report for the run's attempts in the form of the real tool: `fields` for its five attempt files, the five checks for the valid ones."""
+        keep = [a["attempt"] for a in self.run3["attempts"] if a["attempt"] not in leave_out]
+        report = checker_doc()
+        report["fields"] = [e for e in report["fields"] if not e["file"].startswith("attempt_") or int(e["file"][8:10]) in keep]
+        valid = [a["attempt"] for a in self.run3["attempts"] if a["status"] in ("eligible", "ineligible") and a["attempt"] in keep]
+        report["checks"] = [c for c in report["checks"] if c["attempt"] is None or c["attempt"] in valid]
+        return report
+
+    def lacking(self):
+        """A PRR whose list of attempts lacks the last one."""
+        out = copy.deepcopy(self.run3)
+        out["attempts"].pop()
+        return out
+
+    def extra(self):
+        out = copy.deepcopy(self.run3)
+        out["attempts"].append({**copy.deepcopy(out["attempts"][-1]), "attempt": 5})
+        return out
+
+    def test_an_error_in_the_prrs_list_of_attempts_does_not_touch_the_measure(self):
+        for prr in (self.lacking(), self.extra()):
+            report = self.report(self.run3, [(prr, checks_doc())], resolution=(copy.deepcopy(self.run3), checks_doc()), checker=self.sound())
+            self.assertEqual((report["checker_reports"]["first"]["counts"], report["status"], report["withdrawn_blocks"]), (True, "complete", []))
+            (d,) = report["computation"]["disagreements"]
+            self.assertEqual((d["path"], d["resolution"]), ("$.attempts", "first_agent_erred"))
+        # a report that lacks an attempt of the run does not count, although it holds all that the PRR lists
+        report = self.report(self.run3, [(self.lacking(), checks_doc())], checker=self.sound(leave_out=(4,)), repeat=self.sound())
+        self.assertEqual((report["checker_reports"]["first"]["counts"], report["checker_reports"]["repeat"]["counts"], report["status"]),
+                         (False, True, "incomplete"))
+        report = self.report(self.run3, [(self.lacking(), checks_doc())], checker=self.sound(), repeat=self.sound(leave_out=(4,)))
+        self.assertEqual((report["checker_reports"]["repeat"]["counts"], report["checker_reports"]["first"]["counts"]), (False, True))
+
+    def test_an_agents_record_is_measured_by_the_runs_attempts(self):
+        record = checks_doc()
+        record["checks"] = [c for c in record["checks"] if c["attempt"] != 4]  # complete for the agent's own list, not for the run's
+        report = self.report(self.run3, [(self.lacking(), record)])
+        self.assertEqual(report["input_failures"]["agent_check_records"]["prr"], "incomplete")
+        second = self.report(self.run3, [(mutate(self.run3, "worlds.0.M_E", "1/3"), checks_doc())], resolution=(self.lacking(), record))
+        self.assertEqual(second["input_failures"]["agent_check_records"]["resolution"], "incomplete")
+        record = checks_doc()
+        record["checks"] = [c for c in record["checks"] if c["attempt"] is None or c["attempt"] < 5]  # not for attempt 5, that only the agent lists
+        report = self.report(self.run3, [(self.extra(), record)])
+        self.assertEqual(report["input_failures"]["agent_check_records"]["prr"], "valid")
+
+
+class SecondAgentFormTests(CompareCase):
+    """The last repairs: an error of form of the resolution agent is put right and noted; its document then counts."""
+
+    #  path, the run's value, the same value in another form, another value in another form, that other value put right
+    CASES = (("worlds.0.M_E", "1/2", "2/4", "2/6", "1/3"),
+             ("worlds.0.folds.0.E.c", "0.5", "0.500", "0.700", "0.7"),
+             ("worlds.0.folds.0.auc_L.OC.wins", 30, 30.0, 31.0, 31))
+
+    def run_with(self, path, value):
+        return mutate(self.run3, path, value)
+
+    def both(self, run, prr, resolution):
+        report = self.report(run, [(prr, checks_doc())], resolution=(resolution, checks_doc()))
+        return report, report["resolution_agent"]["prr_result"]
+
+    def shown(self, path):
+        return "$." + path.replace(".0.folds.0.", "[0].folds[0].").replace("worlds.0.", "worlds[0].")
+
+    def test_each_form_alone_and_with_a_right_and_a_wrong_value(self):
+        for path, value, right, wrong, written in self.CASES:
+            run = self.run_with(path, value)
+            elsewhere = mutate(run, "worlds.1.M_E", "1/7")  # the PRR errs in another field
+            here = mutate(run, path, written)  # the PRR errs in this field
+            # alone, the right value in another form at a field that nobody disputes
+            resolution = mutate(run, path, right)
+            report, record = self.both(run, elsewhere, resolution)
+            self.assertEqual((record["valid"], record["sha256"], report["resolution_agent"]["complete"]), (True, sha_of(dump(resolution)), True), path)
+            self.assertEqual(record["forms_put_right"], [{"path": self.shown(path), "given": right, "written": value}], path)
+            self.assertEqual(type(record["forms_put_right"][0]["written"]), type(value))
+            self.assertEqual((record["forms_put_right_count"], record["schema_errors"]["count"]), (1, 0))
+            self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["computation"]["objections"], report["status"]),
+                             ("first_agent_erred", [], "complete"), path)
+            # the right value at the disputed field
+            report, record = self.both(run, here, resolution)
+            self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["withdrawn_blocks"], record["forms_put_right_count"]),
+                             ("first_agent_erred", [], 1), path)
+            # a wrong value at the disputed field
+            report, record = self.both(run, here, mutate(run, path, wrong))
+            (d,) = report["computation"]["disagreements"]
+            self.assertEqual((d["resolution"], record["valid"], record["forms_put_right"][0]["written"], report["computation"]["objections"]),
+                             ("confirmed", True, written, []), path)
+            # a wrong value elsewhere: an objection, with the value as written
+            report, record = self.both(run, elsewhere, mutate(run, path, wrong))
+            self.assertEqual([(o["path"], o["resolution_agent"]) for o in report["computation"]["objections"]], [(self.shown(path), written)], path)
+            self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["withdrawn_blocks"]), ("first_agent_erred", []), path)
+
+    def test_every_error_of_form_is_put_right(self):
+        erred = mutate(self.run3, "worlds.1.M_E", "1/7")
+        for path, value in FormTests.BAD:  # ("worlds.0.M_L", "0/5") among them, which the schema refuses as it is given
+            if value is None:
+                continue
+            report, record = self.both(self.run3, erred, mutate(self.run3, path, value))
+            self.assertEqual((record["valid"], record["forms_put_right_count"], report["computation"]["disagreements"][0]["resolution"]),
+                             (True, 1, "first_agent_erred"), (path, value))
+        report, record = self.both(self.run3, erred, mutate(self.run3, "h1.mean", "1/2\n"))
+        self.assertEqual(record["forms_put_right"][0]["written"], "1/2")
+
+    def test_a_right_number_that_the_schema_refuses_in_its_form_is_put_right(self):
+        cases = (("worlds.0.M_E", "fraction", "0/1", "0/5"), ("worlds.0.M_E", "fraction", "0/1", "0"), ("worlds.0.M_E", "fraction", "0/1", "-0/3"),
+                 ("worlds.0.M_E", "fraction", "3/1", "3"), ("worlds.0.M_E", "fraction", "1/2", "0.5"), ("h1.variance", "fraction", "0/1", "0/5"),
+                 ("worlds.0.folds.0.E.c", "double", "0.0", "0"), ("worlds.0.folds.0.E.c", "double", "1.0", "1"))
+        for path, kind, value, given in cases:
+            run = mutate(self.run3, path, value)
+            resolution = mutate(run, path, given)
+            self.assertTrue(CMP._schema_errors(self.schema3, "prr_result_file", resolution), (path, given))  # the schema refuses it as it is
+            report, record = self.both(run, mutate(run, "worlds.1.M_E", "1/7"), resolution)  # the first agent is wrong elsewhere
+            self.assertEqual((record["valid"], record["forms_put_right"][0]["given"], record["forms_put_right"][0]["written"]), (True, given, value), (path, given))
+            self.assertEqual((record["forms_put_right_count"], record["sha256"]), (1, sha_of(dump(resolution))), (path, given))
+            self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["computation"]["objections"], report["withdrawn_blocks"]),
+                             ("first_agent_erred", [], []), (path, given))
+        # the first agent wrong in h1.variance, the second right there and with a right zero in another form: nothing is withdrawn
+        run = mutate(self.run3, "worlds.0.M_E", "0/1")
+        report, record = self.both(run, mutate(run, "h1.variance", "1/97"), mutate(run, "worlds.0.M_E", "0/5"))
+        self.assertEqual((record["valid"], report["computation"]["disagreements"][0]["resolution"], report["withdrawn_blocks"], report["verdict_withdrawn"]),
+                         (True, "first_agent_erred", [], False))
+        # a zero in another form at the disputed field itself
+        report, record = self.both(run, mutate(run, "worlds.0.M_E", "1/7"), mutate(run, "worlds.0.M_E", "0"))
+        self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["withdrawn_blocks"]), ("first_agent_erred", []))
+        # another number is another value, never made equal to the run's
+        run = mutate(self.run3, "worlds.0.M_E", "1/3")
+        report, record = self.both(run, mutate(run, "worlds.0.M_E", "1/7"), mutate(run, "worlds.0.M_E", "0.333"))
+        (d,) = report["computation"]["disagreements"]
+        self.assertEqual((record["valid"], record["forms_put_right"][0]["written"], d["resolution"]), (True, "333/1000", "confirmed"))
+
+    def test_no_document_stops_the_step(self):
+        """Whatever the resolution agent's file holds, a report is made; none of these gives a result."""
+        erred = mutate(self.run3, "worlds.1.M_E", "1/7")
+        deep = lambda bottom, n=4000: "[" * n + bottom + "]" * n
+        objects = lambda bottom, n=4000: '{"a":' * n + bottom + "}" * n
+        whole = dump(self.run3).decode("utf-8")
+        inside = lambda old, new: whole.replace(old, new, 1)
+        texts = ["[1.0, 2]", '"0/5"', "30.0", "1e400", "null", "true", "{}", "[]", '{"attempts": {"a": "0/5", "b": 1.0}}', '{"h1": "0/5", "worlds": "3"}',
+                 '{"h1": ["0"], "selection": 3.0, "worlds": {"0": {"M_E": "0"}}}', '{"unknown": {"0/5": "0/5"}, "worlds": [null, 1.0, "x", [1.0]]}',
+                 deep(""), deep("1.0"), objects("1.0"), deep("", 100000), deep('{"worlds": "0"}', 900),
+                 inside('"attempts": [', '"attempts": "x", "old": ['), inside('"format"', f'"extra": {deep("1.0")}, "format"'),
+                 inside('"format"', f'"extra": {objects("2.0")}, "format"'), inside('"worlds": [', f'"worlds": {deep("1.0")}, "old": [')]
+        erred_checks = dump(checks_doc())
+        run = dump(self.run3)
+        for k, text in enumerate(texts):
+            report = CMP.run_comparison(self.schema3, run, [(dump(erred), erred_checks)], (text.encode("utf-8"), None), dump(checker_doc()),
+                                        run_sha256=sha_of(run))
+            record = report["resolution_agent"]["prr_result"]
+            self.assertEqual((record["valid"], "forms_put_right" in record, report["computation"]["disagreements"][0]["resolution"]), (False, False, "confirmed"),
+                             (k, text[:80]))
+            CMP.report_bytes(report)
+
+    def test_a_document_that_the_schema_refuses_is_not_put_right(self):
+        erred = mutate(self.run3, "worlds.1.M_E", "1/7")
+        both = mutate(self.run3, "worlds.0.M_E", "2/4")  # a form that can be put right, beside an error that cannot
+        both["extra"] = 1
+        lacking = mutate(self.run3, "worlds.0.M_E", "2/4")
+        del lacking["h1"]["n"]
+        zero = mutate(self.run3, "worlds.0.M_E", "0/5")
+        zero["extra"] = 1
+        for resolution in (both, mutate(both, "extra", 2.0), lacking, zero,
+                           mutate(self.run3, "worlds.0.M_E", 0.5), mutate(self.run3, "worlds.0.M_E", 1.0),  # a JSON number where a string is declared
+                           mutate(self.run3, "worlds.0.M_E", "x"), mutate(self.run3, "worlds.0.M_E", "1/0"),  # no number
+                           mutate(self.run3, "h1.p", "nan"), mutate(self.run3, "h1.variance", "-1/2"),  # a number the schema does not allow there
+                           mutate(self.run3, "h1.t", "-0.00"),  # its repr is "-0.0", which the schema refuses
+                           mutate(self.run3, "worlds.0.M_E", "2" * 5000 + "/4"),  # more digits than an integer may be read from
+                           mutate(self.run3, "worlds.0.M_E", "1e999999999"), mutate(self.run3, "worlds.0.M_E", "1e-5000"),
+                           mutate(self.run3, "selection.n_attempts", 5.5), mutate(self.run3, "selection.n_attempts", 1e300),
+                           mutate(self.run3, "selection.n_attempts", "5")):  # a string where a count is declared
+            report, record = self.both(self.run3, erred, resolution)
+            self.assertEqual((report["resolution_agent"]["complete"], record["valid"], "forms_put_right" in record), (False, False, False))
+            self.assertEqual((report["computation"]["disagreements"][0]["resolution"], report["computation"]["objections"]), ("confirmed", []))
+
+    def test_a_number_is_never_changed(self):
+        self.assertEqual([CMP._fraction_written(x) for x in ("2/4", "-6/4", "4/2", "0/1\n", "x", "1/0")], ["1/2", "-3/2", "2/1", "0/1", None, None])
+        self.assertEqual([CMP._double_written(x) for x in ("0.500", "1.50e+1", "x")], ["0.5", "15.0", None])
+        self.assertEqual([CMP._fraction_written(x) for x in ("0/5", "0", "3", "0.5", "25e-2", "1e999999999", "1e-10001")],
+                         ["0/1", "0/1", "3/1", "1/2", "1/4", None, None])
+        for value, written in ((30.0, 30), (-0.0, 0), (30.5, None), (2.0**53, None), (1e300, None)):
+            faults = CMP._form_faults(self.schema3, "prr_result_file", mutate(self.run3, "selection.n_attempts", value))
+            self.assertEqual([w for _, _, w in faults], [written], value)
+
+    def test_the_first_agent_and_the_run_are_never_put_right(self):
+        bad = mutate(self.run3, "worlds.0.M_E", "2/4")
+        report = self.report(self.run3, [(bad, checks_doc())])
+        record = report["prr_attempts"][0]["prr_result"]
+        self.assertEqual((report["status"], record["valid"], "forms_put_right" in record), ("incomplete", False, False))
+        second = self.report(self.run3, [(bad, checks_doc()), (mutate(self.run3, "worlds.1.M_E", "1/7"), checks_doc())])
+        self.assertEqual((second["prr_attempt"], second["prr_attempts"][1]["prr_result"]["valid"]), (1, True))
+        with self.assertRaises(CMP.RunRefused):
+            self.report(bad, [(self.run3, checks_doc())])
+
+    def test_the_list_is_capped_and_the_count_is_full(self):
+        resolution = copy.deepcopy(self.run3)
+        count = 0
+        for world in resolution["worlds"]:
+            for fold in world["folds"]:
+                for claim, score in fold["scores_L"].items():
+                    if "e" not in score:
+                        fold["scores_L"][claim] = score + "0"
+                        count += 1
+        self.assertGreater(count, CMP.MAX_ERRORS)
+        report, record = self.both(self.run3, mutate(self.run3, "worlds.1.M_E", "1/7"), resolution)
+        self.assertEqual((len(record["forms_put_right"]), record["forms_put_right_count"], record["valid"]), (CMP.MAX_ERRORS, count, True))
+        paths = [e["path"] for e in record["forms_put_right"]]
+        self.assertEqual(paths, sorted(paths))
+        self.assertEqual(report["computation"]["objections"], [])
+
+
+class ExactToleranceTests(CompareCase):
+    def test_the_tolerance_is_the_exact_number(self):
+        self.assertEqual(CMP.P_TOLERANCE, Fraction(1, 10**12))
+        a, b = "1.0000000000000002e-12", "1.9e-28"  # their difference is below 10^-12 and above the double 1e-12
+        self.assertGreater(Fraction(float(a)) - Fraction(float(b)), Fraction(1e-12))
+        self.assertTrue(CMP._p_agree(a, b))
+        self.assertEqual(CMP.compare_docs(mutate(self.run3, "h1.p", a), mutate(self.run3, "h1.p", b)), [])
+        self.assertFalse(CMP._p_agree(a, "0.0"))
+
+
+_ABSENT = object()
+
+
+def own_differences(run, other, path=()):
+    """The test's own walk: every path at which `other` differs from `run`."""
+    if type(run) is not type(other):
+        return [path]
+    if isinstance(run, dict):
+        out = []
+        for key in sorted(set(run) | set(other)):
+            out += own_differences(run[key], other[key], path + (key,)) if key in run and key in other else [path + (key,)]
+        return out
+    if isinstance(run, list):
+        out = [path] if len(run) != len(other) else []
+        for k, (x, y) in enumerate(zip(run, other)):
+            out += own_differences(x, y, path + (k,))
+        return out
+    if path == ("h1", "p"):
+        try:
+            x, y = float(run), float(other)
+        except ValueError:
+            return [path]
+        agree = 0 <= x <= 1 and 0 <= y <= 1 and abs(Fraction(x) - Fraction(y)) <= Fraction(1, 10**12)
+        return [] if agree else [path]
+    return [] if run == other else [path]
+
+
+def own_get(doc, path):
+    for token in path:
+        if isinstance(token, int) and isinstance(doc, list) and token < len(doc):
+            doc = doc[token]
+        elif isinstance(token, str) and isinstance(doc, dict) and token in doc:
+            doc = doc[token]
+        else:
+            return _ABSENT
+    return doc
+
+
+def own_text(path):
+    out = "$"
+    for token in path:
+        if isinstance(token, int):
+            out += f"[{token}]"
+        else:
+            out += f".{token}" if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", token) else f"[{json.dumps(token, ensure_ascii=False)}]"
+    return out
+
+
+def pick(doc, rng, path=()):
+    """A node of `doc` at or below `path` (which must exist); shallow nodes are the likelier ones."""
+    node = own_get(doc, path)
+    while isinstance(node, (dict, list)) and node:
+        if path and rng.random() < 0.25:
+            break
+        key = rng.choice(sorted(node)) if isinstance(node, dict) else rng.randrange(len(node))
+        path, node = path + (key,), node[key]
+    return path
+
+
+def damaged(doc, path, rng):
+    """(a copy of `doc` with one damage at the node `path`, the damage): another value, another type, null, a list element dropped or added, a key dropped or
+    added. Only the containers on the way are copied."""
+    node = own_get(doc, path)
+    kinds = ["type", "null"] if path else []
+    if isinstance(node, dict):
+        kinds += ["add_key"] + (["drop_key"] * 2 if node else [])
+    elif isinstance(node, list):
+        kinds += ["add_element"] + (["drop_element"] * 2 if node else [])
+    else:
+        kinds += ["value"] * 4
+    kind = rng.choice(kinds)
+    if kind == "drop_key":
+        gone = rng.choice(sorted(node))
+        new = {k: v for k, v in node.items() if k != gone}
+    elif kind == "add_key":
+        new = {**node, rng.choice(("zz", "a key")): rng.choice((1, "1/3", None, {}))}
+    elif kind == "drop_element":
+        k = rng.randrange(len(node))
+        new = node[:k] + node[k + 1:]
+    elif kind == "add_element":
+        new = node + [node[rng.randrange(len(node))] if node else 7]
+    elif kind == "null":
+        new = None
+    elif kind == "type":
+        choices = [7, "x", True, [], {}, [1, 2], {"a": 1}]
+        new = rng.choice([c for c in choices if type(c) is not type(node)])
+    elif isinstance(node, bool):
+        new = not node
+    elif isinstance(node, int):
+        new = node + rng.choice((1, 2))
+    elif path == ("h1", "p") and isinstance(node, str):
+        try:
+            new = rng.choice((repr(float(node) + 5e-13), repr(float(node) + 2e-12), "0.5"))
+        except ValueError:
+            new = "0.5"
+    elif isinstance(node, str):
+        new = rng.choice(("1/3", "0.25", node + "1"))
+    else:
+        new = "1/3"
+    return put(doc, path, new), (path, new)
+
+
+def put(doc, path, new):
+    if not path:
+        return new
+    out = dict(doc) if isinstance(doc, dict) else list(doc)
+    out[path[0]] = put(doc[path[0]], path[1:], new)
+    return out
+
+
+def cut_down(value, name=None):
+    """A valid result with fewer claims, sources, atoms, folds and permutations (the structure stays; the schema's minima do not): small enough for many
+    random pairs."""
+    if isinstance(value, dict):
+        keys = sorted(value)[:2] if name in ("assignment", "claims", "scores_L", "sources") else list(value)
+        return {key: cut_down(value[key], key) for key in keys}
+    if isinstance(value, list):
+        return [cut_down(child) for child in (value if name == "attempts" else value[:2])]
+    return value
+
+
+class RandomPairTests(CompareCase):
+    """The last repairs: random pairs of damaged results of both agents, on the function level (a damaged document need not validate). Whatever the two agents
+    have, (a) every difference between the run and the second agent is in the report, as a confirmed disagreement at that path or as an objection, and (b) a
+    disagreement is confirmed only where the second agent itself differs from the run or gives no value."""
+
+    PAIRS, FULL_PAIRS = 1500, 20  # on the cut-down results, and on the results as they are
+    SEED = 20261222
+
+    def pair(self, run, rng):
+        first, done = run, []
+        for _ in range(rng.randint(1, 3)):
+            first, damage = damaged(first, pick(first, rng), rng)
+            done.append(damage)
+        second = run
+        for _ in range(rng.randint(1, 3)):
+            path, new = rng.choice(done)
+            chance = rng.random()
+            if chance < 0.2 and path and own_get(second, path[:-1]) is not _ABSENT and own_get(second, path) is not _ABSENT:
+                second = put(second, path, new)  # the same damage
+                continue
+            if chance < 0.65:  # near a damage of the first agent: at, above or below it
+                near = path[:rng.randint(max(len(path) - 2, 0), len(path))]
+                while own_get(second, near) is _ABSENT:
+                    near = near[:-1]
+                path = pick(second, rng, near) if rng.random() < 0.5 else near
+            else:
+                path = pick(second, rng)
+            second, _ = damaged(second, path, rng)
+        return first, second
+
+    def test_every_difference_is_reported_and_no_block_is_withdrawn_without_one(self):
+        rng = random.Random(self.SEED)
+        full = [(self.run2, self.schema2), (results_doc("o4", True), self.schema3), (self.run3, self.schema3), (results_doc("o2", False), self.schema2)]
+        self.assertEqual({r["outcome"] == "not_enough_eligible_worlds" for r, _ in full}, {True, False})
+        small = [(cut_down(run), schema) for run, schema in full]
+        seen = dict.fromkeys(("pairs", "confirmed", "erred", "objection", "where_the_prr_differs", "below_an_erred_one", "prr_has_nothing"), 0)
+        while seen["pairs"] < self.PAIRS + self.FULL_PAIRS:
+            runs = small if seen["pairs"] < self.PAIRS else full
+            run, schema = runs[seen["pairs"] % len(runs)]
+            first, second = self.pair(run, rng)
+            found = CMP.compare_docs(run, first)
+            if not found:
+                continue  # no resolution agent is started
+            seen["pairs"] += 1
+            resolved = CMP.resolve(CMP.classify(schema, found, run["outcome"]), run, given=True, doc=second)
+            objections = CMP.find_objections(schema, run, first, second, resolved, run["outcome"])
+            theirs = own_differences(run, second)
+            confirmed = {tuple(d["tokens"]) for d in resolved if d["resolution"] == "confirmed"}
+            # (a), and no objection where there is no difference or beside a confirmed disagreement of the same path
+            self.assertEqual(sorted(o["path"] for o in objections), sorted(own_text(p) for p in theirs if p not in confirmed), (first, second))
+            # (b): at the path of a confirmed disagreement the second agent differs, or the run has a value there and it has none
+            for path in confirmed:
+                lacks = own_get(second, path) is _ABSENT and own_get(run, path) is not _ABSENT
+                self.assertTrue(path in theirs or lacks, (path, first, second))
+            erred = [tuple(d["tokens"]) for d in resolved if d["resolution"] == "first_agent_erred"]
+            prr_paths = set(own_differences(run, first))
+            seen["confirmed"] += len(confirmed)
+            seen["erred"] += len(erred)
+            seen["objection"] += len(objections)
+            seen["where_the_prr_differs"] += sum(1 for p in theirs if p not in confirmed and p in prr_paths)
+            seen["below_an_erred_one"] += sum(1 for p in theirs if any(len(p) > len(t) and p[:len(t)] == t for t in erred))
+            seen["prr_has_nothing"] += sum(1 for p in theirs if p not in confirmed and own_get(first, p) is _ABSENT)
+        for name, count in seen.items():  # the pairs reach every case; the fifth is rare (a list of another length where the PRR has no list)
+            self.assertGreater(count, 0 if name == "where_the_prr_differs" else 100, (name, seen))
 
 
 if __name__ == "__main__":

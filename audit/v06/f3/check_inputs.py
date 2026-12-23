@@ -15,16 +15,17 @@ The report is one deterministic JSON file (sorted keys, two-space indent, one fi
 
 `checks` follows the form of `input_checks_file` in OUTPUT_SCHEMA.json: one entry {"check", "file", "attempt", "passed", "reason"} for `attempt_files` and
 `bootstrap`, one for `manifest` when it passes (one per failing file when it fails), and for every valid attempt one for each of `split_permutation`,
-`reports`, `truth`, `rules` and `sources`; a failed check names the input file, the attempt and a short reason. An attempt file whose status cannot be read (an
-entry that is no regular file, no JSON, no object, an unknown or malformed `stage_status`) has a failed `fields` entry and its five checks are failed checks; a
-file of status generation_failed or invalid has none. A folder without `RUN.json`, also when the
+`reports`, `truth`, `rules` and `sources`; a failed check names the input file, the attempt and a short reason. An attempt file whose status cannot be read
+(listed in the manifest but absent from the folder, an entry that is no regular file, no JSON, no object, an unknown or malformed `stage_status`) has a failed
+`fields` entry and its five checks are failed checks, each with the file, the attempt and the reason; a file of status generation_failed or invalid has none. A
+name of the manifest that is longer than a file name can be (255 characters) is not taken for an attempt file. A folder without `RUN.json`, also when the
 manifest does not list it, and an entry of the folder that is not a regular file (a directory, a link; it is not opened) are failures of the `manifest` check
-that name it. `fields` is the allowed-and-forbidden-fields check: one entry {"file", "passed", "problems"} per file, and a failed one for an absent `RUN.json`
-or `MANIFEST.json`; it holds when the file's key set is exactly the whitelist of sections 3.1 to 3.3 at every depth (an extra key is forbidden: a result of any
-stage the recomputation derives, an eligibility status, a universe, a group, a score, an AUC, a macro, M_w, a statistic, a decision or a selection, or anything
-else), the values at every depth have the types of the format, `stage_status` is one of generation_failed, invalid and valid, a rule's id is a string, no class
-unit names a relation atom or an atom twice (a class unit outside the vocabulary is no failure, instructions section 5.1), and every constant of `RUN.json`
-equals the protocol's, `t_crit` included.
+that name it. `fields` is the allowed-and-forbidden-fields check: one entry {"file", "passed", "problems"} per file, and a failed one for an absent `RUN.json`,
+`MANIFEST.json` or listed attempt file; it holds when the file's key set is exactly the whitelist of sections 3.1 to 3.3 at every depth (an extra key is
+forbidden: a result of any stage the recomputation derives, an eligibility status, a universe, a group, a score, an AUC, a macro, M_w, a statistic, a decision
+or a selection, or anything else), the values at every depth have the types of the format, `stage_status` is one of generation_failed, invalid and valid, a
+rule's id is a string, no class unit names a relation atom or an atom twice (a class unit outside the vocabulary is no failure, instructions section 5.1), and
+every constant of `RUN.json` equals the protocol's, `t_crit` included.
 
 A malformed value never stops the tool: a check that it makes impossible is a failed check with the reason.
 
@@ -53,6 +54,7 @@ N_REQUIRED, MAX_ATTEMPTS, N_FOLDS, ALPHA_E, REPLICATES, N_SOURCES = 30, 64, 4, "
 STATUSES = ("generation_failed", "invalid", "valid")
 ATTEMPT_CHECKS = ("split_permutation", "reports", "truth", "rules", "sources")
 T_CRIT = "0x1.b2f9fd22b609ap+0"  # the critical value of 29 degrees of freedom, as float.hex
+MAX_NAME = 255  # the longest file name; a longer name of the manifest is no attempt file (its index could not even be read as an integer)
 FORBIDDEN_WORDS = ("eligib", "universe", "group", "score", "auc", "macro", "m_w", "statistic", "decision", "selected", "selection", "reject", "outcome", "t_squared")
 
 _ATOM = re.compile(r"^([^\s(),]+)\(([^\s(),]+(?:,[^\s(),]+)*)\)$")
@@ -440,11 +442,14 @@ def check_folder(folder, *, n_required: int = N_REQUIRED, max_attempts: int = MA
         elif doc.get("attempt") != int(_ATTEMPT_NAME.match(name).group(1)):
             problem = f"{name}: the attempt field is not the file index"
     checks.append(_check("attempt_files", None if problem is None else "attempt_NN.json", None, problem))
-    for name in sorted(set(names) | {n for n in irregular if _ATTEMPT_NAME.fullmatch(n)}):
+    gone = {n for n in listed or () if len(n) <= MAX_NAME and _ATTEMPT_NAME.fullmatch(n)} - set(files) - set(irregular)  # listed but absent
+    for name in sorted(set(names) | {n for n in irregular if _ATTEMPT_NAME.fullmatch(n)} | gone):
         doc = docs.get(name)
         index = int(_ATTEMPT_NAME.match(name).group(1))
         if name in irregular:
             problems, unread = absent(name), "not a regular file"
+        elif name in gone:
+            problems, unread = absent(name), "listed in the manifest but absent"
         else:
             problems = ["not JSON"] if doc is None else _attempt_fields(doc, index)
             unread = _unreadable_status(doc)
