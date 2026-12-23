@@ -1260,8 +1260,13 @@ derived from these numbers. The binomial model assumes independent attempts with
    `tests/test_v06_*`); the truth-free contested-atom counts at F = 4 on the development worlds are computed and recorded
    (part 3c-1: `audit/v06/devcounts.py`, draws 0–99 at ω = 1.00, recorded in `prereg/v06/DEV_COUNTS_F4.json`; §9).
    If the code shows that the text is ambiguous or wrong, the text is corrected first, with the author's decision.
-5. **Smoke test** on development worlds (700000 upward): F1–F4, the eligibility status, definedness of every analysis,
-   timing. No real correctness is computed: the development mode has no code path to the truth.
+5. **Smoke test** on development worlds (700000 upward), `run_v06 dev` (A57): F1–F4, the structural definedness (OC, OR
+   and D not empty in every evaluation fold) and the timing. No real correctness is computed: the development mode has no
+   code path to the truth. It therefore shows neither the eligibility status nor whether an analysis that needs labels is
+   defined. For these two the evidence before the freeze is the pair of synthetic rehearsals of part 3c-2 (§9, C), made with
+   the same code of the attempts, the analysis and the report. What they do not show is listed there; a decision that does
+   not occur in them is covered by the unit tests only. After a later change of this code the rule C3 of §9 applies to them
+   (author, 2026-12-23, (a)).
 6. **Blind review** of text and code together in the Independent session (author's sequence). A real protocol problem it
    finds is corrected first in this text, with the author's decision, and the code is then updated to the corrected
    text; the code's current behaviour never defines the protocol retroactively. The suite and the smoke test are run
@@ -5781,6 +5786,25 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The rehearsals stand (C3).** The instructions, the schema, `compare.py`, `check_inputs.py` and the lock are unchanged. The new rules concern what the Independent session does and what the report prints; the agent's computation uses none of them. The format round was no part of the six rehearsals, whose results all had the right form.
 - **The author's approval and the acceptance of part 3c-2 (2026-12-23):** "Metni, kaydı ve commit'ini onaylıyorum, 3c-2'yi kabul ediyorum" (I approve the text, the record and its commit, and I accept 3c-2). It covers one local commit of this file.
 - **What the acceptance does not cover** is listed in §9, C, "What it does not show", and in the known gaps of the closing rules. Open: the steps of §8 from 5 on, each with its own approval.
+
+### The commit of the closing of part 3c-2 (2026-12-23, recorded afterwards)
+
+- **The commit:** `71557083cd2f3087e6c665ce6a12079d48f6aeea`, parent `897054e994107f5b8a8948fa890df688a14e2f24`: this file only. Not pushed. Before it the 60 modules that name this file ran on its text: 1,887 tests, none failed, 5 skipped. After it the tree was clean and the 517 frozen entries were unchanged.
+
+### The smoke test (§8 step 5, 2026-12-23)
+
+- **The author's approval:** "Smoke testi onaylıyorum" (I approve the smoke test).
+- **The run:** `run_v06 dev --n 4` on `7155708`, once, 11:32:23Z to 11:33:34Z, with the criteria written before it. Exit status 0. Four valid worlds in four draws; F1, F2, F3 and F4 pass in all four; no violation of the score invariant; OC, OR and D not empty in all four folds of all four worlds; 8.8 to 25.5 seconds for a world, beside two processes of other work. The document passed the allowlist and holds no key of a result. The repository, `run/` and `run_dev/` were unchanged.
+- **A difference between the text and the mode.** Step 5 also named the eligibility status and the definedness of every analysis. A mode without labels cannot show them, and A57 never said that it does. The author: "Aslında b'ye daha yakınım ama güvenilirlik daha önemli. Bu yüzden metni düzeltmeyi seçiyorum" (I am actually closer to (b), but reliability matters more; so I choose to correct the text). (b) was a path with synthetic labels in the development mode; it would have opened the code and weakened the rule that this mode has no path to labels.
+- By step 6 the smoke test is run again after the repairs of the blind review.
+
+### The plan of the final blind review (§8 step 6, 2026-12-23)
+
+- **The author's approval:** "Paketi, commit'i ve üç incelemenin başlatılmasını zincir olarak onaylıyorum" (I approve the package, the commit and the start of the three reviews as a chain).
+- **Two new agents of the Independent session,** with separate scopes, because text and code are too large for one: A, from the question to the printed sentence (sections 1 to 5 and 7); B, the run, the gate, the freeze and the recomputation (sections 6, 8 and 9). Neither knows of the other's results.
+- **The external model** (one call, text only) as an additional reader of sections 1 to 5 and 7 with the code of the verdict. It does not stand for this review.
+- **Their copies:** the commit of this record, without the four sealed files. This section and Appendix A.8 and A.10 to A.16 lie apart, because they name findings of others; a reviewer opens them only after its own findings are saved, which the transcript shows.
+- **Afterwards:** the designer runs the example of every finding and brings one list to the author. No repair starts without the author's approval.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
