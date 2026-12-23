@@ -7,6 +7,9 @@ control ends the analysis at once and no later control runs. If anything is inva
 result then carries no AUC, t, p or bootstrap value at all. Labels come from the attempt records (read earlier through the injected
 truth access); this module reads no truth.
 
+The levels of the arms E and S (`arm_levels`, the head of block 7) are part of H2's side of the run and are computed outside the guard of the
+further descriptive analyses (`confirm.further`); the S levels are None if F6 failed.
+
 With a full selection (`n_required` worlds) `analyze` computes the world-level bootstrap index array ONCE (`BOOT.resamples`), uses that very array for
 the lower bound and the H2 intervals, and keeps it in `PrimaryResult.bootstrap_index` (part 3c-2 B, B-K2: the post-run recomputation gets the array that
 was used, never a regenerated one). With fewer worlds, and in an invalid result, it is None.
@@ -56,6 +59,7 @@ class PrimaryResult:
     further: object = None  # a confirm.further.Further: the descriptive analyses of phase 2b (None: not computed)
     f6: object = None  # the F6 FidelityResult (a failure withholds the H3 block and the S-dependent H2 quantities; the run stays valid)
     bootstrap_index: object = field(default=None, compare=False, repr=False)  # B-K2: the (10000, N) index array `analyze` computed once and used for the lower bound and the H2 intervals (None: no full selection)
+    arm_levels: dict | None = None  # {"E": {level: Summary}, "S": the same or None (F6 failed)}: the levels of the arms, the head of block 7
 
 
 def learned_world_data(attempt, arm: str = ARM_L) -> list:
@@ -92,8 +96,15 @@ class _IdentityFailure(Exception):
         self.failure = failure
 
 
+def _levels(pairs: list) -> dict:
+    """The five-number summaries of the world values and of the component AUCs of one arm: `pairs` is [(M_w, {group: AUC})] over the worlds."""
+    out = {"macro": summarize([m for m, _ in pairs])}
+    out.update({g: summarize([comp[g] for _, comp in pairs]) for g in GROUPS})
+    return out
+
+
 def _descriptive(attempts_result, index, f6_check, fixture_problems, world_components) -> tuple:
-    """(H3Result, H2Result, F6 result, Further) of the selected worlds, computed from their truth-free records and the labels read earlier.
+    """(H3Result, H2Result, F6 result, Further, the levels of the arms E and S) of the selected worlds, computed from their truth-free records and the labels read earlier.
     Every selected record must be a `WorldRecord`: anything else is a programming error (TypeError), never a silent skip of the
     H3 and H2 blocks."""
     attempts = attempts_result.selected_attempts
@@ -103,8 +114,10 @@ def _descriptive(attempts_result, index, f6_check, fixture_problems, world_compo
     world_h3s = [H3.world_h3(a.record, a.labels) for a in attempts]
     f6 = FID.result("F6", list(fixture_problems) + list(f6_check(world_h3s, attempts)))
     h2_worlds = []
+    e_values = []
     for wh3, a in zip(world_h3s, attempts):
         m_e, comp_e = H2.e_world_values(a.record, a.labels)
+        e_values.append((m_e, comp_e))
         if f6.ok:
             try:
                 h2_worlds.append(H2.world_h2(wh3, m_e, comp_e))
@@ -117,8 +130,9 @@ def _descriptive(attempts_result, index, f6_check, fixture_problems, world_compo
         for level, holds in h2.mean_identity.items():
             if holds is False:  # the identity of the means broke
                 raise _IdentityFailure(Failure("H2_IDENTITY", f"selected worlds (means), level {level}", None, None))
+    levels = {"E": _levels(e_values), "S": _levels([(w.m_s, w.comp_s) for w in world_h3s]) if f6.ok else None}
     further = FURTHER.analyze(attempts_result, world_h3s if f6.ok else None, h2_worlds, world_components)
-    return (H3.analyze(world_h3s) if f6.ok else None), h2, f6, further
+    return (H3.analyze(world_h3s) if f6.ok else None), h2, f6, further, levels
 
 
 def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None, *, crit: float | None = None,
@@ -163,13 +177,13 @@ def analyze(attempts_result, bootstrap_seed: int, failure: Failure | None = None
     if descriptive:
         fixture = FID.f6_fixture() if f6_fixture_problems is None else f6_fixture_problems
         try:
-            h3, h2, f6, further = _descriptive(attempts_result, index, f6_check, fixture, world_components)
+            h3, h2, f6, further, levels = _descriptive(attempts_result, index, f6_check, fixture, world_components)
         except _IdentityFailure as exc:  # a broken mathematical invariant: an invalid run, no number kept
             return invalid_result(attempts_result, exc.failure)
     else:
-        h3 = h2 = f6 = further = None
+        h3 = h2 = f6 = further = levels = None
     return PrimaryResult(out, (), attempts_result, h1, lower, discordant, means, summaries, world_components,
-                         tuple(prod["values"]), mirror, None, h3, h2, further, f6, bootstrap_index=index)
+                         tuple(prod["values"]), mirror, None, h3, h2, further, f6, bootstrap_index=index, arm_levels=levels)
 
 
 def report_data(result: PrimaryResult) -> ReportData:
@@ -195,4 +209,5 @@ def report_data(result: PrimaryResult) -> ReportData:
         invalid=result.invalid, failure=result.failure, counters=counters, h1=result.h1, lower_bound=result.lower_bound,
         discordant=result.discordant, component_means=result.component_means, component_summaries=result.component_summaries,
         mirror_status=None if result.mirror is None else result.mirror.status, h3=result.h3, h2=result.h2,
-        f6_ok=None if result.f6 is None else result.f6.ok, further=result.further)
+        f6_ok=None if result.f6 is None else result.f6.ok, further=result.further, arm_levels=result.arm_levels,
+        further_error=getattr(result.further, "error", None))

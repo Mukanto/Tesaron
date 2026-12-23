@@ -49,6 +49,16 @@ class RealWorldBaselineTests(unittest.TestCase):
         self.assertTrue(FID.f1(replace(self.record, folds=swapped)))
         self.assertEqual(FID.f1(self.record), [])
 
+    def test_f1_fails_for_the_leak_of_the_evaluated_fold_into_the_training_set(self):
+        # the reviewers' leak (2026-12-23): trained on all reports, a pass learns from the reports it is evaluated on. F2 to F4 take the
+        # training reports from the record, so only F1 can see it, and it stops the world's controls there
+        fr = self.record.folds[2]
+        leak = replace(fr, train_reports=tuple(self.record.inputs.reports))
+        record = replace(self.record, folds=(*self.record.folds[:2], leak, self.record.folds[3]))
+        self.assertEqual(FID.f1(record), ["fold 2: the training reports are not exactly those of the other folds"])
+        results = FID.run_f1_f4(record)
+        self.assertEqual([(r.code, r.ok, r.fold) for r in results], [("F1", False, 2)])
+
     def tampered(self, mutate):
         fr = self.one.folds[0]
         arms = replace(fr.arms, record_L=copy.deepcopy(fr.arms.record_L), record_IN=copy.deepcopy(fr.arms.record_IN))

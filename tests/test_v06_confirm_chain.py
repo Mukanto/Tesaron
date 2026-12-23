@@ -136,6 +136,9 @@ class GitRepoCase(unittest.TestCase):
         self.git("config", "core.autocrlf", "false")
         self.git("config", "commit.gpgsign", "false")
         self.git("remote", "add", "origin", self.remote.as_posix())
+        public = mock.patch.object(CH, "PUBLIC_URL", self.remote.as_posix())  # the local bare repository stands for the public one
+        public.start()
+        self.addCleanup(public.stop)
 
     def git(self, *args, check=True):
         res = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True)
@@ -160,7 +163,11 @@ def addendum_block(digest_text: str) -> str:
 class ChainBase(GitRepoCase):
     """The order of step 10: the freeze commit public, the digest addendum public in its own commit, the salt commit local."""
 
-    def stage(self, push_freeze=True, push_addendum=True, push_salt=False, salt_doc=None, addendum="default", add_addendum=True):
+    def stage(self, push_freeze=True, push_addendum=True, push_salt=False, salt_doc=None, addendum="default", add_addendum=True,
+              record=True, extra=(), ignore=()):
+        if ignore:  # ignore rules of the FROZEN .gitignore: a later commit of it is refused by the chain (CHAIN_AFTER_FREEZE)
+            gi = self.root / ".gitignore"
+            gi.write_bytes(gi.read_bytes() + "".join(line + chr(10) for line in ignore).encode("utf-8"))
         self.commit("tree")
         manifest = write_manifest(self.root)
         self.freeze_commit = self.commit("freeze")
@@ -169,15 +176,19 @@ class ChainBase(GitRepoCase):
             self.push()
         self.addendum_commit = None
         if add_addendum:
-            record = self.root / "prereg" / "v06" / "FREEZE_RECORD.md"
+            freeze_record = self.root / "prereg" / "v06" / "FREEZE_RECORD.md"
             digest_text = SALT.digest(SALT_HEX) if addendum == "default" else addendum
-            record.write_bytes(record.read_bytes() + addendum_block(digest_text).encode("utf-8"))
+            freeze_record.write_bytes(freeze_record.read_bytes() + addendum_block(digest_text).encode("utf-8"))
             self.addendum_commit = self.commit("addendum")
             if push_addendum:
                 self.push()
         doc = {"freeze_commit": self.freeze_commit, "core_sha256": self.core, "salt": SALT_HEX}
         doc.update(salt_doc or {})
         put(self.root, CH.SALT_REL, json.dumps(doc))
+        if record:  # the Independent session's record is committed with SALT.json (step 10.4)
+            put(self.root, SALT.RECORD_REL, "{}\n")
+        for rel in extra:  # files that have no place after the freeze
+            put(self.root, rel)
         self.salt_commit = self.commit("salt")
         if push_salt:
             self.push()
@@ -235,7 +246,7 @@ class ChainTests(ChainBase):
 
     def test_the_public_remote_is_fetched_afresh(self):
         self.stage()
-        self.refused("CHAIN_REMOTE_REFS", remote="nowhere")  # the listing is the first thing that fails
+        self.refused("CHAIN_REMOTE_REFS", remote="nowhere", public_url="nowhere")  # the listing is the first thing that fails
         # a local remote-tracking ref that is stale is refreshed by the fetch: the remote moved on with a commit the clone lacks
         other = Path(self.tmp) / "other"
         subprocess.run(["git", "clone", "-q", self.remote.as_posix(), str(other)], check=True, capture_output=True)
@@ -697,7 +708,7 @@ class RemoteInventoryTests(ChainBase):
 
     def test_a_remote_that_cannot_be_listed_gives_the_listing_refusal_first(self):
         self.stage()
-        self.refused("CHAIN_REMOTE_REFS", remote="nowhere")
+        self.refused("CHAIN_REMOTE_REFS", remote="nowhere", public_url="nowhere")  # the address is the expected one: the listing is what fails
 
     def test_a_namespace_copy_or_origin_main_that_differs_from_the_advertised_id_is_a_mismatch(self):
         self.stage()
@@ -803,23 +814,20 @@ class TreeCleanTests(ChainBase):
         self.check()
 
     def test_an_ignored_pycache_file_is_refused_with_no_exemption(self):
-        self.stage()
-        self.ignore("__pycache__/", "*.py[cod]")
+        self.stage(ignore=("__pycache__/", "*.py[cod]"))
         self.check()
         put(self.root, "audit/__pycache__/x.cpython-314.pyc", "bytecode")
         self.assertIn(("!!", "audit/__pycache__/x.cpython-314.pyc"), self.status())
         self.dirty()
 
     def test_an_ignored_pycache_file_is_refused_in_mode_reproduce_too(self):
-        self.stage(push_salt=True)
-        self.ignore("__pycache__/")
+        self.stage(push_salt=True, ignore=("__pycache__/",))
         self.check(mode="reproduce")
         put(self.root, "tests/__pycache__/y.cpython-314.pyc", "bytecode")
         self.dirty("reproduce")
 
     def test_a_file_inside_an_ignored_directory_is_listed_one_by_one_and_refused(self):
-        self.stage()
-        self.ignore("build/", ".venv/", "run_dev/")
+        self.stage(ignore=("build/", ".venv/", "run_dev/"))
         self.check()
         for rel in ("build/sub/lib.txt", ".venv/Lib/x.txt", "run_dev/out.json"):
             put(self.root, rel)
@@ -1271,6 +1279,89 @@ class FsAuditTests(ChainBase):
         self.assertNotIn(b"120000", modes)
 
 
+class RemoteUrlTests(ChainBase):
+    """PREREG 8.10, "The public repository" (2026-12-23): the effective URL of `origin` is exactly the public address."""
+
+    def test_the_constant_is_the_address_of_the_prereg(self):
+        CH_PUBLIC = re.search(r"\*\*The public repository \(2026-12-23, after the blind review\)\*\* is `([^`]+)`", " ".join(PREREG.split()))
+        self.assertIsNotNone(CH_PUBLIC)
+        source = (ROOT / "audit" / "v06" / "confirm" / "chain.py").read_text(encoding="utf-8")
+        self.assertIn(f'PUBLIC_URL = "{CH_PUBLIC.group(1)}"', source)  # (the module's value is patched in the repository tests)
+
+    def never(self, *args, **kwargs):
+        raise AssertionError("another address is refused before anything is listed or fetched")
+
+    def test_another_address_is_refused_before_anything_is_listed(self):
+        self.stage()
+        self.check()  # the control: the address matches
+        self.refused("CHAIN_REMOTE_URL", public_url="https://github.com/Mukanto/Tesaron.git", list_refs=self.never)
+        self.refused("CHAIN_REMOTE_URL", public_url=self.remote.as_posix() + "/", list_refs=self.never)  # exactly this text
+        other = Path(self.tmp) / "elsewhere.git"
+        shutil.copytree(self.remote, other)  # a remote of another address with the same refs cannot stand for it
+        self.git("remote", "set-url", "origin", other.as_posix())
+        self.refused("CHAIN_REMOTE_URL", list_refs=self.never)
+
+    def test_the_effective_address_counts_not_the_configured_one(self):
+        self.stage()
+        other = Path(self.tmp) / "rewritten.git"
+        shutil.copytree(self.remote, other)
+        self.git("config", f"url.{other.as_posix()}.insteadOf", self.remote.as_posix())
+        self.assertEqual(self.git("config", "remote.origin.url"), self.remote.as_posix())
+        self.refused("CHAIN_REMOTE_URL", list_refs=self.never)
+
+
+class AfterFreezeTests(ChainBase):
+    """PREREG 8.10.5, "Nothing else after the freeze" (2026-12-23; `CHAIN_AFTER_FREEZE`)."""
+
+    def test_a_clean_chain_records_head_the_public_main_and_the_number_of_refs(self):
+        self.stage()
+        res = self.check()
+        self.assertEqual((res.head, res.public_main, res.n_public_refs), (self.salt_commit, self.addendum_commit, 1))
+        self.git("push", "-q", "origin", f"{self.freeze_commit}:refs/heads/side")
+        self.assertEqual(self.check().n_public_refs, 2)
+
+    def test_in_mode_test_a_new_file_of_any_kind_is_refused(self):
+        for rel in ("audit/v06/auc/__init__.py", "bisect.py", "notes.md", "run/v06/PER_WORLD.json", "prereg/v06/reviews/r2/report.json"):
+            self.fresh_repo()
+            self.stage(extra=(rel,))
+            self.refused("CHAIN_AFTER_FREEZE")
+
+    def test_in_mode_test_the_three_files_must_all_differ_and_head_is_the_salt_commit(self):
+        self.stage(record=False)
+        self.refused("CHAIN_AFTER_FREEZE")
+        self.fresh_repo()
+        self.stage()
+        self.git("commit", "-q", "--allow-empty", "-m", "a commit after the salt commit")
+        self.refused("CHAIN_AFTER_FREEZE")
+
+    def test_in_mode_reproduce_a_published_run_and_documents_are_allowed(self):
+        self.stage(push_salt=True)
+        for rel in ("notes.md", "audit/v06/README.md", "run/v06/run-0123/RESULTS.json", "run/v06/RECEIPT_RECORD.json",
+                    "prereg/v06/reviews/r2/report.json"):
+            put(self.root, rel)
+        self.commit("the published run")
+        self.assertEqual(self.check(mode="reproduce").head, self.git("rev-parse", "HEAD"))
+
+    def test_in_mode_reproduce_code_and_other_files_are_refused(self):
+        for rel in ("audit/v06/auc/__init__.py", "bisect.py", "run/v06/tool.py", "run/v06/x.PYD", "prereg/v06/reviews/r2/a.pyc", "run/v06/a.pth",
+                    "prereg/v06/reviews/a.zip", "extra.txt", "run/v07/x.json", "audit/v06/data.json"):
+            self.fresh_repo()
+            self.stage(push_salt=True)
+            put(self.root, rel)
+            self.git("add", "-f", "-A")
+            self.commit("added after the freeze")
+            self.refused("CHAIN_AFTER_FREEZE", mode="reproduce")
+
+    def test_in_mode_reproduce_a_renamed_file_counts_at_both_places(self):
+        self.stage(push_salt=True)
+        self.git("mv", "README.md", "run/v06/README.json")  # README.md lies outside the manifest: only this check sees it go
+        self.commit("moved")
+        self.check(mode="reproduce")  # README.md ends in .md and the new place lies under run/v06/
+        self.git("mv", "LICENSE", "run/v06/LICENSE.json")
+        self.commit("moved another")
+        self.refused("CHAIN_AFTER_FREEZE", mode="reproduce")  # LICENSE itself is gone: a rename is not collapsed into its new place
+
+
 class ProofTests(GitRepoCase):
     def test_a_chain_result_cannot_be_forged(self):
         for args in (("c", "s", "f", "g"), ("c", "s", "f", "g", object())):
@@ -1288,6 +1379,7 @@ class ProofTests(GitRepoCase):
             ACCESS.grant("passed", labels, support)
         helper = ChainTests("test_a_complete_chain_passes_in_mode_test_and_returns_the_proof")
         helper.tmp, helper.count = self.tmp, 100
+        self.addCleanup(helper.doCleanups)  # the helper's patches end with this test
         helper.fresh_repo()
         helper.stage()
         token = CH.check(helper.root)

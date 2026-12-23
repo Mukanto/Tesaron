@@ -4,6 +4,7 @@ reruns (hours) are not made here: the reproduction is tried with stand-in starte
 from __future__ import annotations
 
 import builtins
+import hashlib
 import io
 import json
 import os
@@ -19,7 +20,7 @@ from audit import freeze as base
 from audit.prefreeze_check import gate_file_hashes
 from audit.v06 import freeze as F
 from audit.v06 import prefreeze_check as PF
-from tests.test_v06_gate_lock import Repo as KapiRepo
+from tests.test_v06_gate_lock import H1_NAME, Repo as KapiRepo, seal
 from tests.test_v06_prefreeze_fixture import (FROZEN_STATUS, PINNED_NAME, PINNED_ROW, REPRODUCED, ROOT, SEALED, VOID_NAME, VOID_SHA, FixtureCase, commit_all, git, git_state, put,
                                               real_state, tree_state)
 
@@ -35,8 +36,10 @@ class GateCase(FixtureCase):
         self.expected = kapi.identity()
         self.kapi = kapi
         cert = {"body": {"m_comparisons": 5, "alpha_per_bound": 0.005, "tool_version": "0.5.1", "verdict": "FALSIFIABLE",
-                         "components": [{"flags": ["B", "A"]}, {"flags": ["A"]}], "study": {"budget": {"samples": 100, "base_seed": 20261105},
-                                                                                           "targets": {"power": 0.80, "size": 0.05}}}, "body_sha256": "cd" * 32}
+                         "components": [{"flags": ["B", "A"]}, {"flags": ["A"]}], "mode": "full",
+                         "study": {"name": H1_NAME, "module_sha256": hashlib.sha256((ROOT / "audit/v06/gate/h1_study.py").read_bytes()).hexdigest(),
+                                   "budget": {"samples": 100, "base_seed": 20261105}, "targets": {"power": 0.80, "size": 0.05}}}}
+        seal(cert)  # `check_gate` compares with the study of the repository the lock lies in (PREREG 6.3)
         self.cert = cert
         put(repo, PF.CERT_REL, json.dumps(cert, indent=2) + "\n")
         self.write_tool(repo)
@@ -46,7 +49,7 @@ class GateCase(FixtureCase):
         obj, kind, peeled = self.expected
         return {"tool": "truth_gate", "tool_version": "0.5.1", "tag": "v0.5.1", "tag_object_sha": obj, "tag_object_type": kind, "tag_commit": peeled,
                 "tag_check": "identical to the tag and clean", "python": "3.14.2", "kapi_oss_commit": HEX,
-                "certificates": {"h1": {"verdict": "FALSIFIABLE", "body_sha256": "cd" * 32, "flags": ["A", "B"], "verify_exit": 0}},
+                "certificates": {"h1": {"verdict": "FALSIFIABLE", "body_sha256": self.cert["body_sha256"], "flags": ["A", "B"], "verify_exit": 0}},
                 "outside_report": {"branch": "one_component_reversed", "reversed_component": "OC", "samples": 100, "h1_rejections": 57,
                                    "statement": PF.lock.OUTSIDE_STATEMENT},
                 "files": gate_file_hashes(repo)}
@@ -99,11 +102,15 @@ class GateTests(GateCase):
     def test_a_certificate_field_and_a_tool_field_wrong_alone_are_problems_of_part_3b(self):
         repo = self.gate_repo()
         doc = self.tool(repo)
-        put(repo, PF.CERT_REL, json.dumps({**self.cert, "body": {**self.cert["body"], "alpha_per_bound": 0.05}}) + "\n")
+        wrong = seal({"body": {**self.cert["body"], "alpha_per_bound": 0.05}})  # sealed again: the one field is the one thing wrong
+        put(repo, PF.CERT_REL, json.dumps(wrong) + "\n")
+        doc["certificates"]["h1"]["body_sha256"] = wrong["body_sha256"]
         doc["files"] = gate_file_hashes(repo)
         self.write_tool(repo, doc)
         problems = self.check(repo)
-        self.assertEqual(len([p for p in problems if p.startswith(PF.CERT_REL)]), 1, problems)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith(PF.CERT_REL))
+        self.assertIn("alpha_per_bound", problems[0])
         repo2 = self.gate_repo()
         doc = self.tool(repo2)
         doc["tool_version"] = "0.5.0"

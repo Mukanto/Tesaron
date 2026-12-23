@@ -2,6 +2,7 @@
 fixture world (four identical folds: OC 4, OR 8, D 8 claims each), the allowlist on a real development world's record (no label), and the
 after-run aggregates on hand-built label counts."""
 
+import copy
 import inspect
 import unittest
 from fractions import Fraction
@@ -76,6 +77,15 @@ class FixtureWorldTests(unittest.TestCase):
         self.assertEqual(agg["n_universe"], {"min": 20, "median": 20, "max": 20})
         self.assertEqual(agg["n_claims"]["OR"], {"min": 8, "median": 8, "max": 8})
         self.assertEqual(ST.aggregate([]), {})
+
+    def test_a_rule_or_a_polarity_that_does_not_occur_in_a_fold_counts_as_0_there(self):
+        other = copy.deepcopy(self.report)
+        for fold in other["folds"].values():
+            fold["d_by_rule"], fold["d_by_polarity"] = {"Re": 8}, {"NEG": 8}
+        agg = ST.aggregate([self.report, other])
+        half = {"min": 0, "median": 4, "max": 8}  # by hand: four world-folds with 8, four with 0
+        self.assertEqual(agg["d_by_rule"], {"Rd": half, "Re": half})
+        self.assertEqual(agg["d_by_polarity"], {"NEG": half, "POS": half})
 
 
 class AllowlistTests(unittest.TestCase):

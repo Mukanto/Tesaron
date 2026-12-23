@@ -214,7 +214,8 @@ def identity(plan_name: str) -> "_Identity":
     def hex_of(text: str, length: int) -> str:
         return _sha256_of(f"prr-rehearsal|identity|{text}").hex()[:length]
 
-    return _Identity(hex_of("core", 64), hex_of(f"salt_digest|{plan_name}", 64), hex_of("freeze_commit", 40), hex_of("salt_commit", 40))
+    return _Identity(hex_of("core", 64), hex_of(f"salt_digest|{plan_name}", 64), hex_of("freeze_commit", 40), hex_of("salt_commit", 40),
+                     hex_of("head", 40), hex_of("public_main", 40), 1)
 
 
 @dataclass(frozen=True)
@@ -223,6 +224,9 @@ class _Identity:  # the fields of `runner.StartInfo`
     salt_digest: str
     freeze_commit: str
     salt_commit: str
+    head: str
+    public_main: str
+    n_public_refs: int
 
 
 @dataclass(frozen=True)

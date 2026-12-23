@@ -11,6 +11,7 @@ processes started at the same time make the same production (MAIN); the others a
 import ast
 import contextlib
 import dataclasses
+import functools
 import hashlib
 import importlib.util
 import io
@@ -50,7 +51,7 @@ STATUS_LINE = r"attempts by status: generation_failed \d+, invalid \d+, ineligib
 
 # the helper of a separate process: the same `produce` as the command's, with the git answer injected; it reports what it loaded and who read the truth
 HELPER = r"""
-import contextlib, io, json, sys
+import contextlib, functools, io, json, sys
 from pathlib import Path
 from audit.v06 import prr_rehearsal as R
 
@@ -71,6 +72,7 @@ if args["count"]:
         return real(self, atom)
 
     World.truth = truth
+R.RUN.python_path_problem = functools.partial(R.RUN.python_path_problem, {}, [], None)  # the module path of the machine is not asked
 p = args["plan"]
 plan = R.Plan(p[0], p[1], p[2], frozenset(p[3]), tuple(map(tuple, p[4])), frozenset(p[5]), p[6], p[7])
 captured = io.StringIO()
@@ -110,8 +112,13 @@ def no_bytecode():
         yield
 
 
+def clean_module_path():
+    """`run_test` also asks for a module path without PYTHONPATH, PYTHONHOME and a user site folder; the machine of the tests is not asked."""
+    return mock.patch.object(R.RUN, "python_path_problem", functools.partial(R.RUN.python_path_problem, {}, [], None))
+
+
 def produce(plan, out, git=CLEAN, **kw):
-    with no_bytecode():
+    with no_bytecode(), clean_module_path():
         return R.produce(plan, out, git_state=lambda repo: git, **kw)
 
 

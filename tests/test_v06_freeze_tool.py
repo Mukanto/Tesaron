@@ -104,10 +104,10 @@ class WriteTests(FixtureCase):
         self.assertFalse((repo / MANIFEST).exists())
 
     def test_the_command_without_the_flag_on_the_real_repository_writes_nothing(self):
-        before = real_state()
+        before, existed = real_state(), (ROOT / MANIFEST).exists()  # before the freeze and after it (PREREG 8 step 8, 2026-12-23)
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
             self.assertEqual(F.main(["write"]), 2)
-        self.assertFalse((ROOT / MANIFEST).exists())
+        self.assertEqual((ROOT / MANIFEST).exists(), existed)
         self.assertEqual(real_state(), before)
 
     def test_an_authorized_write_in_a_fixture_uses_the_format_of_the_frozen_tool(self):
@@ -297,10 +297,15 @@ class VerifyTests(FixtureCase):
 
     def test_verify_on_the_real_repository_reads_only(self):
         before = real_state()
-        with self.assertRaises(OSError):  # there is no manifest yet
-            F.verify(ROOT)
+        if (ROOT / MANIFEST).exists():  # after the freeze (PREREG 8 step 8, 2026-12-23): the frozen tree verifies, with coverage
+            self.assertEqual(F.verify(ROOT, coverage=True)[0], [])
+            expected = 0
+        else:
+            with self.assertRaises(OSError):  # there is no manifest yet
+                F.verify(ROOT)
+            expected = 2
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
-            self.assertEqual(F.main(["verify", "--coverage"]), 2)
+            self.assertEqual(F.main(["verify", "--coverage"]), expected)
         self.assertEqual(real_state(), before)
 
 

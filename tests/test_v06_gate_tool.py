@@ -168,7 +168,7 @@ class DriverEndToEndTests(ToolCase):
             self.assertNotIn(b"\r", raw)  # LF on every machine
             body = json.loads(raw)
             self.assertEqual(body["body"]["m_comparisons"], 5)
-            self.assertEqual(LOCK.check_certificate_fields(body), [])  # the fields the pre-freeze check pins hold for what the driver wrote
+            self.assertEqual(LOCK.check_certificate_fields(body, self.study), [])  # the fields the pre-freeze check pins hold for what the driver wrote
             code2, out2, _ = quiet(CERT.main, ["h1", "--verify", "--tool-out", str(self.tool)])
         self.assertEqual(code2, 0)  # the certificate verifies: the run is reproducible
         self.assertIn("identical to tag v0.5.1", out1)

@@ -11,6 +11,11 @@ arm and the L-S difference on every subset, dHeterogeneity of E_min and E_max) a
     A37  the >= 5/>= 5 subset  `confirm.sensitivity`               A38  the safety-wall subset                    `confirm.masks`
     A39  T-2 (L, Flat)         `confirm.t2`                        A39b the structural reports                    `confirm.structure`
 The writing of files, the canonical run manifest and the output allowlist belong to phase 3.
+
+An error here (PREREG 3.3, "An error in a descriptive analysis", author K1 (a), 2026-12-23): the contested atoms are part of `RESULTS.json`; they
+are computed first and outside the guard, and an error there ends the run. An `Exception` (never a BaseException) while the rest is computed
+withholds it: the result keeps the contested atoms and `error`, the exception's type name, and nothing else. The T-2 data of each selected world
+comes from the attempt loop, before the verdict, so a missing one is not an error of these analyses and is refused as before.
 """
 
 from __future__ import annotations
@@ -52,6 +57,7 @@ class Further:
     five_five_values: tuple  # the world values of the worlds that remain in the >= 5/>= 5 subset
     t2: object | None  # T2Result, None without T-2 data
     structure: dict  # {"worlds", "aggregate", "correct_wrong", "selection"}
+    error: str | None = None  # the type of the exception that withheld everything but `n`, `s_available` and `contested`
 
 
 def _other_arm(arm, attempts) -> dict:
@@ -77,9 +83,24 @@ def analyze(attempts_result, world_h3s, h2_worlds, world_components) -> Further:
     attempts = list(attempts_result.selected_attempts)
     n = len(attempts)
     s_ok = world_h3s is not None
+    # A36, first and outside the guard: it is part of RESULTS.json
+    contested = CONTESTED.analyze([CONTESTED.world_proportion([fr.scores["L"] for fr in a.record.folds],
+                                                              [fr.groups for fr in a.record.folds], a.labels) for a in attempts])
     for a in attempts:
         if a.t2 is None or len(a.t2.s_outcomes) != 20 or len(a.t2.fold_outcomes) != 4:
             raise TypeError("the further analyses need the full T-2 result (in-sample, 20 permutations, four folds) of every selected world")
+    try:
+        return _rest(attempts_result, attempts, world_h3s, h2_worlds, world_components, contested)
+    except Exception as exc:  # noqa: BLE001  K1 (a): the section is withheld, the verdict stands
+        return Further(n=n, s_available=s_ok, other_arms=None, pooled=None, sensitivity=None, source_path=None, assignment=None,
+                       safety_wall=None, contested=contested, five_five=None, subset=None, five_five_values=(), t2=None, structure=None,
+                       error=type(exc).__name__)
+
+
+def _rest(attempts_result, attempts: list, world_h3s, h2_worlds, world_components, contested) -> Further:
+    """Everything of `analyze` but the contested atoms: the part that an error withholds."""
+    n = len(attempts)
+    s_ok = world_h3s is not None
     perms = [[f.perm_scores for f in w.folds] for w in world_h3s] if s_ok else [None] * n
     m_l = [_l_world_value(a) for a in attempts]
 
@@ -104,10 +125,6 @@ def analyze(attempts_result, world_h3s, h2_worlds, world_components) -> Further:
     # A35 (a): ONE mask per world-fold, built from L's degrees under the 16 permutations of the S arm; the same object goes to all five arms
     assignment = subset(lambda inp, fr, p: MASKS.assignment(p)) if s_ok else None
     safety_wall = subset(lambda inp, fr, p: MASKS.safety_wall(fr.train_reports, inp.class_units, inp.rules, inp.vocab, set(fr.groups)))
-
-    # A36
-    contested = CONTESTED.analyze([CONTESTED.world_proportion([fr.scores["L"] for fr in a.record.folds],
-                                                              [fr.groups for fr in a.record.folds], a.labels) for a in attempts])
 
     # A37: the subset and the descriptive analyses recomputed on it
     cells = [SENS.world_cells([fr.groups for fr in a.record.folds], a.labels) for a in attempts]

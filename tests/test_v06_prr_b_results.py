@@ -443,7 +443,7 @@ class SchemaTests(unittest.TestCase):
                 expected = REPORT._render(template, a=REPORT.fmt_auc(Fraction(h1["mean"])), N=h1["n"], **{"N−1": h1["df"]},
                                           t=REPORT.fmt_t(float(h1["t"]), h1["n"], h1["degenerate"]), p=REPORT.p_clause(float(h1["p"])),
                                           b=REPORT.fmt_auc(Fraction(boot["lower_bound"])))
-                self.assertEqual(lines[0], expected, (tag, f6_ok))  # N, a, t, p display, decision, b
+                self.assertEqual(lines[:3], [REPORT.FIRST_LINE, "", expected], (tag, f6_ok))  # N, a, t, p display, decision, b (2026-12-23: third line)
                 self.assertIn(REPORT.zero_variance_line(h1["degenerate"]), lines)
                 self.assertEqual(REPORT.DISCORDANCE_TEXT in lines, boot["discordant"])
                 self.assertEqual(doc["mirror"]["status"], "PASS")
@@ -476,7 +476,8 @@ class SchemaTests(unittest.TestCase):
         for f6_ok in (True, False):
             doc, lines = results_doc("o2", f6_ok), self.lines_of("o2", f6_ok)
             sel, part = doc["selection"], doc["partial"]
-            self.assertEqual(lines[0], REPORT._render(REPORT.NOT_ENOUGH_SENTENCE, n_e=sel["n_eligible"], M=sel["n_attempts"], N=sel["n_required"]))
+            self.assertEqual(lines[:3], [REPORT.FIRST_LINE, "", REPORT._render(REPORT.NOT_ENOUGH_SENTENCE, n_e=sel["n_eligible"], M=sel["n_attempts"],
+                                                                        N=sel["n_required"])])
             self.assertIn(f"Attempts: {sel['n_attempts']} of at most {sel['max_attempts']}; eligible: {sel['n_eligible']}; eligibility rate: "
                           f"{REPORT.fmt_rate(Fraction(part['eligibility_rate']))}.", lines)
             c = sel["counts"]
@@ -491,8 +492,8 @@ class SchemaTests(unittest.TestCase):
                 cell = part["contested"][t]
                 self.assertIn(f"{t}: number of evaluable worlds {cell['n_evaluable']}; "
                               + ("not computable (no evaluable world)" if not cell["n_evaluable"] else REPORT.fmt_summary(summ(cell["summary"]))), lines)
-                self.assertIn(f"{t}: eligible contested atoms per world (four folds pooled): " + ", ".join(str(w["contested"][t]["n_atoms"]) for w in doc["worlds"]), lines)
-            self.assertIn("Contested atoms with no correct side (not eligible, left out of every denominator), per world: "
+                self.assertIn(f"{t}: eligible contested atom-passes per world (four folds pooled): " + ", ".join(str(w["contested"][t]["n_atoms"]) for w in doc["worlds"]), lines)
+            self.assertIn("Contested atom-passes with no correct side (not eligible, left out of every denominator), per world: "
                           + ", ".join(str(w["contested"]["n_inconsistent"]) for w in doc["worlds"]), lines)
             if f6_ok:
                 for key, name in REPORT.LEVEL_NAMES:

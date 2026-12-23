@@ -11,6 +11,7 @@ from audit.v05 import statements as S5
 from audit.v06.confirm import access as ACCESS
 from audit.v06.confirm import attempts as AT
 from audit.v06.confirm import fidelity as FID
+from audit.v06.confirm import further as FURTHER
 from audit.v06.confirm import primary as P
 from audit.v06.confirm import report as R
 from audit.v06.confirm import t2 as T2
@@ -141,10 +142,13 @@ class FurtherByHandTests(unittest.TestCase):
 
     def test_the_t2_reading_table_and_the_not_yet_evaluated_items(self):
         lines = self.lines
-        for h1, t2_, reading in (("supported", "holds", "Both within-component ordinal discrimination and non-deterioration by the band "
-                                                        "criterion are observed."),):
+        for h1, t2_, reading in (("supported", "holds", "Ordinal discrimination on average over the components and non-deterioration by the "
+                                                        "band criterion are both observed."),):
             self.assertIn(f"| {h1} | {t2_} | {reading} |", lines)
             self.assertIn(norm(reading), PREREG_N)
+        heading = "| H1 | T-2-L (in-sample) | Reading |"
+        self.assertIn(heading, lines)
+        self.assertIn(heading, PREREG_N)
         self.assertIn(T2.NO_ROW_PREFIX + "T-2 has no decision (insufficient worlds).", lines)
         text = chr(10).join(lines)
         self.assertNotIn("not yet evaluated", text)  # T-2-S and the cross-fitted T-2 are computed now
@@ -173,8 +177,8 @@ class OutcomeTwoTests(unittest.TestCase):
             text = chr(10).join(lines)
             for absent in (R.FURTHER_HEADING, R.INTERPRETATION_HEADING, "Sensitivity arms", "≥ 5/≥ 5", "reading table"):
                 self.assertNotIn(absent, text)
-            self.assertEqual(lines.count(R.LIMITATIONS_TEXT[1]), 1)  # the fixed block names T-2-L (PREREG 4, block 9); no other line may
-            self.assertNotIn("T-2-L", chr(10).join(x for x in lines if x != R.LIMITATIONS_TEXT[1]))
+            self.assertEqual(lines.count(R.LIMITATIONS_TEXT[2]), 1)  # the fixed block names T-2-L (PREREG 4, block 9); no other line may
+            self.assertNotIn("T-2-L", chr(10).join(x for x in lines if x != R.LIMITATIONS_TEXT[2]))
             self.assertIsNotNone(res.further)  # computed (the contested atoms are printed from it), not printed
 
     def test_zero_eligible_worlds_still_compute_every_further_item_as_not_computable(self):
@@ -315,6 +319,90 @@ class FiveArmsTests(unittest.TestCase):
         self.assertIn("arm IN: not available in this run.", chr(10).join(R.lines(plain.outcome, P.report_data(plain))))
 
 
+class WithheldFurtherTests(unittest.TestCase):
+    """PREREG section 4, K1 (a) (2026-12-23): an Exception while the further analyses are computed or formatted withholds them and the interpretation,
+    one notice stands in their place, and the verdict and blocks 1 to 9 stand."""
+
+    NOTICE = ("The further descriptive analyses (§3.3) and the interpretation section are withheld: their computation ended with an error "
+              "(ZeroDivisionError). The H1 verdict and blocks 1 to 9 do not depend on them and stand.")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res, cls.lines = run(2, 2)
+        cls.before = cls.lines[:cls.lines.index(R.FURTHER_HEADING)]
+
+    def test_the_notice_is_the_text_of_the_prereg(self):
+        self.assertIn(norm(R.FURTHER_WITHHELD_NOTICE), PREREG_N)
+
+    def test_an_error_of_the_computation_withholds_the_section_and_the_interpretation_only(self):
+        with mock.patch.object(FURTHER.MASKS, "source_path", side_effect=ZeroDivisionError("secret 0.83")):
+            res, lines = run(2, 2)
+        self.assertEqual((res.outcome, res.h1, res.world_values), (self.res.outcome, self.res.h1, self.res.world_values))
+        self.assertEqual(res.further.error, "ZeroDivisionError")
+        self.assertIsNone(res.further.t2)
+        self.assertEqual(res.further.contested, self.res.further.contested)  # computed first: it is part of RESULTS.json
+        self.assertEqual(lines, self.before + [self.NOTICE])
+        self.assertEqual(P.report_data(res).further_error, "ZeroDivisionError")
+
+    def test_an_error_of_the_formatting_is_caught_and_its_type_recorded(self):
+        data = P.report_data(self.res)
+        with mock.patch.object(R, "interpretation_lines", side_effect=ZeroDivisionError("secret 0.83")):
+            lines = R.lines(self.res.outcome, data)
+        self.assertEqual(lines, self.before + [self.NOTICE])
+        self.assertEqual(data.further_error, "ZeroDivisionError")
+
+    def test_a_base_exception_is_not_caught(self):
+        with mock.patch.object(FURTHER.MASKS, "source_path", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            run(2, 2)
+        with mock.patch.object(R, "further_lines", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            R.lines(self.res.outcome, P.report_data(self.res))
+
+    def test_the_contested_atoms_stand_outside_the_guard(self):
+        with mock.patch.object(FURTHER.CONTESTED, "analyze", side_effect=ZeroDivisionError), self.assertRaises(ZeroDivisionError):
+            run(2, 2)
+
+    def test_in_outcome_2_nothing_printed_changes(self):
+        plain = run(2, 3, pad=3)[1]
+        with mock.patch.object(FURTHER.MASKS, "source_path", side_effect=ZeroDivisionError):
+            res, lines = run(2, 3, pad=3)
+        self.assertEqual((res.further.error, lines), ("ZeroDivisionError", plain))
+
+
+class LevelsOfTheControlArmsTests(unittest.TestCase):
+    """PREREG section 4, block 7 (2026-12-23): the levels of the arms E and S at its head. By hand on the fixture world: M_w is 1/2 in E and in S; the
+    OR component is 1/2 in E (every source has the same degree) and 1/2 in S (L 1, ΔH3 1/2)."""
+
+    def test_the_levels_stand_at_the_head_of_block_7(self):
+        res, lines = run(2, 2)
+        self.assertEqual({arm: res.arm_levels[arm]["macro"].mean for arm in ("E", "S")}, {"E": F(1, 2), "S": F(1, 2)})
+        self.assertEqual((res.arm_levels["E"]["OR"].mean, res.arm_levels["S"]["OR"].mean), (F(1, 2), F(1, 2)))
+        for g in ("macro", "OC", "OR", "D"):  # level of the arm = level of L - the difference block 7 prints
+            d = res.h2.summaries[g]
+            self.assertEqual(res.arm_levels["E"][g].mean + d["H2"].mean, res.arm_levels["S"][g].mean + d["H3"].mean, g)
+        i = lines.index("H2, descriptive")
+        self.assertEqual(lines[i + 1], "Levels of the arms E and S over 2 eligible worlds:")
+        self.assertEqual(lines[i + 2], "E, world value (macro-AUC): mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500")
+        self.assertEqual(lines[i + 4], "E, OR: mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500")
+        self.assertTrue(lines[i + 6].startswith("S, world value (macro-AUC): mean 0.500,"), lines[i + 6])
+        self.assertEqual(lines[i + 10], R.LEVELS_NOTE)
+        self.assertIn(norm(R.LEVELS_NOTE), PREREG_N)
+
+    def test_with_f6_failed_only_the_levels_of_e_are_printed(self):
+        res, lines = run(2, 2, f6_check=lambda worlds, attempts: ["a difference"])
+        self.assertIsNone(res.arm_levels["S"])
+        i = lines.index("H2, descriptive")
+        self.assertEqual(lines[i + 1], "Levels of the arm E over 2 eligible worlds:")
+        self.assertEqual(lines[i + 6], R.LEVELS_NOTE)
+        self.assertFalse([x for x in lines if x.startswith("S, ")])
+
+    def test_a_report_without_the_levels_is_refused(self):
+        res, _ = run(2, 2)
+        data = P.report_data(res)
+        data.arm_levels = None
+        with self.assertRaises(ValueError):
+            R.lines(res.outcome, data)
+
+
 class NoBootstrapOnTheSubsetTests(unittest.TestCase):
     """2b-5 (a): no bootstrap interval of any kind on the >= 5/>= 5 subset (and none anywhere in the further analyses)."""
 
@@ -367,6 +455,11 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(lines.count(R.INTERPRETATION_HEADING), 1)
         self.assertTrue(any(x.startswith("| ") for x in lines[lines.index(R.INTERPRETATION_HEADING):]))  # the table is in that section
         self.assertFalse(any(x.startswith("| H1 |") for x in lines[:lines.index(R.INTERPRETATION_HEADING)]))  # and nowhere before it
+
+    def test_the_composition_of_d_is_printed_by_rule_and_by_polarity(self):
+        lines = run(2, 2)[1]
+        self.assertIn("D by deriving rule (a claim derived by several rules counts under each): Rd min 8, median 8.0, max 8", lines)
+        self.assertIn("D by polarity: POS min 8, median 8.0, max 8", lines)
 
     def test_the_headings_are_those_of_the_prereg(self):
         self.assertEqual(R.FURTHER_HEADING, "Further descriptive analyses (§3.3)")

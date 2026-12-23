@@ -208,13 +208,34 @@ class FoldTests(unittest.TestCase):
         reports = [A1, A2, A3, A4]
         assign = split_relation_atoms_balanced(VOCAB, 5, 4)
         parts = fold_reports_balanced(reports, assign, 4)
-        self.assertEqual(IF.compare(assign, parts, VOCAB, reports, 5, 4), [])
+        trains = [tuple(r for r in reports if assign[r.atom] != f) for f in range(4)]
+        self.assertEqual(IF.compare(assign, parts, trains, VOCAB, reports, 5, 4), [])
         # a1 and a4 report the same atom: they land in the same fold, whatever their source
         self.assertEqual([sorted(r.row_id for r in p) for p in parts], [["a2"], ["a1", "a4"], ["a3"], []])
         bad = dict(assign)
         bad[R1_10] = 0
-        self.assertTrue(IF.compare(bad, parts, VOCAB, reports, 5, 4))
-        self.assertTrue(IF.compare(assign, (parts[1], parts[0], parts[2], parts[3]), VOCAB, reports, 5, 4))
+        self.assertTrue(IF.compare(bad, parts, trains, VOCAB, reports, 5, 4))
+        self.assertTrue(IF.compare(assign, (parts[1], parts[0], parts[2], parts[3]), trains, VOCAB, reports, 5, 4))
+
+    def test_a_training_set_that_is_not_the_complement_of_the_fold_is_reported_with_its_fold(self):
+        # 2026-12-23: the reviewers' leak puts the evaluated fold into the training set; a missing, doubled or foreign report is caught too
+        from audit.v06.folds import fold_reports_balanced, split_relation_atoms_balanced
+
+        reports = [A1, A2, A3, A4]
+        assign = split_relation_atoms_balanced(VOCAB, 5, 4)
+        parts = fold_reports_balanced(reports, assign, 4)  # fold 0: a2; fold 1: a1 and a4; fold 2: a3; fold 3: none
+        trains = [tuple(r for r in reports if assign[r.atom] != f) for f in range(4)]
+        self.assertEqual([[r.row_id for r in t] for t in trains], [["a1", "a3", "a4"], ["a2", "a3"], ["a1", "a2", "a4"], ["a1", "a2", "a3", "a4"]])
+        order_free = [tuple(reversed(t)) for t in trains]
+        self.assertEqual(IF.compare(assign, parts, order_free, VOCAB, reports, 5, 4), [])
+        cases = {"the leak: the evaluated reports too": (1, tuple(reports)), "a report missing": (2, trains[2][1:]),
+                 "a report twice": (3, trains[3] + (A1,)), "the evaluated instead of the others": (0, parts[0])}
+        for name, (fold, wrong) in cases.items():
+            bad = list(trains)
+            bad[fold] = wrong
+            got = IF.compare(assign, parts, bad, VOCAB, reports, 5, 4)
+            self.assertEqual(got, [f"fold {fold}: the training reports are not exactly those of the other folds"], name)
+        self.assertTrue(IF.compare(assign, parts, trains[:3], VOCAB, reports, 5, 4), "a pass without a training set")
 
     def test_imbalance_is_reported(self):
         self.assertTrue(IF.balance_problems({("r0", ("a", "b")): 0, ("r0", ("b", "a")): 0, ("r1", ("a", "b")): 0}, 4))

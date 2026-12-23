@@ -46,8 +46,8 @@
   > contribution.
   - H1 tests the chance reference AUC = 0.50, not a separate control arm.
   - H1 does not require each of OC, OR and D to exceed 0.50; it requires their equal-weight mean to exceed 0.50.
-  - Results wording: if H1 is supported, "the system scores showed ordinal discrimination" may be said; "source-reliability
-    learning succeeded" may not.
+  - Results wording: if H1 is supported, "on average over the components, the system scores showed ordinal discrimination"
+    may be said (blind review, 2026-12-23: not of each component); "source-reliability learning succeeded" may not.
 - **H1 within the thesis (author's definition of 2026-11-30, R1-6; entered here 2026-12-22, V2):** "A-7(b) investigates,
   under the prespecified synthetic world distribution and evaluation protocol, the within-component ordinal discrimination
   of the learned system's scores, and the additional contribution of the correct assignment of source degrees over random
@@ -111,6 +111,21 @@ The run is labelled a **model test of a confirmatory hypothesis on new synthetic
   evidence per source is at the threshold (F = 4 with no margin); contested atoms whose two claims fall into different
   components are never compared by the macro-AUC (R1-15); a component can be below 0.50 while the macro-AUC is above it.
 
+**What the plan and the earlier studies already say about H1 (entered 2026-12-23, after the final blind review).** All of it
+was known and public before; this file did not repeat it:
+- The plan's note on D1: "So H1 is likely to hold also for an arm without learning." Its note on D2.3: OC becomes mostly the
+  typicality ordering of all classes, "which raises the level of H1". Its expected property in D2.2: the equal-degree arm
+  should give AUC_OR = 0.50 by construction. So the OR part of ΔH2 is in effect AUC_OR(L) − 0.50.
+- In plasmode run 3's K0 scenario (κ = 0) the H1 step alone was met in 0.8185 of the experiments at N = 30 and in 1.000 from
+  N = 120. Block 6 quotes only the joint rate of 763 of 2,000.
+- Plasmode run 1 missed its precision rule. The author then set the tolerance of the H1 calibration to the same relative
+  precision as H3's: 0.0014 in place of 0.0005. In run 2 the K0 rate was 0.8245 at N = 30; after it the S arm was redefined
+  as the within-pair arm.
+- 12 of the 55 grid points of HB have a one-sided 95% Wilson lower bound above 0.05 (about 3 would be expected at exactly 0.05
+  with independent points, which they are not). The plan reads this as near nominal, possibly slightly liberal.
+- v0.5's post-run audit found a median Spearman correlation of 0.512 between learned and true reliabilities on v0.5's 100
+  development worlds.
+
 **What the estimator's blame rests on, known before the run (2026-12-22, V3).** A truth-free development diagnostic: no
 correctness label and no reliability was read. On the development draws 0–29, with four training sets each (120 in all),
 S-12 was run with the rules and with every rule removed. The counts are sums over the 120 training sets, so one report can
@@ -119,19 +134,20 @@ reports) and 2,921 only with the rules; 187 occur only without the rules. The Sp
 between the two runs had median 0.76 and quartiles 0.57 and 0.88. This describes how the estimator works. It does not show
 how much of its information about accuracy comes from either kind of conflict.
 
-**Expected result.** The report prints the author's fixed text (reworded 2026-12-22, V2 and V4) with a valid H1 verdict (§4):
+**Expected result.** The report prints the author's fixed text (reworded 2026-12-22, V2 and V4, and 2026-12-23, K3) with a
+valid H1 verdict (§4):
 
 > On the basis of the previously known v0.5 results and the present architectural considerations, support for H1
 > (rejection of H0) may be expected. Such an outcome would support the first part of A-7(b), the within-component ordinal
 > discrimination of the learned system's final scores. It would not answer the second part, the main forward-looking
 > scientific claim: whether learned source-specific reliability degrees carry accuracy information beyond the
 > architecture and structural reporting opportunities. v0.6 cannot test that claim confirmatorily; H3 is descriptive
-> following the K0 diagnosis in plasmode run 3 and will be reported descriptively regardless of H1's result.
+> following the K0 diagnosis in plasmode run 3, regardless of H1's result.
 >
 > H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not supported (H0 is not rejected), this
-> would be a meaningful finding against the expected ordinal discrimination of the present system and would warrant
-> reassessment of the current ordinal-validity expectation. Non-rejection alone, however, does not establish that ordinal
-> validity is absent.
+> would be a finding against the expected ordinal discrimination at the size the design was planned for (a macro-AUC of
+> 0.556) and would warrant reassessment of the current ordinal-validity expectation. It would not exclude a smaller
+> discrimination, and non-rejection alone does not establish that ordinal validity is absent.
 >
 > The expectation concerning H1 reflects information already known from v0.5 and the present architecture. It does not
 > constitute knowledge of the v0.6 result or justify subsequent design adaptation.
@@ -185,7 +201,9 @@ author):
   - **equal (E):** every source at one common degree c, the median of the sources' S-12 estimates on the pass's training
     folds (author, R1-1). The smallest and the largest of the same eight estimates give two complementary descriptive
     sensitivity arms, E_min and E_max (§3.3, A.8 T5); they are separate from E and from H1.
-  - **in-sample learned:** the S-12 estimator run on the evaluation fold itself, as in v0.5 (descriptive).
+  - **in-sample learned:** the S-12 estimator run on the evaluation fold itself (descriptive). It is not v0.5's setting, which
+    learned on all reports of a world: this arm learns on one fold and L on three, so the two differ in the amount of training
+    evidence as well as in the reuse of the evaluated reports.
   - **true-reliability reference:** the sources' true reliabilities as support (descriptive; read only in the
     confirmatory run, after the chain checks of §8).
   - Every source degree in every arm is strictly positive (d_s > 0 because c_s ≤ n_s; c > 0; true reliabilities
@@ -260,13 +278,24 @@ author):
   component, AUC^rev = 1 − AUC per component, per fold and per world, and t^rev = −t (the zero-variance cases included:
   +∞ ↔ −∞, 0 ↔ 0). A deterministic
   implementation-correctness check with no rejection criterion; a broken identity invalidates the run (§4).
-- **The functions that carry the verdict** are named in the text–code mapping table (PLAN §8, step 3) before coding and
-  entered here before the freeze.
+- **The functions that carry the verdict:** `audit.v06.estimate.learn_support`, `audit.v06.universe.evaluate_pass`,
+  `audit.v06.groups.assign_groups`, `audit.v06.auc.tie_aware_auc`, `audit.v06.confirm.eligibility.world_eligible`,
+  `audit.v06.confirm.attempts.run_attempts`, `audit.v06.confirm.values.world_value`, `audit.v06.confirm.h1.h1_test` and
+  `audit.v06.confirm.verdict.outcome`. Appendix A has the full table.
 
 ### 3.3 Descriptive analyses, without a verdict
 
 Every analysis below is descriptive: no p-value, no rejection decision, no pass/fail category, and nothing in it can
-change H1's verdict or its reading. All are computed on the same eligible worlds as H1 unless said otherwise.
+change H1's verdict or its reading. The one exception is T-2: it has v0.5's own decision rule and two tail probabilities, is
+secondary and never merged with H1. All are computed on the same eligible worlds as H1 unless said otherwise.
+
+**An error in a descriptive analysis (author, 2026-12-23, K1 (a)).** The results of these analyses cannot change the verdict,
+but an error in their code can end the run. Two cases are kept apart:
+- **Withheld, the verdict stands:** an exception, after H1 was decided, while the section "Further descriptive analyses
+  (§3.3)" or the section "Interpretation" is computed or formatted. Both sections are then replaced by one fixed notice (§4),
+  and `RUN_STATUS.json` records the exception's type. An interruption by the operator is not an exception in this sense.
+- **The run ends (§8 step 12):** any other exception after the start. This includes H2, H3, F6 and the contested atoms, which
+  are part of `RESULTS.json`, and T-2's computation per attempt, which runs before the verdict. The salt is then spent.
 
 **H3, the matched within-pair L–S comparison (decided after plasmode runs 2 and 3).**
 - **Estimand:** Δ_H3,w = M_w(L) − M_w(S), with M_w(S) the world value of the conditional S arm below.
@@ -326,8 +355,10 @@ M_w(E_min), ΔHeterogeneity with E_min is M_w(S) − M_w(E_min), and likewise fo
 ordering of M_w(E_min), M_w(E) and M_w(E_max), or of their AUCs, is assumed: the score and ranking functions are not
 assumed to respond linearly or monotonically.)
 
-**Other arms.** The in-sample learned arm (the effect of in-sample blame) and the true-reliability reference arm: world
-values and component AUCs, summarized over worlds.
+**Other arms.** The in-sample learned arm and the true-reliability reference arm: world values and component AUCs, summarized
+over worlds. The difference between L and the in-sample arm is not the effect of in-sample blame alone: the training sets differ
+in size too (§3.1; in ten development draws the median number of implicated reports per source was 6 in L and 1 in the in-sample
+arm).
 
 **The cross-component (pooled) AUC (R1-6).** Per world and evaluation fold, AUC(OC ∪ OR ∪ D) with all claims of the fold
 in one set; averaged over the four folds per world; summarized over worlds. A "global ranking" with natural weighting by
@@ -373,6 +404,8 @@ ordering."
   whose two claims are both in the fold's universe; it is of type D|OC or D|OR when its two claims fall into those
   components.
 - It is also reported in the partial-sample case (§4, outcome 2); with zero evaluable worlds it is "not computable".
+- The pooled number counts an atom once in each evaluation pass in which it is contested. The report calls it "atom-passes": a
+  D|OC atom comes from a class claim and is contested in all four passes, so 80 atom-passes are 20 atoms.
 
 **≥ 5/≥ 5 sensitivity (R1-17).** After the confirmatory analysis: the worlds in which every component of every
 evaluation fold holds at least five correct and five wrong claims; the number of remaining worlds and the removals by
@@ -388,7 +421,8 @@ class facts with μ⁺ ≥ 0.7, compute the S-12 closure with the fixed rules, a
 atom in that closure from the evaluation universe; the same mask in every arm, reported for the five arms L, S, E, IN
 and TRUE (author, 2026-12-07, 2b-4 (b)); component and macro AUCs recomputed,
 undefined results and affected worlds reported. It removes the claims directly exposed to the training estimator's
-closure; it does not establish independence.
+closure; it does not establish independence. It also selects by the score: every OC claim with μ⁺ ≥ 0.7 is a class fact of that
+closure and is removed, so the subset's AUC_OC is that of the low and middle scores.
 
 **The secondary T-2 analyses (R1-8).** Never merged with H1:
 1. **T-2-L, the v0.5 replication:** degrees learned in-sample on the whole `D_derive`; floor 0.50; three bands; at least
@@ -416,19 +450,21 @@ closure; it does not establish independence.
 4. **Reading when H1 and T-2 differ** (author's fixed sentence and table): "T-2 cannot change any result of H1 or H3, or
    its reading."
 
-   | H1 | T-2 | Reading |
+   | H1 | T-2-L (in-sample) | Reading |
    |---|---|---|
-   | supported | holds | Both within-component ordinal discrimination and non-deterioration by the band criterion are observed. |
-   | supported | fails | Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet the T-2 condition. |
-   | not supported | holds | Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination is not confirmed. |
+   | supported | holds | Ordinal discrimination on average over the components and non-deterioration by the band criterion are both observed. |
+   | supported | fails | Ordinal discrimination on average over the components is observed, but the band behaviour at the 0.50 floor did not meet the T-2 condition. |
+   | not supported | holds | Non-deterioration by the band criterion is observed, but ordinal discrimination on average over the components is not confirmed. |
    | not supported | fails | Neither measurement met its own success condition. |
 
 **The highest-scored claims, L arm only (author, 2026-12-22, V1).** Defined before the run and computed after it. It is not
 part of the run: `RESULTS.json`, `F3_INPUTS/` and `REPORT.txt` do not hold it, and the post-run recomputation (PRR) does not
 cover it.
 - **When:** only with a valid H1 verdict (outcomes 3 and 4), on the same selected eligible worlds, after the results are
-  published. A separate script computes it from the published run package with the frozen functions of arm L. It changes no
-  frozen file, and it is published with its counts and labelled "descriptive, defined before the run, computed after it".
+  published. A separate script computes it from the published run package. The script is written and tested before the freeze and
+  frozen with the code (`audit/v06/highest_scored.py`; 2026-12-23, after the blind review), so nothing about it is chosen after
+  the results are known. Its output is published with its counts and labelled "descriptive, defined before the run, computed
+  after it".
   First it must reproduce every published component AUC of arm L exactly; otherwise its numbers are not reported.
 - **The set:** in one evaluation fold and one component with n claims, k = ⌈n/10⌉ and the cut is the k-th largest score of the
   component. The set holds every claim with a score at or above the cut, so all ties at the cut are in it.
@@ -441,7 +477,7 @@ cover it.
   (360 component-folds). In OR nearly every score is one of the eight source degrees (9,143 of 9,145 claims), so the set is in
   effect the claims reported by the source with the highest degree (1,965 of the 1,975 claims in the sets), and its share had
   median 0.21 (at most 0.44). The median share was 0.10 in OC and 0.11 in D. Most OC scores do not depend on the source
-  degrees (832 of 7,200 can change with them). A mean over worlds can hide a world with a strong deterioration.
+  degrees (833 of 7,200 can change with them). A mean over worlds can hide a world with a strong deterioration.
 
 **Structural reports (truth-free).** Per world and fold: claim counts by OC, OR and D; the share of source-independent
 claims per component; D's composition by rule and polarity (R1-13); fold-level group sizes; tie-group multiplicities;
@@ -451,6 +487,13 @@ the safety-wall exclusions (R1-2); the pairing's distances and the gap to the se
 counts by pair type (R1-15; their development counts at F = 4 are recorded before the freeze, PLAN §8 step 4). After the
 run, the per-component distributions of correct and wrong counts in aggregate; the acceptance rate and the structural
 properties of accepted and rejected worlds (selection effects).
+- **What the report prints (2026-12-23, after the blind review):** over the world-folds, the claims in the universe, per component
+  the claims, the source-independent claims and the training-closure overlap, D's composition by rule and by polarity, the
+  contested atoms, the R4 instances and the correct and wrong counts; and the acceptance rate. D mixes claim types with
+  different shares of correct claims, and this mixture alone can move AUC_D away from 0.50; its composition is therefore
+  printed.
+- **What is computed and not output:** the rest of the list above. With the published salt and the frozen code anyone can
+  compute it again.
 
 ### 3.4 Bootstrap
 
@@ -472,11 +515,16 @@ of precedence.
    computations disagree; a universe claim scores 0 in some arm; the arms' claim sets differ; the group partition is
    incomplete or overlapping; the mirror identity fails ("the reversed-score AUCs are not complementary to the original
    AUCs, or the corresponding t-statistic is not the negative of the original statistic"); a fidelity check of §6.1
-   that bears on H1's shared computations disagrees; the 1,473 derived seeds are not pairwise distinct (§7); a seal or
+   that bears on H1's shared computations disagrees; the exact identity ΔH2 = ΔH3 + ΔHeterogeneity is broken (A.11; it cannot
+   fail in exact fractions, so a failure means broken arithmetic); the 1,473 derived seeds are not pairwise distinct (§7); a seal or
    chain check of §8 fails.
    - Fixed sentence: "No verdict: the prespecified validity check ⟨code⟩ failed at ⟨stage⟩."
-   - **Fail-fast (author, U6):** a failure of a correctness or independent-recomputation check (F1–F8, the chain, the
-     seal, the universe invariant, the mirror identity, the seed check) stops the run at once: no later check runs and no
+   - **A stop that is no check (2026-12-23, after the blind review).** A crash or an interruption (codes CRASH_… and INTERRUPT)
+     prints instead: "No verdict: the run stopped at ⟨stage⟩ (⟨code⟩)."
+   - **The two shared-path invariants have their own codes,** with the attempt and the fold: SCORE_DISAGREEMENT (the two score
+     computations disagree) and SCORE_INVARIANT (a claim scores 0 in some arm, or the arms' claim sets differ).
+   - **Fail-fast (author, U6):** a failure of a correctness or independent-recomputation check (F1–F5, F7, F8, the chain, the
+     seal, the universe invariant, the mirror identity, the seed check; not F6, see below) stops the run at once: no later check runs and no
      further real label is read. A generation failure, a validity rejection or an ineligible world is a normal outcome
      of the attempt process and never triggers fail-fast.
    - **Printed (author, U7):** the fixed code of the first failed check, its stage, the attempt index and the fold where
@@ -510,23 +558,31 @@ of precedence.
 3. **H1 supported.** 30 eligible worlds, every validity check complete, t ≥ t₀.₉₅,₂₉.
    - Fixed sentence: "H1 is supported: the equal-weight macro-AUC of the learned system's final scores exceeds the
      chance reference 0.50 (mean ⟨a⟩ over ⟨N⟩ eligible worlds; one-sided one-sample t-test, t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩,
-     α = 0.05; one-sided 95% bootstrap lower bound ⟨b⟩). Within the OC/OR/D components the system scores showed ordinal
-     discrimination between reference-correct and reference-incorrect claims. This does not show that the
-     discrimination comes from the learned source degrees."
+     α = 0.05; one-sided 95% bootstrap lower bound ⟨b⟩). On average over the components, folds and worlds, each with equal
+     weight, the system scores ordered reference-correct above reference-incorrect claims of the same component more often
+     than the reverse. This does not show that the discrimination comes from the learned source degrees."
 4. **H1 not supported.** The same validity conditions, t < t₀.₉₅,₂₉.
    - Fixed sentence: "H1 is not supported: mean ⟨a⟩ over ⟨N⟩ eligible worlds; t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩; bootstrap lower
-     bound ⟨b⟩. This is a meaningful finding against the expected ordinal discrimination of the present system and calls
-     for reassessing the current ordinal-validity expectation; non-rejection alone does not show that ordinal
-     discrimination is absent."
+     bound ⟨b⟩. This is a finding against the expected ordinal discrimination at the size the design was planned for (a
+     macro-AUC of 0.556) and calls for reassessing the current ordinal-validity expectation. A smaller discrimination is not
+     excluded, and non-rejection alone does not show that ordinal discrimination is absent."
+   - Why (author, 2026-12-23, K3): the power is known only for that size. A mean between 0.50 and 0.556 also makes H1 true, and
+     there a non-rejection says little. One constructed example has all 360 component-fold AUCs above 0.50, a bootstrap bound above 0.50
+     and t = 1.68.
 
 **Process order:** at most 64 generation attempts; if the first 30 eligible worlds are obtained, H1 uses these 30 (in
 draw order); with fewer than 30 eligible after 64 attempts there is no H1 verdict, and the descriptive analyses on the
 eligible worlds obtained are presented.
 
+**The first line of the report (2026-12-23, after the blind review), outcomes 2 to 4:** "This is the run's own report, written
+before the post-run recomputation of §6.1. The final report is that of §8 step 14." `REPORT.txt` is published before that
+recomputation and never changes, so it says so itself.
+
 **Blocks printed with a valid verdict (outcomes 3 and 4), in this order:**
 1. H1's scope text (§1), unchanged.
 2. The expected-result text (§2): only with a valid H1 verdict.
-3. The OC, OR and D component AUCs, with "H1 does not require each component to exceed 0.50."
+3. The OC, OR and D component AUCs, with "H1 does not require each component to exceed 0.50." If the mean of one or more
+   components is at or below 0.50 (compared exactly), the next line is: "The mean AUC of ⟨components⟩ is at or below 0.50."
 4. The mirror identity: "The component-wise reversal identity was verified: the reversed-score macro-AUC equals 1 − a,
    and the corresponding one-sample t-statistic equals −t. The reversal is an implementation-correctness check, not a
    separate inferential hypothesis test; no independent rejection criterion is applied."
@@ -546,14 +602,23 @@ eligible worlds obtained are presented.
    information.
 7. **H2, descriptive:** with the two world-level descriptive intervals of ΔH2 and ΔHeterogeneity (Q2); if F6 failed,
    only ΔH2 and its interval, with the F6 notice of §6.1 (Q1). ΔH2 = ΔH3 + ΔHeterogeneity on the same worlds (an identity of the means); the S–E difference is
-   never called a pure architectural effect.
+   never called a pure architectural effect. The block begins with the levels of the arms E and S (2026-12-23, after the
+   blind review): the five-number summaries of M_w and of the OC, OR and D component AUCs, and the sentences "Arm E gives
+   every source the same degree, so its AUC_OR is 0.50 by construction; arm S permutes the learned degrees within matched
+   pairs. Their levels are printed so that the level of L is not read alone." In outcome 2 the levels are printed as well; if F6
+   failed, only those of E.
 8. **HB:** "Plasmode run 3, H1 boundary (π = 1): 111 of 2,000 rejections at N = 30 (0.0555); 6,005 of 110,000 over the N
    grid (0.0546); the 55 grid points share the same power bank and are not independent experiments. No criterion was
    prespecified for HB. These results are reported descriptively and do not alter the H1 threshold or sample size."
-9. **The limitations block (R1-16, author's text; three sentences changed 2026-12-22, V3, V4 and a correction):**
+9. **The limitations block (R1-16, author's text; three sentences changed 2026-12-22, V3, V4 and a correction; two added
+   2026-12-23, after the blind review: the class evidence and the level of the test):**
    > These results come from synthetic worlds generated by code written by the same model family that designed and
-   > coded the system. The decoder was given the true rules. They say nothing about natural-language input or about
-   > calibration.
+   > coded the system. The decoder was given the true rules. The class evidence, on which OC and part of D rest, starts from
+   > the generator's true class prototypes and uses its true noise level; it is not learned from the sources. The results
+   > say nothing about natural-language input or about calibration.
+   >
+   > The 5% level of the H1 test is nominal. It assumes that the t distribution describes the mean of 30 world values, and no
+   > study shows this for the system's own scores; the plasmode's boundary rate (0.0555 at N = 30) comes from synthetic scores.
    >
    > The estimator's conflict handling, like the decoder's, is supplied with the true rules. Neither H1 nor H3
    > identifies the contribution of rule-mediated conflict relative to direct disagreement in estimating source
@@ -585,6 +650,9 @@ prints the H1 × T-2 reading table verbatim with the applicable row marked. If n
 case: "H1 has no verdict." and/or "T-2 has no decision (insufficient worlds)." (both when both hold). If both have a
 result but no row covers the combination, it prints "No prespecified row of the H1 × T-2 reading table covers the
 observed combination." Each case has its own test fixture.
+- **If either section fails (author, 2026-12-23, K1 (a); §3.3),** both are replaced by: "The further descriptive analyses (§3.3)
+  and the interpretation section are withheld: their computation ended with an error (⟨exception type⟩). The H1 verdict and
+  blocks 1 to 9 do not depend on them and stand."
 
 **Formatting (author, 2026-12-06; U5):** AUCs and means with three decimals, t with two, p with four; counts as
 integers, rates with four decimals; the critical value is never rounded in the decision. In the fixed sentences the p
@@ -654,8 +722,8 @@ reading of each, whether it can change the verdict, and the analysis that shows 
 | I-2 | within components, equal-weight macro-AUC (D2.2, R1-6) | all claims pooled | yes | the pooled AUC (§3.3) |
 | I-3 | the unthresholded common universe (D2.3) | v0.5's 0.50 floor | yes | no isolated floor sensitivity; T-2-L compares under several simultaneous changes (floor, population, in-sample learning, statistic) |
 | I-4 | eligibility at one correct and one wrong claim per component and fold (D2.4) | a higher minimum | yes | the ≥ 5/≥ 5 sensitivity |
-| I-5 | four-fold cross-fitting (D3, F = 4) | in-sample learning | yes | the in-sample arm; the cross-fitted and in-sample T-2 |
-| I-6 | the primary universe keeps claims exposed to the training closure (R1-2) | remove them | yes | the safety-wall sensitivity |
+| I-5 | four-fold cross-fitting (D3, F = 4) | in-sample learning | yes | in part: the in-sample arm (it also learns from fewer reports, §3.1); the cross-fitted and in-sample T-2 |
+| I-6 | the primary universe keeps claims exposed to the training closure (R1-2) | remove them | yes | the safety-wall sensitivity (for OC it also removes the high scores, §3.3) |
 | I-7 | class evidence shared, OC not held out (D3) | hold out class evidence | yes | none (author decision) |
 | I-8 | H1 does not attribute the discrimination to the learned degrees (scope decision) | attribute it | no; it bounds the reading | H3, H2 and the masks, descriptive |
 | I-9 | H3 descriptive after the K0 diagnosis (D6 as revised) | H3 confirmatory | no | the K0 block (§4) |
@@ -671,7 +739,7 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
 
 | Id | What is compared | Independent implementation | Pass rule |
 |---|---|---|---|
-| F1 | the fold split of every world | the rule of §3.1 written again | identical assignment |
+| F1 | the fold split of every world: the assignment, and in every pass the evaluation reports and the training reports | the rule of §3.1 written again | identical assignment; the evaluation reports are exactly the fold's, the training reports exactly those of the other folds |
 | F2 | the S-12 estimator on each training fold −f and on each evaluation fold for the in-sample arm (U9): n_s, c_s, d_s per source and the implicated row ids; M_s per source | the brute-force definition of S-12 over the brute-force closure | exactly equal; a disagreement, in-sample included, is an invalid run, because the in-sample arm shares L's S-12 path (a software-correctness check only: it adds no comparison, hypothesis or verdict) |
 | F3 | the scores of every claim in every arm and fold: the threshold sweep against the max–min fixpoint (R1-5 B), and both against an independent max–min fixpoint over the brute-force closure | written again | exactly equal |
 | F4 | the common universe and the groups; the two mandatory tests of R1-5: (1) U_L = U_S = U_E = U_in-sample = U_true per world and fold, (2) OC, OR and D mutually exclusive and exhaustive, and unchanged when the degrees change | written again | exactly equal; both tests pass |
@@ -689,6 +757,11 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
   (with the ΔHeterogeneity bootstrap interval) are not published, and no claim that the decomposition identity was
   verified is made; ΔH2 and its bootstrap interval are published; the run remains valid. In their place the report
   prints: "The H3 block and the S-dependent quantities of the H2 block (ΔH3 and ΔHeterogeneity, including the ΔHeterogeneity bootstrap interval) are withheld: the F6 correctness check of the H3 estimator found a disagreement (§6.1). The H2 quantity ΔH2 and its bootstrap interval remain reportable. The run remains valid."
+- **What F1–F8 take as given (2026-12-23, after the blind review).** The production side and the independent side start from the
+  same world, the same encoded inputs (reports, class units, rules, vocabulary), the same split seed and the same label reader. An
+  error there is seen by none of these controls. Before 2026-12-23, F1 also took the training reports from the production side; two
+  reviewers found independently that a leak of the evaluated fold into the training set would have passed F1–F4. The code had no
+  such leak. F7 is an identity of the arithmetic, not evidence about the scores.
 - **The post-run recomputation (PRR; author, 2026-12-21: K1–K4, P1–P6, Q-A1 (a), Q-A2 (a)).** PRR is a separate post-run
   stage (§8 step 13), not a new name of F3: F3 is the in-run comparison of claim scores in the table above (A42). The files
   keep their names (A48): `audit/v06/f3/INSTRUCTIONS_F3.md`, `audit/v06/f3/OUTPUT_SCHEMA.json` and `audit/v06/f3/compare.py`.
@@ -731,8 +804,9 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     rewriting changes this order. No rounded intermediate value is used.
   - **Comparison (P1).** Every field exactly: the same keys, list lengths, JSON types and strings. The one exception is p:
     both values finite binary64 strings in [0, 1], no NaN, no infinity, and |p_run − p_PRR| ≤ 10⁻¹², an absolute tolerance;
-    never a relative one. t, every SD and every rational are exact. A missing or an extra field, or a field of the wrong type,
-    is a disagreement.
+    never a relative one. t, every SD and every rational are exact. A result with a missing or an extra field, or with a field of
+    a type that the schema refuses, does not validate; it goes through the format round and is never a disagreement (B-K4; the
+    sentence was corrected on 2026-12-23, the script never did otherwise).
   - **Forms (K4).** An agent's value in another form than the one fixed under "Numbers" is an error of form, like any
     other that the schema refuses, and the result does not validate: a fraction not in lowest terms, a decimal that is
     not the `repr` of its double, a count written as 30.0. It is never a disagreement about a number that is right. In the
@@ -754,8 +828,9 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     every file and every check. A report that fails this is no evidence: no failure is claimed from it, and the input
     check is not complete until a valid report exists. Before an agent starts and after it has finished, the Independent
     session checks that its `inputs/` holds exactly `MANIFEST.json` and the files that it lists: `MANIFEST.json` by its hash
-    in the run manifest, the others by that file. No agent is started on other inputs; a difference found afterwards goes
-    to the author before anything is compared.
+    in the run manifest, the others by that file. No agent is started on other inputs. If a difference is found afterwards, that
+    attempt counts as incomplete, whatever it wrote, and the author is told (2026-12-23: a fixed consequence, so that nobody
+    decides about an attempt with its result in hand).
   - **A contradiction in the run's own results (K4).** Two equal files prove nothing if both contradict themselves. The
     script therefore checks a fixed list of identities in the run's file (§9, the repair round). If one fails, it
     withdraws nothing by itself, the comparison is not complete, the author is told, and the report is not final. The
@@ -828,8 +903,12 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
       final report whose independent recomputation was completed and accepted.
 
     Every withdrawal and notice is printed in the report of §8 step 14 with the fixed notices of §4.
+  - **The register of agents (2026-12-23, after the blind review).** Before an agent of the PRR starts, the first, a later or the
+    second one, the Independent session adds a line to a register in its task area: the role, the task folder and the time. The
+    report of §8 step 14 names every line. To leave out an agent would then contradict a record made before its result existed.
   - **The starting message (K4).** The agent gets the message below, with the folder and the interpreter filled in and nothing
-    added. In a rehearsal one more point says that the truth values are synthetic.
+    added. In a rehearsal one more point says that the truth values are synthetic. The message of the format round later permits
+    one further file per round, the copy of the version that is corrected.
 
     > Your task folder is ⟨folder⟩. Your task is in INSTRUCTIONS_F3.md there. Read it in full and follow it exactly. This
     > message only says where things are and what the rules of the folder are.
@@ -851,7 +930,10 @@ loop). Designer's proposal for the table, in the form of PREREG_v0.5 §6.1:
     >   the result in it.
 
     The Independent session reads an agent's `NOTES.md` when the agent has finished. A difference between the instructions
-    and this file that it names goes to the author before the report is final.
+    and this file that it names goes to the author, and the author's decision is written down before `compare.py` is run. The
+    author can choose only among three (2026-12-23): it does not touch a field, which is noted with the reason; it touches named
+    fields, and these are settled by the four steps for an objection, with this file as the rule; or it cannot be settled, and the
+    report is not designated final.
   - **Two qualifications at two stages, kept apart (author, 2026-12-21: the timing readings (a) and (b) together).** A
     rehearsal on synthetic data qualifies the PRR implementation before the run; the run-specific PRR checks the run's own
     results after it. Neither stands for the other.
@@ -981,6 +1063,11 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
   - a Wilson lower bound ≤ 0.05 for the null world does not show that the null stream is calibrated at the nominal 5%;
     it shows only that the bound does not exceed 0.05, so a rejection probability above 5% is not sufficiently shown.
     It is not presented as calibration or type-I error control.
+  - the certificate's name states the whole claim, the equal-weight mean of three components over four folds. Its streams test
+    less: that the decision follows the direction of the scores at about the right size. The blind review built seven wrong
+    judges that pass the same count rules: one that ignores OC, OR or D, one that uses only OR or only D, one that uses only
+    fold 0, and one with the critical value 2.045. That the statistic is the right mean is shown by F5 and by the PRR, not by the
+    gate.
 - **Conditional operating risk of a chance failure (corrected in draft 3; checked by the author).** In v0.5.1 HIGH_RATE
   is a mandatory flag, so 11 or more HOLDS make the certificate NOT_FALSIFIABLE (not merely WEAK). The null world fails
   the gate if it HOLDS in 11 or more of 100
@@ -997,7 +1084,9 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
   fail, and it takes no part in the certificate's pass or fail. Its rejection rate over the same 100 samples is printed.
 - **Automatic checks of the certificate (author, 2026-12-06; in the pre-freeze check):** `m_comparisons` = 5,
   `alpha_per_bound` = 0.005, `study.budget.samples` = 100, `study.budget.base_seed` = 20261105, `study.targets.power` =
-  0.80, `study.targets.size` = 0.05, `tool_version` = 0.5.1. Independent tests pin the thresholds with the tag's Wilson
+  0.80, `study.targets.size` = 0.05, `tool_version` = 0.5.1. Added 2026-12-23, after the blind review, so that a certificate of
+  another study or an edited body cannot pass: `study.name` is that of `audit/v06/gate/h1_study.py`, `study.module_sha256` is the
+  SHA-256 of that file, `mode` = "full", and `body_sha256` equals the hash recomputed with Truth_Gate's own function. Independent tests pin the thresholds with the tag's Wilson
   function: at n = 100 and a = 0.005, upper(69) ≈ 0.7941 < 0.80 ≤ upper(70) ≈ 0.8025, and lower(10) ≈ 0.0460 ≤ 0.05 <
   lower(11) ≈ 0.0525, so a change of parameters cannot pass silently with old thresholds.
 - **Pass:** the certificate is FALSIFIABLE with `verify_exit` 0 (100 samples, base seed 20261105, Truth_Gate's default
@@ -1179,7 +1268,7 @@ the designer's proposal of draft 2, written so that every pass and fail is decid
 | M (attempts) | 64 = ⌈2 · 30 / 0.94337⌉ | D5.4; p_L = 0.94337, the one-sided Wilson lower bound at level 1 − 0.05/7 of 100 of 100 development raw draws eligible (generation ∧ validity ∧ eligibility, the same event as the attempt) |
 | What counts against M | every draw: a generation failure, a validity rejection, an ineligible world | R1-10 |
 | Test level | one-sided α = 0.05, exact t₀.₉₅,₂₉ | D2.5 |
-| Power criterion (design) | one-sided 95% Wilson lower bound of P(R1) ≥ 0.80 at N and at every larger grid N | R1-10; met from N = 30 (P(R1) = 1.000, bound 0.9986) in the H1-only plasmode scenario at the smallest effect AUC 0.556 |
+| Power criterion (design) | one-sided 95% Wilson lower bound of P(R1) ≥ 0.80 at N and at every larger grid N | R1-10; met from N = 30 (P(R1) = 1.000, bound 0.9986) in the H1-only plasmode scenario at the smallest effect AUC 0.556; 30 is also the smallest N of the grid (30, 35, …, 300), so the criterion did not choose it. The test reacts to far smaller means: with an SD of 0.05 between the worlds a mean of 0.516 is supported |
 | Bootstrap | B = 10,000, world-level, percentile | R1-10 |
 | Seeds | see below | R1-10, salt decision |
 | Versions | Python 3.14.2, NumPy 2.4.1 | the runner refuses others and records the platform and a canonical hash of each world and encoding |
@@ -1276,17 +1365,31 @@ derived from these numbers. The binomial model assumes independent attempts with
    successful (§6.1). The rehearsal must still stand for the code of this step (§9, part 3c-2, C, "A later change of the
    code"). This pre-run qualification is not the run-specific PRR of step 13.
 8. **Just before the freeze:** this file's status line becomes the frozen status line (as v0.5); `certify --verify`;
-   the full test suite on the tree to be frozen; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
+   the full test suite on the tree to be frozen, with the certificate and `PROVENANCE_v0.6.json` in place (every test must hold
+   in this state and after the freeze too; 2026-12-23), the rehearsal of the freeze path among them (below); one read-only call
+   of the chain check's `remote_snapshot` on the public repository, from a clone, since the inventory of its real refs has never
+   been read by this code; the pre-freeze check (GATE_TOOL hashes, the Truth_Gate version lock and
    the certificate fields of §6.3, tracked files, status lines,
    reproduction of every truth-free development JSON in `prereg/v06/` apart from timing fields, except the void file and
    the pinned file, the v0.2, v0.3 and v0.5 manifests still verifying). The details of part 3c-1 are in §9: the four
    classification lists, with the void file that cannot be reproduced and the pinned file whose producing state was
    never committed (author, 2026-12-21), each fixed by its SHA-256 instead and never reproduced, and the full ignored
    paths.
+   - **The rehearsal of the freeze path (2026-12-23, after the blind review).** `tests/test_v06_freeze_path.py` walks steps 9 and
+     10 with real git in a temporary copy, with a local bare repository as the public one and a test salt: the manifest, the
+     freeze record, the freeze commit, the clone check, the addendum, the salt commit and every pre-run check up to the start,
+     where it stops. It also shows the refusals: a record with a second commit, a file added after the freeze, another URL. It
+     generates no world and reads no label.
 9. **The author's approval, then the freeze:** the manifest written and verified with coverage; the freeze record
    outside the manifest; committed, verified in a fresh clone, pushed with the author's OK; exactly one commit ever
    touches the manifest. Prerequisite, as for step 7: part 3c-2 accepted, with its rehearsal in C successful (§6.1) and
    still standing for the code of this step (§9, part 3c-2, C).
+   - **The freeze record (2026-12-23, after the blind review)** is part of the freeze commit. It holds the core hash, the
+     author's approval and, for each check of step 8, the command, its exit status and its last line. A commit cannot hold its
+     own id, so the id and the date of the freeze commit come with the salt addendum (step 10), the only later change of this
+     file. No commit of its own is made for them: the chain check would refuse it, and then the run. `clone_verify` checks that
+     the record stands in the given commit with the core hash of the manifest and without an addendum, and that this commit is the
+     one that touches the manifest.
 10. **The salt (author's decision, 2026-12-06):**
     > Post-freeze salt generation. The v0.6 confirmatory seed procedure follows the v0.5 post-freeze procedure.
     > 1. The complete protocol and implementation are frozen in a public commit before salt generation.
@@ -1305,14 +1408,22 @@ derived from these numbers. The binomial model assumes independent attempts with
     > design participant can use it to generate or inspect confirmatory worlds before the design is frozen. Any
     > operational failure must not trigger a new salt draw. A new confirmatory generation with a different salt
     > requires a documented protocol revision, independent review, and a new freeze decision.
+
+    (The decision names four roles. The fifth, `perm`, came with 2b-1 on 2026-12-07; §7 is the full list.)
+    - **The public repository (2026-12-23, after the blind review)** is `https://github.com/Mukanto/Tesaron.git`. "Public" in this
+      section means this address. The effective URL of the remote `origin` (`git ls-remote --get-url origin`) must be exactly
+      this text (CHAIN_REMOTE_URL); a remote of another address cannot stand for it. The chain check's event in the run log
+      records HEAD, the public `main` and the number of public refs that it saw.
     - The digest is `hashlib.sha256(bytes.fromhex(salt_hex)).hexdigest()`. The seed-derivation algorithm, the role
       names, the indexing, the byte encoding and the conversion to the PRNG are frozen before the salt is drawn.
     - The Independent session confirms that the freeze commit is on the public repository before it draws.
     - **The freeze-record addendum (author, U1, Q14):** the freeze record is `prereg/v06/FREEZE_RECORD.md` (outside
       the manifest, as v0.5's). The addendum is a section headed exactly "## Salt drawn (addendum)", appended in exactly
       one later commit, with exactly one row `| Salt digest (SHA-256 of the decoded 32 bytes) | `<64 hex>` |` inside that
-      section. Checks: the section and the row each occur exactly once (zero or more than one is invalid), and the row
-      lies inside the section; the digest is 64 lower-case hex characters; it equals the SHA-256 of the 32 bytes decoded
+      section, and (2026-12-23) exactly one row each `| Freeze commit | `<40 hex>` |` and `| Freeze commit date | `<ISO 8601>` |`
+      with the id of the commit that touches the manifest and its committer date (`git show -s --format=%cI`). Checks: the
+      section and the rows each occur exactly once (zero or more than one is invalid), and the rows
+      lie inside the section; the id and the date are those of the freeze commit; the digest is 64 lower-case hex characters; it equals the SHA-256 of the 32 bytes decoded
       from the salt; exactly one commit changes FREEZE_RECORD.md after the freeze commit; the file's content at the
       freeze commit is a byte-for-byte prefix of the current file (compared on the raw bytes, with no normalization of
       line endings or Markdown); the freeze commit is never amended or rebased.
@@ -1323,7 +1434,7 @@ derived from these numbers. The binomial model assumes independent attempts with
       | `salt` | 64 lower-case hex characters, the 32 raw bytes drawn |
       | `freeze_commit` | the full 40-character lower-case hex commit id of the freeze commit (the single commit touching the manifest) |
       | `core_sha256` | 64 lower-case hex characters, equal to the manifest's `core_sha256` |
-      | `drawn_by` | text naming the Independent session and its task id |
+      | `drawn_by` | text naming the Independent session and its task id: it contains "Independent" and matches `\btask\s+[A-Za-z0-9_.-]+`, for example "Independent session, task tesaron_v06_salt" (a colon, a capital T or back quotes are refused) |
       | `drawn_utc` | ISO 8601 UTC time stamp of the draw |
       | `method` | exactly "python secrets.token_hex(32)" |
       | `remote_main_seen_before_draw` | the full 40-character lower-case hex commit id of the public `main` seen with `git ls-remote` before the draw (Q11; a commit id, not a boolean: draft 3's "true" was the designer's error) |
@@ -1389,21 +1500,25 @@ derived from these numbers. The binomial model assumes independent attempts with
       (the development sealed runners `sealed_eligibility` and `plasmode.pool` keep their development exception for
       `SealedLabels`); a runtime test shows that `seal.py` reads nothing when the chain check fails. Development tests use
       synthetic label and reliability fixtures.
-    - **The publication order of the salt (author, 2026-12-06).** The digest is public before the run; the raw salt
+    - **The publication order of the salt (author, 2026-12-06; steps 2 and 3 changed 2026-12-23, K2 (a)).** The digest is public
+      before the run and before the designer gets the raw salt; the raw salt
       stays private until the run's output is fixed. This keeps the salt decision: the salt is not committed before
       the freeze (no pre-freeze commitment); it is drawn after the freeze and bound by a public commitment before the
       run (a post-draw commitment).
       1. The freeze commit is published: the PREREG, the code and the manifest are frozen and the freeze commit is on
          `origin/main`.
       2. The Independent session draws the single salt (32 cryptographically random bytes), records the time, the
-         method, its task id and the public `main` commit id seen before the draw, and gives the raw salt with its record
-         to the designer privately. No new salt is ever drawn.
-      3. The digest addendum (the SHA-256 of the decoded 32 bytes) is added to `FREEZE_RECORD.md` in its own commit and
-         pushed to the public `main`; the freeze commit is not changed.
+         method, its task id and the public `main` commit id seen before the draw, and keeps the raw salt and its record in its
+         own task folder. It gives the designer only the SHA-256 of the decoded 32 bytes. No new salt is ever drawn.
+      3. The digest addendum (this SHA-256, with the freeze commit's id and date) is added to `FREEZE_RECORD.md` in its own commit
+         and pushed to the public `main`; the freeze commit is not changed. **The release:** the Independent session then reads
+         the public repository itself, at the address above. It checks that `main` holds the freeze commit and that the
+         addendum's digest is that of its salt, records the commit id and the time, and only then gives the raw salt with its
+         record to the designer privately. The record of the release is published with the post-run audit.
       4. `run/v06/SALT.json` and `run/v06/SALT_RECORD.json` are committed in one local commit built on the addendum
          commit, and not pushed to any public remote.
       5. **The pre-run checks (author's safeguard A),** after a fresh `git fetch` of the public remote: the salt commit
-         is an ancestor of (or equal to) the local HEAD; the addendum commit is an ancestor of the salt commit; the
+         is the local HEAD in `test`, and an ancestor of it (or equal to it) in `reproduce`; the addendum commit is an ancestor of the salt commit; the
          freeze and addendum commits are contained in the current `origin/main`; the salt commit is reachable from none
          of the public remote's refs, branches, tags and pull-request refs alike; the working tree is clean, ignored
          paths included (author, N2; extended on 2026-12-07, see "Ignored paths" below). **The public refs are checked in this order (author, Q18, 2026-12-06):**
@@ -1489,6 +1604,21 @@ derived from these numbers. The binomial model assumes independent attempts with
            - skip-worktree makes git leave a file alone and not count its absence as a change; `git ls-files -v` shows it
              as `S`.
 
+           *Nothing else after the freeze (2026-12-23, after the blind review; both modes, `CHAIN_AFTER_FREEZE`).* The manifest
+           shows that the frozen files are unchanged; it does not show that no file was added. A tracked package
+           `audit/v06/auc/`, added after the freeze, passed every check and was imported in place of the frozen
+           `audit/v06/auc.py`.
+           - In `test`, the paths in which the freeze commit and HEAD differ (`git diff --name-only --no-renames -z`) are exactly
+             `prereg/v06/FREEZE_RECORD.md`, `run/v06/SALT.json` and `run/v06/SALT_RECORD.json`. HEAD is the salt commit, which
+             the run manifest names, so the manifest names the tree that ran.
+           - In `reproduce`, every differing path is one of these three, lies under `run/v06/` or `prereg/v06/reviews/`, or ends in
+             `.md`. None has an ending from which Python can load code: `.py`, `.pyw`, `.pyc`, `.pyd`, `.dll`, `.so`, `.pth`,
+             `.zip`.
+
+           *The module path (2026-12-23; both modes, `PYTHON_PATH`).* The command is started from the repository root with
+           `py -B -s`. It refuses if `PYTHONPATH` or `PYTHONHOME` is set or if a user site folder is on `sys.path`: a module there
+           could take the place of one of the standard library. The interpreter's own site-packages stay (§9, S6, U-1).
+
            The rules:
            1. **Index flags:** `git ls-files -v --full-name -z`, NUL-separated and parsed by machine, over every tracked
               path. A lower-case tag means assume-unchanged and the tag `S` means skip-worktree; either fails the
@@ -1557,6 +1687,9 @@ derived from these numbers. The binomial model assumes independent attempts with
            only after the archive is verified, at the last N2 cleaning, and N2 is then run again in full.
       6. The confirmatory run: the salt and the role seeds cannot be changed; a failure or an operational problem is
          never a reason to draw a new salt.
+         **What no check excludes (2026-12-23, after the blind review).** Both sessions run in one account, so a single draw is
+         attested by their records and transcripts, not proven. From the release of the raw salt until the start, the designer could
+         derive the seeds and compute the result in a private copy. The report names both (step 14).
       7. **The run package is fixed by a hash (author's safeguard B):** the runner writes a canonical run manifest that
          lists, with their SHA-256, every output file (the verdict, the descriptive tables, the run status and any
          failure report) together with the code commit run, the salt digest, the seed table (role, index, k, seed), the
@@ -1572,7 +1705,7 @@ derived from these numbers. The binomial model assumes independent attempts with
         to retry; it preserves the failed attempt. The author withdrew the earlier wording "an operational retry with
         the same salt", which was inconsistent with step 12. See step 12.
 11. **Test.** The runner refuses unless the manifest verifies, exactly one commit touches the manifest (the freeze commit,
-    on `origin/main`), the frozen files are unmodified, exactly one commit touches `run/v06/SALT.json` (the local salt
+    on `origin/main`), the frozen files are unmodified, nothing else was added or changed since (step 10.5), exactly one commit touches `run/v06/SALT.json` (the local salt
     commit of step 10.4, which passes the checks of step 10.5; merge commits count, so a merge that touches the file is
     a second commit and fails; author, Q16), and the salt's digest equals the public addendum's. It then derives and
     records the 1,473 seeds (§7). **Order within the run (author, 2026-12-06):**
@@ -1623,7 +1756,14 @@ derived from these numbers. The binomial model assumes independent attempts with
       that moment prints the invalid-run report of §4 (every counter "not yet evaluated"), computes nothing
       confirmatory and reads no label; if it was caused by a state of the repository that needs no code or protocol
       change (for example a working tree that is not clean, or a fetch not yet done), the checks may be run again with
-      the same freeze and salt; every such failed check is still recorded in the run log.
+      the same freeze and salt; every such failed check is still recorded in the run log. The report calls such a stop an invalid
+      run, as §4 says; it is not a confirmatory attempt.
+      - **The edge of the start (2026-12-23, after the blind review).** If the write of `started` fails or is interrupted, the log
+        decides: if the line stands in it in full, the execution has started, the salt is used and the failure package follows
+        (code CRASH_… or INTERRUPT); if not, it is a failed pre-run check.
+      - **A write of the run log that fails** is tried again, three times in about ten seconds, since a virus scanner or a backup can
+        hold the file for a moment. If the line already stands in the log, only the sync is repeated. A line that was written in
+        part is never repaired: the write has then failed. After the last try the run ends as before.
     - **Writing the run package (author, 2026-12-22, option (a); the designer's completions accepted with this text).**
       - **The order:**
         1. The whole package and its manifest are built in memory. An exception or an interruption during this step is a
@@ -1659,8 +1799,8 @@ derived from these numbers. The binomial model assumes independent attempts with
           known to anyone, the next version discloses this among what was known before (as §2 does).
         - The receipt: the manifest's hash goes to the Independent session. In its own task folder that session records the
           five fields of the receipt record and a list of the files present, with their sizes and SHA-256. `RECEIPT.json`
-          and `RECEIPT_RECORD.json` are not written. The helper refuses a package with a missing or changed file; it does
-          not read the log, so the Independent session looks for `written` first and does not run the helper without it.
+          and `RECEIPT_RECORD.json` are not written. The helper refuses a package with a missing or changed file and a log
+          without `written`.
       - **`report` requires `written`:** it refuses unless the run log holds a `written` event with the recomputed
         manifest hash after the start of the attempt, as `reproduce` already does. If a complete package was written but
         the log could not take the event, the run is not reported; `reproduce` would refuse it as well.
@@ -1784,13 +1924,19 @@ derived from these numbers. The binomial model assumes independent attempts with
         - **Additional records:** a later line is valid if it is an event of the run log's event list with only the
           keys of its key list, and its sequence number continues the prefix's without a gap.
         - **The helper:** a library function, not a command, validates the record, writes `RECEIPT.json` from its
-          three shared fields and copies the record's bytes. The four commands of A56 are unchanged.
+          three shared fields and copies the record's bytes. The four commands of A56 are unchanged. Before it creates a file it
+          makes the checks of `report` on the run log (2026-12-23): the prefix of the stated length has the recorded hash and
+          ends with a complete line, and `written` with the package's hash stands in it. Both files are created once, so a wrong
+          record would otherwise make a sound run unreportable for ever.
 
         *(Implemented in the follow-up to Appendix A.12.)*
       - **The platform (3a-3):** the platform information stays in `ENVIRONMENT.json`, a file listed in the canonical
         manifest, so the manifest hash protects it. `reproduce` compares the recorded platform information with the
         current one exactly. If they differ, it refuses before any recomputation or comparison of results. The present
-        plan reproduces on the same machine; reproduction on another platform needs a new decision. Platform equality
+        plan reproduces on the same machine; reproduction on another platform needs a new decision. A reader therefore cannot run
+        `reproduce`, and a system update on this machine ends it too. What a reader can do is recompute the results from
+        `F3_INPUTS/` and, with the published salt and the pinned versions, generate the worlds again; the report says so
+        (2026-12-23). Platform equality
         alone does not guarantee byte-identical reproduction; it only fixes that a platform difference is not accepted
         within the present verification. The platform information is produced deterministically, with each field
         defined, never as a free-text description.
@@ -1880,7 +2026,10 @@ derived from these numbers. The binomial model assumes independent attempts with
     7. every output, report, transcript, settlement and record is kept and named in the report of step 14. A transcript is
        published only after account and machine identifiers are removed; its SHA-256 before and after is recorded.
 14. **Report:** the verdict with its fixed wording and the blocks of §4, the descriptive analyses of §3.3, and the
-    limitations block.
+    limitations block. It also lists what is **attested by records, not proven** (2026-12-23, after the blind review): that the
+    salt was drawn once; that nobody computed the result before the run; that no real AUC was looked at before the freeze; that
+    the freeze was public before the draw (the times are those of local clocks); that a failed run would have been published; and
+    that the agents named are all that were started.
 
 ## 9. Freeze
 
@@ -1888,9 +2037,14 @@ derived from these numbers. The binomial model assumes independent attempts with
   `tesaron/**` and `audit/**`; the `.json` files directly in `prereg/v06/` except the manifest (the development studies,
   the support audit and the plasmode outputs); `pyproject.toml` and `tests/**`.
 - **Outside the manifest:** `README.md`, `LICENSE`, `.gitattributes`, `.gitignore` (its entry for the run log is
-  checked against the freeze commit, §8 step 12), `LIMITATIONS.md` and the reports;
+  checked against the freeze commit, §8 step 12), `requirements-lock.txt`, `docs/`, `.github/`, `LIMITATIONS.md` and the reports;
   the freeze record and its salt addendum; `prereg/v06/reviews/`, published with the freeze commit; `run/`; the records
   of earlier versions.
+- **The list of evidence (2026-12-23, after the blind review):** `prereg/v06/reviews/EVIDENCE_v0.6.md`, in the freeze commit. It
+  names, with its SHA-256, every piece of evidence of §10 that lies outside the repository: the reviewers' tasks and reports,
+  the rehearsals, their packages and transcripts (before and after the removal of account identifiers), and the tools of U-1 and
+  S6. The reference file of the format check stands beside it. The history of §10 since the last push rests on local dates; the
+  list says so.
 - **Manifest:** `prereg/v06/FREEZE_v0.6.json`, in the format and with the algorithm of v0.2's `audit/freeze.py` (by
   import). The v0.2, v0.3 and v0.5 manifests still verify after v0.6's freeze; the pre-freeze check confirms it.
 - **Line endings:** LF everywhere; the freeze is verified in a fresh clone before the push.
@@ -1989,7 +2143,7 @@ derived from these numbers. The binomial model assumes independent attempts with
 
              A command in this mode therefore never starts a second reproduction;
            - the selected file gets a new folder `PATH/<file name>/` (for example
-             `PATH/DENSITY_STUDY_omega.json/`). It is the rerun's working directory and holds the produced JSON, the
+             `PATH/DENSITY_STUDY_omega_r2.json/`). It is the rerun's working directory and holds the produced JSON, the
              rerun's stdout and its stderr as three separate files;
            - stdout and stderr go straight to their files while the rerun runs. In this mode only, the child's
              environment also holds `PYTHONUNBUFFERED=1`, so that its stdout is not held back in a buffer (author,
@@ -2158,7 +2312,8 @@ derived from these numbers. The binomial model assumes independent attempts with
     - **The S6 plan (author, 2026-12-08: decision 1 (a), decision 2, decision 3 (a)).**
       - **Order (decision 2):** the development counts, then the gate's dry run, then the four reproductions, one
         command per file, in the order `DENSITY_STUDY_omega.json`, `PAIRS_SUPPORT_AUDIT.json`, `DIAGNOSIS_blame.json`,
-        `FOLD_STUDY_train.json`. The short structural checks come before the expensive reruns.
+        `FOLD_STUDY_train.json`. The short structural checks come before the expensive reruns. (S6 ran in this order on
+        2026-12-21; since then the first file is pinned and `--only` refuses it, and `DENSITY_STUDY_omega_r2.json` takes its place.)
       - **No chaining (decision 3 (a)):** each operation is started by its own command, never by a script that starts
         the next. Before the next one starts:
         - its exit code is checked;
@@ -3584,7 +3739,35 @@ derived from these numbers. The binomial model assumes independent attempts with
       disagreement standing (§6.1), which can withdraw a right number; the notice says that it was left unresolved. (c) The
       list of contradictions reads the flag of an identity and does not compute it; an error that the run and the agent
       share can pass. In (a) and (b) the report says less than it could, never something wrong.
+    - **Three more, kept after the final blind review (author, 2026-12-23).** (d) If the run's own `RESULTS.json` does not
+      validate, `compare.py` ends without a report; the PRR is then incomplete, and the notice of §4 gives this reason. (e) The
+      format check names at most 50 errors a round, so one systematic slip in more than 150 places cannot be listed in full in
+      three rounds. The message tells the agent that there can be more of the same kind; if it corrects only the listed ones, a
+      finished computation counts as incomplete. (f) The second report about a forbidden field comes from the same deterministic
+      tool, so it guards against a slip of the operator, not against an error of the tool. In all three a right result can be
+      withheld; no wrong number passes. A repair would change the frozen contract of the agents and repeat both rehearsals.
     - **The next review is that of §8 step 6.** It covers these rules too.
+- **The repairs after the final blind review (author, 2026-12-23: K1 (a), K2 (a), K3 (a) and the list of §10).** Their rules stand in
+  the sections above, marked with this date. This item fixes the scope of the code.
+  - **Changed files:** in `audit/v06/confirm/`: `chain.py`, `salt.py`, `run_v06.py`, `runlog.py`, `package.py`, `runner.py`,
+    `attempts.py`, `pipeline.py`, `primary.py`, `further.py`, `structure.py`, `report.py`, `fidelity.py` and, only if the
+    contested atoms need it, `results.py`; `t2.py`, only the rows of the reading table and its heading's test (added on
+    2026-12-23, after the coder's stop); `audit/v06/indep/folds.py`; `audit/v06/gate/lock.py`; `audit/v06/clone_verify.py`;
+    `audit/v06/prr_rehearsal.py`, only as far as the start information has new fields; the opening comments of
+    `audit/v06/folds.py` and `audit/v06/sealed_labels.py`, without a change of code.
+  - **New files:** `audit/v06/highest_scored.py`, `tests/test_v06_highest_scored.py` and `tests/test_v06_freeze_path.py`. Existing
+    tests change only where a rule of this date changes what they expect, or where they expect the state before the certificate
+    or the freeze (three tests of `tests/test_v06_provenance_table.py` and `tests/test_v06_freeze_tool.py`).
+  - **Not changed:** the five files of the PRR contract (C3), the test, its threshold, the arms, the worlds, the seeds and every
+    frozen file. `F3_INPUTS/` and `RESULTS.json` of both rehearsal packages must come out byte-identical; otherwise the work
+    stops. A need to change another file stops the work and goes to the author.
+  - **`highest_scored.py`** follows §3.3, V1. It uses the standard library only and reads `RESULTS.json` and `F3_INPUTS/` of a
+    published package. It first computes every component AUC of arm L again and refuses if one differs.
+  - **Afterwards, each with the author's approval:** the full test run; the commit; both packages produced again (C3); the smoke
+    test; a check of the changed places only, by a fresh agent of the Independent session.
+  - **The wording of §3, §4 and §6.1** that changed on this date touches no rule that the agents' instructions use (C3): the printed
+    sentences, the reading table, the notices, F1, what F1–F8 take as given, and the sentence of P1 about a field that is
+    missing, which now says what the script has always done.
 
 ## 10. Changes, drafts and repairs
 
@@ -5806,11 +5989,36 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **Their copies:** the commit of this record, without the four sealed files. This section and Appendix A.8 and A.10 to A.16 lie apart, because they name findings of others; a reviewer opens them only after its own findings are saved, which the transcript shows.
 - **Afterwards:** the designer runs the example of every finding and brings one list to the author. No repair starts without the author's approval.
 
+### The commit of the plan of the final blind review (2026-12-23, recorded afterwards)
+
+- **Commit** `fb07b4abca618c5bf4d20530734f16f5f252d1dc`, local, parent `71557083cd2f3087e6c665ce6a12079d48f6aeea`, only this file. The 60 test modules that name this file ran before it in separate copies: 1,887 tests, none failed, 5 skipped. No push.
+
+### The final blind review and the author's decisions (§8 step 6, 2026-12-23)
+
+- **The reviews.** Both reviewers read the commit above. Each saved its expectations before it opened code, and its findings before it opened this section; the transcripts show it. Their folders were unchanged afterwards. Reviewer B was stopped once by a usage limit and finished as the same agent.
+  - **A** (`tesaron_v06_final_A`, sections 1 to 5 and 7): "ready after the listed repairs"; 0 blocking, 5 major, 15 minor.
+  - **B** (`tesaron_v06_final_B`, sections 6, 8 and 9): "ready after the listed repairs"; 0 blocking, 6 major, 12 minor.
+  - **The external model** (requested `gpt-6.3-astra`, effort high; one call, text only, no tool): the narrow mathematical claim is implemented as stated, and the printed words say more than it. The event stream does not name the answering model.
+  - None of the three found a path on which the code computes a wrong H1 or lets it be chosen after a result.
+- **The designer's check.** The reviewers' programs for the findings used here gave the same output in a separate copy. B-01, B-02 and B-06, which B had examined without git, were confirmed with real git in temporary repositories. The numbers of the external model's examples were computed with `h1_test` and agree. At the border of the two scopes the designer compared the numbers printed in blocks 1 to 7 of the reports of both rehearsal packages with `RESULTS.json`; all agree.
+- **Repaired in this text and in the code of §9:** B-01 (a file added after the freeze passed the chain check and was imported in place of a frozen module), B-02 (the freeze record could not hold the id that the status line promises, and v0.5's way made the run impossible), B-06 (three tests fail in the state in which §8 step 8 wants the whole suite), A-04 (an error of a descriptive analysis took a decided verdict away), A-01 and A-20 with the external model (the two verdict sentences), A-02, A-03, A-05, A-10 to A-12, A-15, B-03 to B-05, B-07 to B-10, B-14, B-15.
+- **Settled in the text only:** A-06 to A-09, A-13 (with a new frozen script), A-14, A-16 to A-19, B-11, B-12 (its first part by the new test of the freeze path), B-13 (b), (e) and (f), B-16 to B-18.
+- **Kept as known gaps (§9):** B-13 (a), (c) and (d).
+- **Not followed, with the reason:**
+  - B-05's stronger repair, two more streams in the gate: the statistic is checked by F5 and by the PRR.
+  - The external model's finding that an invalid reference would be blocking: in these worlds the reference is the generator's own assignment of truth. The counter it asks about, contested atoms with no correct side, is defensive and 0 with real labels.
+  - The external model's objection to the 5% level as a reason to change the test: its example, a law of the world values with a rejection rate of 0.37 at the boundary, is right but is not the generator's. The test stays; a sentence in the limitations names the assumption.
+- **The author's decisions (2026-12-23):** "Önerilerinin hepsini onaylıyorum, onarım metnini hazırla" (I approve all your proposals, prepare the repair text).
+  - **K1 (a):** an error in the further descriptive analyses withholds that section, and the verdict stands. Not chosen: to keep H2 and H3 out of the way as well, which changes the schema and repeats both rehearsals; to keep the code and only say that a descriptive error ends the run.
+  - **K2 (a):** the Independent session gives the raw salt only after it has seen the digest on the public repository. This changes the order that the author had decided on 2026-12-06. Not chosen: to keep the order and name the risk.
+  - **K3 (a):** both verdict sentences are narrowed. The designer had first proposed to keep the words "a meaningful finding" in the second one and changed this after the examples.
+- **The approval of this text:** "Onarım metnini ve kodlamayı onaylıyorum" (2026-12-23: I approve the repair text and the coding). The author was told where the text goes beyond the approved list: the frozen script of V1, the fixed consequence for changed inputs, the three choices after `NOTES.md`, the start from the salt commit only, and the words "more often than the reverse". Not covered by this approval: the commit, the two packages, the smoke test and the check of the changed places.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
-verifies it. **63 normative rows:** A1–A60 and three separate items A3b (the SALT pre-check), A10b (the only importer
-of the seal) and A39b (the structural reports); none is a sub-item of the row before it. A31 (T5, decided 2026-12-06) maps the two descriptive sensitivity arms E_min and E_max, which are separate from
+verifies it. **66 normative rows:** A1–A62 and four separate items A3b (the SALT pre-check), A10b (the only importer
+of the seal), A39b (the structural reports) and A39c (the highest-scored claims); none is a sub-item of the row before it. A31 (T5, decided 2026-12-06) maps the two descriptive sensitivity arms E_min and E_max, which are separate from
 the baseline E arm (A13) and from H1 (A22). Module and function
 names of *new* rows are proposals; the behaviour is fixed by the cited section, not by the name.
 
@@ -5827,7 +6035,7 @@ names of *new* rows are proposals; the behaviour is fixed by the cited section, 
 **Where new code lives:** `audit/v06/confirm/` (the confirmatory runner), `audit/v06/indep/` (the independent
 implementations of §6.1), `audit/v06/gate/` (the Truth_Gate study) and `audit/v06/f3/` (the post-run recomputation),
 with tests in `tests/test_v06_confirm_*.py`, `tests/test_v06_indep_*.py`, `tests/test_v06_gate_*.py` and
-`tests/test_v06_f3_*.py`. In addition, the root `audit/v06/` holds the tools of part 3c-1 (author, 2026-12-08; §9):
+`tests/test_v06_prr_*.py`. In addition, the root `audit/v06/` holds the tools of part 3c-1 (author, 2026-12-08; §9):
 the pre-freeze check (A58), the freeze and clone tools (A59), the provenance table and the development counts. Their
 tests are `tests/test_v06_{prefreeze,freeze,provenance,devcounts}_*.py`. Frozen files are never changed.
 
@@ -5852,7 +6060,7 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|---|---|
 | A1 | §7 | the 1,473 seeds (193 + the 1,280 `perm` pairs, 2b-1), formula, order, collision loop | `confirm.seeds.derive_all(core, salt)` (new) | core (64 hex), salt (64 hex) → list of (role, i, k, seed) in the canonical order | the exact pre-image string character by character; known seeds for fixed test values of core and salt; the range 2·10⁹ … 2,999,999,999; a forced collision (patched hash) resolved by k = 1, 2 in the fixed order; a second collision continues the loop; all 193 distinct; the bootstrap pair is (bootstrap, 0) |
 | A2 | §8.10 | the salt's integrity digest | `confirm.salt.digest(salt_hex)` (new) | 64 lower-case hex → SHA-256 hex of the decoded 32 bytes | upper-case or wrong-length input refused; a known vector; the digest differs from the SHA-256 of the hex text |
-| A3 | §8.10–§8.11 | the chain checks before the truth, with the publication order | `confirm.chain.check(repo, mode)` (new; modelled on frozen `audit.v05.runner.chain`), mode `test` or `reproduce` | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified; mode `test`: after a fresh fetch, the freeze and addendum commits in `origin/main`, the addendum commit an ancestor of the salt commit, the salt commit an ancestor of HEAD, the salt commit reachable from no public remote ref (the first `git ls-remote --refs` inventory, every ref fetched into `refs/audit-v06/remote/`, each copy equal to the advertised id, each ref peeled to its commit, the inventory listed again; Q18), a clean working tree, ignored paths included (`git status --porcelain=v1 -z --ignored=traditional --untracked-files=all`; the only permitted entry is the ignored run log `!! run/v06/RUN_LOG.jsonl`; N2 extended by the author on 2026-12-07; in both modes), each other entry tested to fail (an ignored `__pycache__/*.pyc`, a file hidden by `.git/info/exclude` or `core.excludesFile`, a path with a space or a line end); decided on 2026-12-07 and implemented after the 3a commit: no index flag (`git ls-files -v --full-name -z`, only the tag `H`) and the status run with `core.fsmonitor` and `core.untrackedCache` off, with an FSMonitor-valid test; mode `reproduce`: the salt commit on the verified public `main`; merge commits count in the one-commit rule (Q16); the addendum's digest equals A2; each failure gives its own code, each tested on a hand-built repository: a salt commit reachable from a side branch, a lightweight or annotated tag, `refs/pull/*/head` or `refs/pull/*/merge` fails mode `test`; a changed inventory, a failed fetch, a copy differing from the advertised id and an unresolvable ref each fail with their own code; a linear history with the salt commit before the addendum commit gives exactly the order code (N3); a merge or a second commit touching SALT.json gives the one-commit code; an untracked file fails even with `status.showUntrackedFiles=no` |
+| A3 | §8.10–§8.11 | the chain checks before the truth, with the publication order | `confirm.chain.check(repo, mode)` (new; modelled on frozen `audit.v05.runner.chain`), mode `test` or `reproduce` | the repository → pass or an invalid-run code | manifest verifies; exactly one commit touches the manifest, on `origin/main`; the frozen files unmodified and nothing else added or changed since; the URL of `origin`; mode `test`: after a fresh fetch, the freeze and addendum commits in `origin/main`, the addendum commit an ancestor of the salt commit, the salt commit an ancestor of HEAD, the salt commit reachable from no public remote ref (the first `git ls-remote --refs` inventory, every ref fetched into `refs/audit-v06/remote/`, each copy equal to the advertised id, each ref peeled to its commit, the inventory listed again; Q18), a clean working tree, ignored paths included (`git status --porcelain=v1 -z --ignored=traditional --untracked-files=all`; the only permitted entry is the ignored run log `!! run/v06/RUN_LOG.jsonl`; N2 extended by the author on 2026-12-07; in both modes), each other entry tested to fail (an ignored `__pycache__/*.pyc`, a file hidden by `.git/info/exclude` or `core.excludesFile`, a path with a space or a line end); decided on 2026-12-07 and implemented after the 3a commit: no index flag (`git ls-files -v --full-name -z`, only the tag `H`) and the status run with `core.fsmonitor` and `core.untrackedCache` off, with an FSMonitor-valid test; mode `reproduce`: the salt commit on the verified public `main`; merge commits count in the one-commit rule (Q16); the addendum's digest equals A2; each failure gives its own code, each tested on a hand-built repository: a salt commit reachable from a side branch, a lightweight or annotated tag, `refs/pull/*/head` or `refs/pull/*/merge` fails mode `test`; a changed inventory, a failed fetch, a copy differing from the advertised id and an unresolvable ref each fail with their own code; a linear history with the salt commit before the addendum commit gives exactly the order code (N3); a merge or a second commit touching SALT.json gives the one-commit code; an untracked file fails even with `status.showUntrackedFiles=no` |
 | A3b | §8.10 | the freeze-record addendum and the ten SALT.json fields (U1, U2, Q11, Q13, Q14) | `confirm.salt.precheck(repo)` (new) | the repository, SALT.json, SALT_RECORD.json, FREEZE_RECORD.md → pass or an invalid-run code | each condition fails on its own hand-built repository or file: a missing or duplicated section or row, a row outside the section, an upper-case digest, the digest of the hex text, two commits changing the record after the freeze, a changed byte in the freeze-time prefix (CRLF vs LF included), a wrong type of each of the ten fields, a boolean `remote_main_seen_before_draw`, a freeze commit that is not an ancestor of the remote main commit (`git merge-base --is-ancestor`), a stored ancestry boolean that disagrees with git, a record hash mismatch, a record whose shared field differs (each of the eight shared fields, and `remote_main_seen` against `remote_main_seen_before_draw`; compared type-exactly and recursively, so `1` against `true` fails, N1), a draw time before the query time or the freeze commit time, a different method string, a non-SHA-1 object format |
 | A4 | §3.1 | world generation | `audit.v05.worlds.generate_world_v05(seed, 4)` (frozen) | world seed → world, or WorldGenerationError | an attempt with a failing generator counts against M (A9 test) |
 | A5 | §3.1 | encoder context at ω = 1 | `Context.from_world(world, seed)` (frozen) and `audit.v06.drawing.encode_at(world, ctx, 1.0)` (reuse) | world, encoding seed → (ctx, encoding) | sampling_ratio 1 and derive_fraction 1 in the context; `D_validate` empty; equals the development path for a development seed |
@@ -5895,9 +6103,9 @@ production function against itself, is not a verification. The boundary cases of
 |---|---|---|---|---|---|
 | A27 | §3.3 | the H3 key features per world-fold | `audit.v06.pairs.opportunity_reports`, `source_counts`, `access_profile` (with `r1_accessibility`, `coverage_counts`) (reuse) | training reports −f, evaluation reports, class units → M_s, n_s, r_s^OC, k_s^OR, k_s^D | as in `tests/test_v06_pairs.py`; F6 (A45) |
 | A28 | §3.3 | the pairing and the 16 permutations | `audit.v06.pairs.pair_sources`, `audit.v06.pairs.within_pair_permutations` (reuse) | the features → matching; (16, 8) permutation array, the identity first | exact distances; canonical first-minimal matching; F6 |
-| A29 | §3.3 | the S arm and Δ_H3 | `confirm.h3.s_arm(...)`, `confirm.h3.delta(...)` (new) | L's support, the permutations, the fold inputs → 16 macro-AUCs per fold, their exact mean, Δ_H3,w; mean, SD, median, Q1–Q3 over worlds | each permutation applied to the whole fold; scores recomputed per permutation (A17); never one AUC of averaged degrees; no bootstrap interval; F6 (all 16 AUCs and the aggregate; the sign fixture) |
+| A29 | §3.3 | the S arm and Δ_H3 | `confirm.h3.permutation_scores(...)`, `confirm.h3.world_h3(...)`, `confirm.h3.analyze(...)` (new) | L's support, the permutations, the fold inputs → 16 macro-AUCs per fold, their exact mean, Δ_H3,w; mean, SD, median, Q1–Q3 over worlds | each permutation applied to the whole fold; scores recomputed per permutation (A17); never one AUC of averaged degrees; no bootstrap interval; F6 (all 16 AUCs and the aggregate; the sign fixture) |
 | A30 | §3.3 | H2 and its decomposition | `confirm.h2.decomposition(...)` (new) | world AUCs of L, S, E → ΔH2, ΔH3, ΔHet per world and component | the identity ΔH2 = ΔH3 + ΔHet exactly per world; bootstrap intervals per A.8, T4: exactly two, world level, none in outcome 2; with F6 passing every planned H3 and H2 quantity is published; with F6 failing the H3 block and ΔH3, ΔHeterogeneity and its interval are withheld with the §6.1 notice, ΔH2 and its interval stay and the run stays valid |
-| A31 | §3.3 | **T5, descriptive only, separate from the baseline E arm and from H1:** the sensitivity arms E_min and E_max | `confirm.sensitivity_arms.extremes(support_by_pass)` and `confirm.sensitivity_arms.evaluate(...)` (new) | per world and transition r the eight L-arm training estimates D_{w,r} → c^min, c^max; every source at that common value; scores and AUCs on the same universe and labels → M_w(E_min), M_w(E_max), ΔH2 and ΔHet with each; mean, SD, median, Q1–Q3 and the number of evaluable worlds | **local set test:** on a fixture of eight estimates, min, median and max computed correctly and the same common value given to all eight sources in E_min and in E_max; **transition separation test:** two passes of one world with different estimate sets each use their own min and max, never the other pass's; c^min ≤ c ≤ c^max checked, but no ordering of M_w(E_min), M_w(E), M_w(E_max) or of their AUCs is asserted; the outputs carry no p-value, interval, threshold or decision, and no field of the verdict or of H1 reads them |
+| A31 | §3.3 | **T5, descriptive only, separate from the baseline E arm and from H1:** the sensitivity arms E_min and E_max | `confirm.sensitivity_arms.extremes(...)`, `evaluate_world(...)` and `analyze(...)` (new) | per world and transition r the eight L-arm training estimates D_{w,r} → c^min, c^max; every source at that common value; scores and AUCs on the same universe and labels → M_w(E_min), M_w(E_max), ΔH2 and ΔHet with each; mean, SD, median, Q1–Q3 and the number of evaluable worlds | **local set test:** on a fixture of eight estimates, min, median and max computed correctly and the same common value given to all eight sources in E_min and in E_max; **transition separation test:** two passes of one world with different estimate sets each use their own min and max, never the other pass's; c^min ≤ c ≤ c^max checked, but no ordering of M_w(E_min), M_w(E), M_w(E_max) or of their AUCs is asserted; the outputs carry no p-value, interval, threshold or decision, and no field of the verdict or of H1 reads them |
 | A32 | §3.3 | other arms (in-sample, true) | `confirm.arms.summaries(...)` (new) | → world values and component AUCs | computed on the same worlds |
 | A33 | §3.3 | pooled AUC | `confirm.descriptive.pooled_auc(...)` (new, with `tie_aware_auc`) | all claims of a fold → AUC; mean of four folds per world | equals the macro-AUC when one component holds every claim (hand-built); arm L only (2b-3) |
 | A34 | §3.3 | source-path-sensitive subset | `confirm.masks.source_path(...)` (new) | s_all1 (every source degree 1) and s_class (class evidence only) → mask; subset AUCs in L, S, E | truth-free; the same mask in every arm; undefined components stated; reported for the five arms L, S, E, IN and TRUE (2b-4) |
@@ -5907,7 +6115,7 @@ production function against itself, is not a verification. The boundary cases of
 | A38 | §3.3 | safety-wall sensitivity | `audit.v06.estimate.s12_closure` (reuse) and `confirm.masks.safety_wall(...)` (new) | training reports −f, class units → the excluded atoms (both polarities); recomputed AUCs | class facts with μ⁺ ≥ 0.7 only; the same mask in every arm; reported for the five arms L, S, E, IN and TRUE (2b-4) |
 | A39 | §3.3 | T-2 secondary | frozen `audit.v05.runner.arms.band_outcome`, `wilson_row`, `undefined_as_fails_row`, `flat_profile_probability`, `poisson_binomial`, `tail_at_least` (frozen); `confirm.t2.run(...)` (new wrapper: in-sample degrees on the whole `D_derive` at ω = 1, T-2-S with 20 permutations, the cross-fitted T-2) | → the T-2 rows and the reading table | the frozen functions are imported, never copied; H_min(N_d) as in §3.3; the reading table printed verbatim; T-2-S uses the frozen `audit/v05/runner/variants.py` permutation, unchanged, with a seeder that returns the table's `perm` seed for index 20 i + p (i the raw attempt index) and refuses any other role or index (2b-1); the cross-fitted T-2: four fold rows (HOLDS, FAILS, undefined, evaluable, the Wilson lower bound over defined world-folds with the frozen v0.5 level and formula), never pooled, no decision, each with the status "descriptive; not a T-2 decision; not compared with v0.5" (2b-2) |
 | A39b | §3.3 | structural reports | `confirm.structure.world_report(...)` (new; modelled on `audit.v06.structural.world_structure`) | → counts only | the allowlist of §3.3; after the run the aggregate correct and wrong counts |
-| A39c | §3.3 | the highest-scored claims (V1) | none in the run; a separate script after the run, outside the frozen files | the published run package → the four values per world, fold and component, and their summaries | not reported unless the script reproduces every published component AUC of arm L exactly |
+| A39c | §3.3 | the highest-scored claims (V1) | none in the run; `audit/v06/highest_scored.py` (new; frozen, run after the publication) | the published run package → the four values per world, fold and component, and their summaries | not reported unless the script reproduces every published component AUC of arm L exactly |
 
 ### A.5 Fidelity controls (§6.1)
 
@@ -5945,6 +6153,7 @@ production function against itself, is not a verification. The boundary cases of
 | A59 | the manifest | `audit/freeze.py` and `audit.prefreeze_check.staged_blobs` (frozen, by import; the row-exact rule of §9), through `audit/v06/freeze.py` and `audit/v06/clone_verify.py` (new, part 3c-1) | verified with coverage in a fresh clone of the explicitly given freeze commit, whose HEAD must equal it; the core hash printed by the clone verifier equals the manifest's and the freeze record's; v0.5, v0.3 and v0.2 verify in the same clone (§9) |
 | A60 | versions | `confirm.run_v06` (new) | refuses Python ≠ 3.14.2 or NumPy ≠ 2.4.1; records the platform and canonical hashes of worlds and encodings |
 | A61 | §9, part 3c-2, C | the synthetic rehearsal of PRR | `audit/v06/prr_rehearsal.py` (new; not part of the run) | the development seeds, the synthetic correctness and the constructed attempts → a run package outside the repository, by the production code | two productions byte-identical; the planned statuses occurred; a read of the real truth after the validity check stops it; none of the sealed modules is imported |
+| A62 | §8 steps 8 to 10 | the rehearsal of the freeze path | `tests/test_v06_freeze_path.py` (new) | a temporary copy, a local bare repository as the public one, a test salt → every step up to the start | the clean path passes; refused: a second commit on the freeze record, a file added after the freeze, another URL, a wrong id or date in the addendum |
 
 ### A.8 Text items found while mapping
 

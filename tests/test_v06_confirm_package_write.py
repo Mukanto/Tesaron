@@ -188,7 +188,12 @@ class InterruptedWritingTests(PackageWriteCase):
                     self.assertEqual(present(d), sorted(order))  # every file exists, and the package is still incomplete
                     for rel in order:
                         self.assertFalse(writable(d / rel), rel)
-                    receive(d)  # even with a receipt for these files
+                    with self.assertRaises(PKG.PackageProblem) as cm:  # 2026-12-23: the helper makes the run-log checks of `report` first
+                        receive(d)
+                    self.assertIn("written event", str(cm.exception))
+                    self.assertFalse((d / "RECEIPT.json").exists())
+                    PKG.write_receipt(d, PKG.recompute_manifest(d)[2], RECEIVER, RECEIVED_UTC)  # even with a receipt for these files, written by hand
+                    put_record(d)
                     report = RUN.run_report(self.repo)
                     self.assertIn("written event", report.messages[0])
                     self.assert_incomplete(out, exc, full["RUN_MANIFEST.json"])
@@ -265,7 +270,7 @@ def killed_in_the_writing(repo):
 
     with mock.patch.object(PKG, "open", dying, create=True), mock.patch.object(RUN, "_prr_files", synthetic_prr):
         RUN.run_test(repo, log=RUNLOG.RunLog(RUNLOG.default_log_path(repo), clock=lambda: CLOCK), runner=runner_for(standard),
-                     gitignore=lambda *a: None, bytecode=(True, None), current_environment=lambda: ENV)
+                     gitignore=lambda *a: None, bytecode=(True, None), current_environment=lambda: ENV, python_path=({}, [], None))
 
 
 class ManifestFirstTests(PackageWriteCase):
@@ -409,11 +414,20 @@ class BuildingTests(PackageWriteCase):
 class UnchangedBytesTests(PackageWriteCase):
     """The bytes of a complete and of a failure package, their manifest hashes and the printed lines on fixed fixtures (fixed environment document, fixed
     clock, fixed seeds, the hand-written files above). The values below were produced by these functions AT COMMIT c793b11, the code before this change (the
-    old `package.py`, `run_v06.py` and `runlog.py` taken with `git show` into a copy of the tree outside the repository) and are equal for the code here."""
+    old `package.py`, `run_v06.py` and `runlog.py` taken with `git show` into a copy of the tree outside the repository). 2026-12-23: RUN_STATUS.json gains
+    `further_error`, the run log gains the `python_path` line and three fields of the chain line and the manifest's `checks` gain `python_path` as their
+    first entry, so the values of RUN_STATUS.json, of RUN_LOG.jsonl and of the manifest are new; `OLD` keeps those of c793b11 and the test shows that
+    without the new fields the bytes, the manifest's included, are the old ones."""
+
+    OLD = {"run": {"RUN_STATUS.json": "da55bd1bfbb03df2e9b88c9dd1eb1d13c1b07bfbb3d47ef5d661b91a9e75a0ee",
+                   "RUN_MANIFEST.json": "6955839182f9034227940a8805652ef68b4fe8b54f91a3bcf7036f5acf97a4bc"},
+           "failure": {"RUN_STATUS.json": "c8a5f48e4b19d5143bc60752e80b7937a2436b6c080e1bb07017f156af0f53f1",
+                       "RUN_LOG.jsonl": "d4228176635fe1136b8abe12f6939ffbe4c2e7394862f5c6986eda1dcc7ac8c7",
+                       "RUN_MANIFEST.json": "712b0e0c029760db4787c83b29265c1d3257f483ae527de2915a7ffded4207e6"}}
 
     PINNED = {
         "run": {"exit_status": 0,
-                "manifest_sha256": "6955839182f9034227940a8805652ef68b4fe8b54f91a3bcf7036f5acf97a4bc",
+                "manifest_sha256": "1f9bfb5cfa82c8b12750a25a101ae621d1bde409f9510890a9ac299d9fcf7d17",
                 "files": {
                     "ENVIRONMENT.json": "9359f83ea1634fa21e3be91a68f1e69aa1b1021be7d93b4c72a489ee415ea6b1",
                     "F3_INPUTS/BOOTSTRAP.json": "06d6000d6d1e19a83a2a1fa3f947a4b27ab5632fbd28230639f79abb254cc4d6",
@@ -423,25 +437,25 @@ class UnchangedBytesTests(PackageWriteCase):
                     "F3_INPUTS/attempt_01.json": "e8c628edc9968ef0c668f54e0ba2636b35503357eb1aca0ddc828aeace432f67",
                     "REPORT.txt": "cc5302907c9ad7f7781d978bb3c034ada777869f4e6c68a612fe8ee1bee4a28f",
                     "RESULTS.json": "df05c66793bd7930f653fad1088d9d0124d53a94b1788985059c676e7185d311",
-                    "RUN_MANIFEST.json": "6955839182f9034227940a8805652ef68b4fe8b54f91a3bcf7036f5acf97a4bc",
-                    "RUN_STATUS.json": "da55bd1bfbb03df2e9b88c9dd1eb1d13c1b07bfbb3d47ef5d661b91a9e75a0ee",
+                    "RUN_MANIFEST.json": "1f9bfb5cfa82c8b12750a25a101ae621d1bde409f9510890a9ac299d9fcf7d17",
+                    "RUN_STATUS.json": "84608660cbe2e211c127ce96baea736bdf30241374f8696da68cf39acf17a234",
                     "WORLDS.json": "574f367aac70fdc1118779b4370fd6491ac73c4ee9efbd042af46269d39ce6c5",
                 },
                 "lines": ["ENVIRONMENT.json", "F3_INPUTS/BOOTSTRAP.json", "F3_INPUTS/MANIFEST.json", "F3_INPUTS/RUN.json", "F3_INPUTS/attempt_00.json",
                           "F3_INPUTS/attempt_01.json", "REPORT.txt", "RESULTS.json", "RUN_STATUS.json", "WORLDS.json",
-                          "RUN_MANIFEST.json  sha256 6955839182f9034227940a8805652ef68b4fe8b54f91a3bcf7036f5acf97a4bc"]},
+                          "RUN_MANIFEST.json  sha256 1f9bfb5cfa82c8b12750a25a101ae621d1bde409f9510890a9ac299d9fcf7d17"]},
         "failure": {"exit_status": 5,
-                "manifest_sha256": "712b0e0c029760db4787c83b29265c1d3257f483ae527de2915a7ffded4207e6",
+                "manifest_sha256": "ba4053c9ac5f492887ab7e5ce7c76912f7d60289c351c7bd0951e2f4a83da8c3",
                 "files": {
                     "ENVIRONMENT.json": "9359f83ea1634fa21e3be91a68f1e69aa1b1021be7d93b4c72a489ee415ea6b1",
                     "REPORT.txt": "c7470d49f9dc4711c41da8a5a4c32ead2c3beec53ccaec5a7166612f5e7f7844",
-                    "RUN_LOG.jsonl": "d4228176635fe1136b8abe12f6939ffbe4c2e7394862f5c6986eda1dcc7ac8c7",
-                    "RUN_MANIFEST.json": "712b0e0c029760db4787c83b29265c1d3257f483ae527de2915a7ffded4207e6",
-                    "RUN_STATUS.json": "c8a5f48e4b19d5143bc60752e80b7937a2436b6c080e1bb07017f156af0f53f1",
+                    "RUN_LOG.jsonl": "7fef7874016cb2fa8aa788de184b6a767c659e2f3e2682656cd264208f7dc899",
+                    "RUN_MANIFEST.json": "ba4053c9ac5f492887ab7e5ce7c76912f7d60289c351c7bd0951e2f4a83da8c3",
+                    "RUN_STATUS.json": "09a13468f54f660f468a16ecf60f89d89034f3532b8d79f389601ee79e7233d9",
                     "WORLDS.json": "574f367aac70fdc1118779b4370fd6491ac73c4ee9efbd042af46269d39ce6c5",
                 },
                 "lines": ["ENVIRONMENT.json", "REPORT.txt", "RUN_LOG.jsonl", "RUN_STATUS.json", "WORLDS.json",
-                          "RUN_MANIFEST.json  sha256 712b0e0c029760db4787c83b29265c1d3257f483ae527de2915a7ffded4207e6"]},
+                          "RUN_MANIFEST.json  sha256 ba4053c9ac5f492887ab7e5ce7c76912f7d60289c351c7bd0951e2f4a83da8c3"]},
     }
 
     def measured(self, script):
@@ -454,6 +468,26 @@ class UnchangedBytesTests(PackageWriteCase):
     def check(self, kind, script):
         got = self.measured(script)
         self.assertEqual(got, self.PINNED[kind])
+        status = json.loads((self.run_dir() / "RUN_STATUS.json").read_bytes())
+        self.assertIsNone(status.pop("further_error"))
+        old = {"RUN_STATUS.json": PKG.canonical_bytes(status)}
+        self.assertEqual(PKG.sha256_hex(old["RUN_STATUS.json"]), self.OLD[kind]["RUN_STATUS.json"])
+        if "RUN_LOG.jsonl" in self.OLD[kind]:
+            events = [json.loads(line) for line in (self.run_dir() / "RUN_LOG.jsonl").read_bytes().split(b"\n") if line]
+            self.assertEqual([e["check"] for e in events[:1]], ["python_path"])
+            before = b""
+            for seq, event in enumerate(events[1:], 1):
+                kept = {k: v for k, v in event.items() if k not in ("head", "public_main", "n_public_refs")}
+                before += (json.dumps({**kept, "seq": seq}, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+            self.assertEqual(PKG.sha256_hex(before), self.OLD[kind]["RUN_LOG.jsonl"])
+            old["RUN_LOG.jsonl"] = before
+        manifest = json.loads((self.run_dir() / "RUN_MANIFEST.json").read_bytes())
+        self.assertEqual(manifest["checks"].pop(0), {"name": "python_path", "passed": True})
+        self.assertEqual([c["name"] for c in manifest["checks"]], ["versions", "bytecode", "environment", "chain", "salt_precheck", "seeds"])
+        for entry in manifest["files"]:
+            if entry["path"] in old:
+                entry.update(bytes=len(old[entry["path"]]), sha256=PKG.sha256_hex(old[entry["path"]]))
+        self.assertEqual(PKG.sha256_hex(PKG.canonical_bytes(manifest)), self.OLD[kind]["RUN_MANIFEST.json"])
 
     def test_a_complete_package_has_the_bytes_the_hash_and_the_lines_of_the_code_before(self):
         self.check("run", standard)

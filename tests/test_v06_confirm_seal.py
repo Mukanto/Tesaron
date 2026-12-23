@@ -195,7 +195,7 @@ class RunnerTests(PrecheckCase):
         self.assertEqual((res.outcome, res.h1.t), ("supported", 7.0))
         self.assertEqual((res.attempts.n_attempts, res.attempts.n_eligible), (3, 2))  # attempt 0 failed to generate
         self.assertEqual(len(spies.labeler_calls), 2)  # labels read for the two valid worlds only
-        self.assertEqual(out.lines[0].split(":")[0], "H1 is supported")
+        self.assertEqual((out.lines[1], out.lines[2].split(":")[0]), ("", "H1 is supported"))  # 2026-12-23: after the first line
         self.assertEqual(res.attempts.attempts[0].status, "generation_failed")
 
     def test_a_failed_chain_is_an_invalid_run_with_every_counter_not_yet_evaluated_and_the_seal_reads_nothing(self):

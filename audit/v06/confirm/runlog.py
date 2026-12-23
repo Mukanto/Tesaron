@@ -17,6 +17,11 @@ publication of a run, successful or failed, adds the log by name. `reproduce` on
 OUTSIDE the repository, at the path of its mandatory `--repro-log` (PREREG 8.10.5, "Ignored paths"; the clean-tree check counts ignored paths too, so
 only the run log itself may be ignored). Development mode never writes a run log.
 
+A write that fails (PREREG 8 step 12, 2026-12-23) is tried again, three times in about ten seconds (`RETRY_PAUSES`), since a virus scanner or a
+backup can hold the file for a moment. If the line already stands in the log, only the sync is repeated; a line written in part is never repaired
+(the write has then failed). The chain check's event also records HEAD, the public main and the number of public refs that the check saw.
+`holds_start` answers the question of "the edge of the start": whether the `started` line stands in the log in full.
+
 `started(salt_digest)`: whether a `started` event with that salt digest exists. PREREG 8.12: once the start is recorded for a given freeze and salt no
 later `test` is allowed; `run_v06.run_test` refuses on it. `check_published` is the reading check of `reproduce` on the published log,
 `check_written` the one of `report` on the log beside the run directory.
@@ -27,13 +32,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 from audit.v06.allowlist import validate
 
-__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RunLog", "RunLogError", "check_published", "check_receipt_prefix", "check_written",
+__all__ = ["EVENTS", "LOG_KEYS", "LOG_NAME", "LOG_REL", "RETRY_PAUSES", "RunLog", "RunLogError", "check_published", "check_receipt_prefix", "check_written",
            "default_log_path"]
 
 LOG_NAME = "RUN_LOG.jsonl"
@@ -41,7 +47,9 @@ LOG_REL = "run/v06/RUN_LOG.jsonl"  # tracked only by the explicit publication; l
 EVENTS = ("check", "pre_run_failure", "refused", "started", "seeds", "attempt", "failure", "package_started", "written", "interrupted_before_start",
           "reproduce")
 LOG_KEYS = frozenset({"event", "seq", "utc", "check", "passed", "code", "stage", "mode", "salt_digest", "attempt", "status", "fold",
-                      "exit_status", "n_seeds", "manifest_sha256", "outcome_kind", "location", "exception_type", "n_files"})
+                      "exit_status", "n_seeds", "manifest_sha256", "outcome_kind", "location", "exception_type", "n_files",
+                      "head", "public_main", "n_public_refs"})
+RETRY_PAUSES = (2.0, 3.0, 5.0)  # seconds before each of the three further tries of a failed write
 
 
 class RunLogError(RuntimeError):
@@ -57,9 +65,13 @@ def _utc_now() -> str:
 
 
 class RunLog:
-    def __init__(self, path: Path, clock: Callable[[], str] = _utc_now):
+    def __init__(self, path: Path, clock: Callable[[], str] = _utc_now, pause: Callable[[float], None] | None = None):
         self.path = Path(path)
         self._clock = clock
+        self._pause = pause  # waits between the tries of a failed write (None: `time.sleep`; tests give one that does not wait)
+
+    def _wait(self, seconds: float) -> None:
+        (self._pause or time.sleep)(seconds)
 
     def events(self) -> list:
         """Every event, in order. A line that is not a JSON object is a RunLogError (never skipped)."""
@@ -85,18 +97,53 @@ class RunLog:
         if "seq" in event or "utc" in event:
             raise RunLogError("the sequence number and the time stamp belong to the log")
         validate(event, LOG_KEYS)  # raises OutputRefused for a key outside the list or a string that may carry an identity
-        try:
-            seq = len(self.events()) + 1
-            record = {**event, "seq": seq, "utc": self._clock()}
-            line = (json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.path, "ab") as fh:  # append only: nothing is ever rewritten
-                fh.write(line)
-                fh.flush()
-                os.fsync(fh.fileno())
-        except OSError as exc:
-            raise RunLogError("the run log cannot be written") from exc
-        return record
+        record = line = before = failure = None
+        for pause in (None, *RETRY_PAUSES):
+            if pause is not None:
+                self._wait(pause)
+            try:
+                if line is None:  # the sequence number, the line and the length of the log before the first write
+                    seq = len(self.events()) + 1
+                    record = {**event, "seq": seq, "utc": self._clock()}
+                    self.path.parent.mkdir(parents=True, exist_ok=True)
+                    before = self.path.stat().st_size if self.path.exists() else 0
+                    line = (json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+                standing = self.path.read_bytes()[before:] if self.path.exists() else b""
+                if standing not in (b"", line):
+                    raise RunLogError("a line of the run log was written in part: it is never repaired")
+                with open(self.path, "ab", buffering=0) as fh:  # append only: nothing is ever rewritten
+                    if not standing and fh.write(line) != len(line):
+                        raise RunLogError("a line of the run log was written in part: it is never repaired")
+                    os.fsync(fh.fileno())  # if the line stands already, only the sync is repeated
+                return record
+            except OSError as exc:
+                failure = exc
+        raise RunLogError("the run log cannot be written") from failure
+
+    def holds_start(self, salt_digest: str) -> bool:
+        """Whether a `started` event of the salt digest stands in the log in full (PREREG 8 step 12, "The edge of the start"): a line that is
+        terminated and readable. Unlike `events` it does not fail on a line written in part. A log that cannot be read, after the same further
+        tries, holds none."""
+        for pause in (None, *RETRY_PAUSES):
+            if pause is not None:
+                self._wait(pause)
+            try:
+                data = self.path.read_bytes()
+                break
+            except FileNotFoundError:
+                return False
+            except OSError:
+                continue
+        else:
+            return False
+        for raw in data.split(b"\n")[:-1]:
+            try:
+                ev = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("event") == "started" and ev.get("salt_digest") == salt_digest:
+                return True
+        return False
 
     def started(self, salt_digest: str) -> bool:
         return any(ev.get("event") == "started" and ev.get("salt_digest") == salt_digest for ev in self.events())

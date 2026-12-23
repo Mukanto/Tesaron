@@ -54,10 +54,11 @@ __all__ = ["CROSS_FITTED_STATUS", "NO_ROW_PREFIX", "READING_FIXED_SENTENCE", "RE
 READING_FIXED_SENTENCE = "T-2 cannot change any result of H1 or H3, or its reading."
 # (H1, T-2, reading): the table of section 3.3, item 4, verbatim
 READING_ROWS = (
-    ("supported", "holds", "Both within-component ordinal discrimination and non-deterioration by the band criterion are observed."),
-    ("supported", "fails", "Overall within-component ranking success is present, but the band behaviour at the 0.50 floor did not meet "
-                           "the T-2 condition."),
-    ("not supported", "holds", "Non-deterioration by the band criterion is observed, but overall within-component ordinal discrimination "
+    ("supported", "holds", "Ordinal discrimination on average over the components and non-deterioration by the band criterion are both "
+                           "observed."),
+    ("supported", "fails", "Ordinal discrimination on average over the components is observed, but the band behaviour at the 0.50 floor did "
+                           "not meet the T-2 condition."),
+    ("not supported", "holds", "Non-deterioration by the band criterion is observed, but ordinal discrimination on average over the components "
                                "is not confirmed."),
     ("not supported", "fails", "Neither measurement met its own success condition."),
 )

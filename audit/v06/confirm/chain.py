@@ -3,6 +3,8 @@
 
 `check(repo, core=None, mode="test", ...)` passes only if all of this holds, and returns a `ChainResult` (the only way to obtain one):
   - the manifest prereg/v06/FREEZE_v0.6.json verifies (`audit.freeze`) and, if an entry file is given, lists it;
+  - the effective URL of the remote (`git ls-remote --get-url`) is exactly `PUBLIC_URL` (PREREG 8.10, "The public repository"; `CHAIN_REMOTE_URL`,
+    checked before anything is listed or fetched);
   - the public remote is inventoried (`git ls-remote --refs`: every advertised ref, no HEAD, no peeled lines), every advertised ref
     is fetched explicitly into the private namespace refs/audit-v06/remote/ (cleared first; `--no-tags`, no local tag can clobber)
     and `<remote>/main` is updated from refs/heads/main; each fetched ref must equal its advertised id, `<remote>/main` must equal
@@ -26,6 +28,10 @@
     `S` (skip-worktree), `M` or any other tag fails, naming the first path and its tag; a flag is never removed here;
   - the file-system audit (PREREG 8.10.5, "The file-system audit"; `CHAIN_FS_AUDIT`, both modes, after the clean tree): the working tree is walked on
     the file system itself (`fs_audit`), because git never lists a path that has a `.git` component;
+  - nothing else after the freeze (PREREG 8.10.5; `CHAIN_AFTER_FREEZE`): the paths in which the freeze commit and HEAD differ
+    (`git diff --name-only --no-renames -z`) are, in mode "test", exactly the freeze record, SALT.json and SALT_RECORD.json, and HEAD is the salt
+    commit; in mode "reproduce" each is one of these three, lies under `run/v06/` or `prereg/v06/reviews/` or ends in `.md`, and none has an ending
+    from which Python can load code;
   - the salt's digest (`confirm.salt.digest`) equals the digest recorded in the freeze record's addendum
     (`confirm.salt.addendum_digest`, the reader of U1; a different reader may be injected by tests). The ten fields of SALT.json,
     the record and the addendum's commit are checked by the separate `confirm.salt.precheck`.
@@ -48,11 +54,14 @@ from audit.run_v02 import (
 )
 from audit.v06.confirm import salt as SALT
 
-__all__ = ["CODES", "MODES", "ChainFailure", "ChainResult", "FROZEN_PATHS", "MANIFEST_REL", "SALT_REL", "check", "check_coverage",
+__all__ = ["CODES", "MODES", "ChainFailure", "ChainResult", "FROZEN_PATHS", "MANIFEST_REL", "PUBLIC_URL", "SALT_REL", "check", "check_coverage",
            "fs_audit", "is_study_json", "parse_index_flags", "parse_status_z", "remote_refs", "remote_snapshot", "require_passed", "salt_commit_location_rule", "tracked_manifest_files", "tracked_paths"]
 
 MANIFEST_REL = "prereg/v06/FREEZE_v0.6.json"
 SALT_REL = "run/v06/SALT.json"
+PUBLIC_URL = "https://github.com/Mukanto/Tesaron.git"  # "public" in PREREG 8.10 means this address (2026-12-23)
+AFTER_FREEZE_FOLDERS = ("run/v06/", "prereg/v06/reviews/")  # mode "reproduce": what a published run may add
+CODE_ENDINGS = (".py", ".pyw", ".pyc", ".pyd", ".dll", ".so", ".pth", ".zip")  # endings from which Python can load code
 STUDY_FOLDER = "prereg/v06"
 PLAN_REL = "prereg/v06/PLAN_v0.6_A7b.md"
 # PREREG section 9, files in the manifest, in the order of the list there (the .json files directly in prereg/v06/ are added)
@@ -66,7 +75,7 @@ CODES = ("CHAIN_MANIFEST", "CHAIN_ENTRY", "CHAIN_MANIFEST_COMMIT", "CHAIN_REMOTE
          "CHAIN_REMOTE_UNRESOLVED", "CHAIN_REMOTE_CHANGED", "CHAIN_FREEZE_NOT_PUSHED", "CHAIN_FROZEN_TREE",
          "CHAIN_COVERAGE", "CHAIN_CORE_MISMATCH", "CHAIN_SALT_FILE", "CHAIN_SALT_COMMIT", "CHAIN_ADDENDUM_COMMIT",
          "CHAIN_ADDENDUM_NOT_PUBLIC", "CHAIN_SALT_ORDER", "CHAIN_SALT_NOT_IN_HEAD", "CHAIN_SALT_PUBLIC", "CHAIN_SALT_NOT_PUBLIC",
-         "CHAIN_REMOTE_REFS", "CHAIN_INDEX_FLAGS", "CHAIN_TREE_DIRTY", "CHAIN_FS_AUDIT", "CHAIN_SALT_CONTENT", "CHAIN_ADDENDUM_UNREADABLE", "CHAIN_ADDENDUM_MISMATCH")
+         "CHAIN_REMOTE_REFS", "CHAIN_REMOTE_URL", "CHAIN_INDEX_FLAGS", "CHAIN_TREE_DIRTY", "CHAIN_FS_AUDIT", "CHAIN_AFTER_FREEZE", "CHAIN_SALT_CONTENT", "CHAIN_ADDENDUM_UNREADABLE", "CHAIN_ADDENDUM_MISMATCH")
 
 _SEAL = object()
 
@@ -88,6 +97,9 @@ class ChainResult:
     freeze_commit: str
     salt_commit: str
     _seal: object = None
+    head: str = ""  # HEAD, the public main and the number of public refs that the check saw: the run log's chain event records them
+    public_main: str = ""
+    n_public_refs: int = 0
 
     def __post_init__(self):
         if self._seal is not _SEAL:
@@ -144,6 +156,38 @@ def _public_ref(remote: str) -> str:
 
 NAMESPACE = "refs/audit-v06/remote/"
 _ID = re.compile(r"[0-9a-f]{40}")
+
+
+def _check_url(repo: Path, remote: str, expected: str) -> None:
+    """The effective URL of `remote` (after any `url.*.insteadOf` rewriting) is exactly `expected`: a remote of another address cannot stand for
+    the public repository."""
+    res = subprocess.run(["git", "ls-remote", "--get-url", remote], cwd=repo, capture_output=True, text=True)
+    if res.returncode != 0 or res.stdout.rstrip("\n") != expected:
+        raise Refused(f"the URL of the remote {remote} is not {expected}")
+
+
+def _after_freeze(repo: Path, freeze_commit: str, salt_commit: str, mode: str, salt_rel: str) -> str:
+    """PREREG 8.10.5, "Nothing else after the freeze": the manifest shows that the frozen files are unchanged, not that no file was added. Returns HEAD."""
+    head = _rev(repo, "HEAD")
+    res = subprocess.run(["git", "diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", freeze_commit, "HEAD"], cwd=repo,
+                         capture_output=True)
+    if head is None or res.returncode != 0 or (res.stdout and not res.stdout.endswith(b"\0")):
+        raise Refused("the paths changed since the freeze commit cannot be listed")
+    changed = [field.decode("utf-8", "surrogateescape") for field in res.stdout.split(b"\0")[:-1]]
+    three = {SALT.FREEZE_RECORD_REL, salt_rel, SALT.RECORD_REL}
+    if mode == "test":
+        if head != salt_commit:
+            raise Refused("HEAD is not the salt commit")
+        if set(changed) != three:
+            other, missing = sorted(set(changed) - three), sorted(three - set(changed))
+            what = f"changed besides the three files: {other[0]}" if other else f"not changed: {missing[0]}"
+            raise Refused(f"HEAD differs from the freeze commit in another set of files than the three of the salt ({what})")
+        return head
+    for path in changed:
+        allowed = path in three or path.startswith(AFTER_FREEZE_FOLDERS) or path.endswith(".md")
+        if not allowed or path.lower().endswith(CODE_ENDINGS):
+            raise Refused(f"added or changed since the freeze: {path}")
+    return head
 
 
 def remote_refs(repo: Path, remote: str) -> list:
@@ -427,11 +471,12 @@ def _ancestors(path: str) -> list:
 
 def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: str = "origin", list_refs=remote_refs,
           after_fetch=None, read_addendum_digest=SALT.addendum_digest, entry: Path | None = None,
-          manifest_rel: str = MANIFEST_REL, salt_rel: str = SALT_REL) -> ChainResult:
+          manifest_rel: str = MANIFEST_REL, salt_rel: str = SALT_REL, public_url: str | None = None) -> ChainResult:
     """Every chain check of PREREG section 8 steps 10 and 11; see the module docstring. `core`, if given, must equal the
     manifest's core hash. `list_refs` and `after_fetch` make the remote steps injectable (tests). `read_addendum_digest(repo)` returns the digest
     recorded in the freeze record's addendum (a 64-character string); it raises `Refused` (the default raises `PrecheckFailure`)
-    if the addendum cannot be read."""
+    if the addendum cannot be read. `public_url` is the address the remote must have (None: `PUBLIC_URL`; only tests give another one,
+    the command has no option for it)."""
     if mode not in MODES:
         raise ValueError("mode must be 'test' or 'reproduce'")
     repo = Path(repo)
@@ -442,6 +487,7 @@ def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: st
     if core is not None and core != manifest_core:
         raise ChainFailure("CHAIN_CORE_MISMATCH", "the core hash differs from the core hash of the verified manifest")
     freeze_commit = _step("CHAIN_MANIFEST_COMMIT", unique_commit, repo, manifest_rel)
+    _step("CHAIN_REMOTE_URL", _check_url, repo, remote, PUBLIC_URL if public_url is None else public_url)
     snapshot = remote_snapshot(repo, remote, list_refs, after_fetch)
     public = _public_ref(remote)
     _step("CHAIN_FREEZE_NOT_PUSHED", check_pushed, repo, freeze_commit, "the freeze commit", public)
@@ -455,6 +501,7 @@ def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: st
     _step("CHAIN_INDEX_FLAGS", _index_flags, repo)
     _step("CHAIN_TREE_DIRTY", _tree_clean, repo)
     _step("CHAIN_FS_AUDIT", fs_audit, repo)
+    head = _step("CHAIN_AFTER_FREEZE", _after_freeze, repo, freeze_commit, salt_commit, mode, salt_rel)  # after the working tree: of committed files
     try:
         doc = json.loads((repo / salt_rel).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -474,4 +521,5 @@ def check(repo: Path, core: str | None = None, *, mode: str = "test", remote: st
         raise ChainFailure("CHAIN_ADDENDUM_UNREADABLE", f"{type(exc).__name__}: {exc}") from exc
     if not isinstance(recorded, str) or recorded != SALT.digest(salt):
         raise ChainFailure("CHAIN_ADDENDUM_MISMATCH", "the salt's digest differs from the digest in the freeze record's addendum")
-    return ChainResult(manifest_core, salt, freeze_commit, salt_commit, _SEAL)
+    public_main = dict((ref, sha) for sha, ref in snapshot.inventory)["refs/heads/main"]
+    return ChainResult(manifest_core, salt, freeze_commit, salt_commit, _SEAL, head, public_main, len(snapshot.inventory))

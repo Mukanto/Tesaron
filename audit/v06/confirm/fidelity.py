@@ -53,8 +53,8 @@ def result(code: str, problems) -> FidelityResult:
 # ------------------------------------------------------------------------------------------------ F1 to F4 (truth-free)
 def f1(record) -> list:
     inp = record.inputs
-    return IF.compare(record.assignment, [fr.eval_reports for fr in record.folds], inp.vocab, inp.reports, record.split_seed,
-                      len(record.folds))
+    return IF.compare(record.assignment, [fr.eval_reports for fr in record.folds], [fr.train_reports for fr in record.folds], inp.vocab,
+                      inp.reports, record.split_seed, len(record.folds))
 
 
 def _compare_record(mine: dict, theirs: dict, where: str) -> list:

@@ -15,7 +15,9 @@ file written.
      the commit and is refused; a tag moved to another commit matches neither. These values are the production constants below; the check functions take the expected
      identity as a parameter (default: the production constants) so that the tests can use temporary repositories. An expected identity of None never passes.
   3. The certificate fields (`check_certificate_fields`): m_comparisons 5, alpha_per_bound 0.005, study.budget.samples 100, study.budget.base_seed 20261105,
-     study.targets.power 0.80, study.targets.size 0.05, tool_version 0.5.1; each wrong value, each missing field and each wrong type is a problem of its own.
+     study.targets.power 0.80, study.targets.size 0.05, tool_version 0.5.1, and (2026-12-23) study.name that of `h1_study.py` (read from its source),
+     study.module_sha256 the SHA-256 of that file, mode "full" and `body_sha256` equal to the hash of the body recomputed with Truth_Gate's own function;
+     each wrong value, each missing field and each wrong type is a problem of its own.
   4. The GATE_TOOL.json fields (`check_gate_tool_fields`, D6; each wrong field a problem of its own): tool, tool_version, tag, the three recorded tag values
      (`tag_object_sha`, `tag_object_type`, `tag_commit`) equal to the expected identity, the checkout commit (40 hexadecimal characters), `tag_check` and `python`
      (non-empty text), the certificate entry (verdict FALSIFIABLE, verify_exit 0, the flags a sorted list of distinct strings, the body hash; with the certificate given:
@@ -23,16 +25,30 @@ file written.
      from 0 to samples, the fixed statement) and the file table (a non-empty object of 64-character hashes under `audit/` and `tesaron/` paths, none a GATE_TOOL.json;
      its equality with the current tree is the pre-freeze check's, A58, not this module's).
 
-Pure functions plus the git calls; nothing here arms or calls Truth_Gate.
+Pure functions plus the git calls; nothing here arms or runs Truth_Gate (only its `body_sha256`, the hash of a certificate body, is imported).
 """
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import os
 import re
 import subprocess
+import sys
+from pathlib import Path
+
+try:  # truth_gate 0.5.1 is the declared optional dependency
+    from truth_gate.certificate import body_sha256 as truth_gate_body_sha256
+except ModuleNotFoundError:  # not installed in this interpreter: the checkout that `certify` uses (nothing is installed or copied)
+    sys.path.append(os.environ.get("TRUTH_GATE_DIR", r"E:\Claude Projects\kapi-oss"))
+    try:
+        from truth_gate.certificate import body_sha256 as truth_gate_body_sha256
+    except ModuleNotFoundError:
+        truth_gate_body_sha256 = None  # `check_certificate_fields` then reports that the body hash cannot be recomputed
 
 __all__ = ["CERT_EXPECTED", "EXPECTED_TAG_IDENTITY", "FILE_PREFIXES", "GATE_TOOL_FIELDS", "LockError", "OUTSIDE_BRANCH", "OUTSIDE_COMPONENT", "OUTSIDE_SAMPLES",
-           "OUTSIDE_STATEMENT", "TAG", "TAG_COMMIT_SHA", "TAG_OBJECT_SHA", "TAG_OBJECT_TYPE", "TOOL_VERSION", "TREES", "certificate_flags", "check_certificate_fields",
+           "OUTSIDE_STATEMENT", "STUDY_FILE", "TAG", "TAG_COMMIT_SHA", "TAG_OBJECT_SHA", "TAG_OBJECT_TYPE", "TOOL_VERSION", "TREES", "certificate_flags", "check_certificate_fields",
            "check_checkout", "check_gate_tool_fields", "check_tag_identity", "check_trees", "resolve_tag"]
 
 TAG = "v0.5.1"
@@ -55,7 +71,9 @@ CERT_EXPECTED = (
     (("body", "study", "targets", "power"), 0.80),
     (("body", "study", "targets", "size"), 0.05),
     (("body", "tool_version"), TOOL_VERSION),
+    (("body", "mode"), "full"),
 )
+STUDY_FILE = Path(__file__).resolve().parent / "h1_study.py"  # the study of the certificate (PREREG 6.3)
 GATE_TOOL_FIELDS = ("tool", "tool_version", "tag", "tag_object_sha", "tag_object_type", "tag_commit", "tag_check", "kapi_oss_commit", "python", "certificates",
                     "outside_report", "files")
 FILE_PREFIXES = ("audit/", "tesaron/")
@@ -132,9 +150,52 @@ def _get(doc, path):
     return True, doc
 
 
-def check_certificate_fields(cert: dict) -> list:
+def _study_name(source: bytes):
+    """The `name` of the `Study(...)` call in the study's source (read, never imported), or None."""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Study":
+            for keyword in node.keywords:
+                if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
+                    return keyword.value.value
+    return None
+
+
+def _study_problems(cert: dict, study_file) -> list:
+    """Problems of `study.name` and `study.module_sha256` against the study file."""
+    try:
+        source = Path(study_file).read_bytes()
+        expected = (("name", _study_name(source)), ("module_sha256", hashlib.sha256(source).hexdigest()))
+    except (OSError, SyntaxError, ValueError):
+        return ["study.name and study.module_sha256 cannot be compared: the study file is not readable"]
+    problems = []
+    for key, want in expected:
+        found, got = _get(cert, ("body", "study", key))
+        if not found:
+            problems.append(f"study.{key} is missing")
+        elif want is None or not isinstance(got, str) or got != want:
+            problems.append(f"study.{key} is {got!r}, expected {want!r}")
+    return problems
+
+
+def _body_hash_problems(cert: dict) -> list:
+    """Problems of `body_sha256` against the hash of the body recomputed with Truth_Gate's own function."""
+    found, recorded = _get(cert, ("body_sha256",))
+    if not found or not isinstance(recorded, str):
+        return ["body_sha256 is missing"]
+    if truth_gate_body_sha256 is None:
+        return ["body_sha256 cannot be recomputed: truth_gate is not available"]
+    body = cert.get("body")
+    try:
+        again = truth_gate_body_sha256(body) if isinstance(body, dict) else None
+    except (TypeError, ValueError):
+        again = None
+    return [] if recorded == again else ["body_sha256 differs from the hash of the body"]
+
+
+def check_certificate_fields(cert: dict, study_file=STUDY_FILE) -> list:
     """Problems (strings; empty if the certificate holds) of the fields of PREREG 6.3: `m_comparisons` 5, `alpha_per_bound` 0.005,
-    `study.budget.samples` 100, `study.budget.base_seed` 20261105, `study.targets.power` 0.80, `study.targets.size` 0.05, `tool_version` 0.5.1.
+    `study.budget.samples` 100, `study.budget.base_seed` 20261105, `study.targets.power` 0.80, `study.targets.size` 0.05, `tool_version` 0.5.1,
+    `mode` "full", `study.name` and `study.module_sha256` of `study_file` (tests give another study) and the recomputed `body_sha256`.
     A value of another type (a bool or a string for a number) is a problem, as is a missing field."""
     problems = []
     for path, want in CERT_EXPECTED:
@@ -144,7 +205,7 @@ def check_certificate_fields(cert: dict) -> list:
             problems.append(f"{name} is missing")
         elif type(got) is not type(want) or got != want:
             problems.append(f"{name} is {got!r}, expected {want!r}")
-    return problems
+    return problems + _study_problems(cert, study_file) + _body_hash_problems(cert)
 
 
 def certificate_flags(cert: dict) -> list:

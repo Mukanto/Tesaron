@@ -54,7 +54,7 @@ REAL_STATE_AT_IMPORT = real_repo_state()
 SALT_HEX, CORE = "ab" * 32, "cd" * 32
 DIGEST = SALT.digest(SALT_HEX)
 TABLE = SEEDS.SeedTable.from_salt(CORE, SALT_HEX)
-INFO = SimpleNamespace(core=CORE, salt_digest=DIGEST, freeze_commit="1" * 40, salt_commit="2" * 40)
+INFO = SimpleNamespace(core=CORE, salt_digest=DIGEST, freeze_commit="1" * 40, salt_commit="2" * 40, head="3" * 40, public_main="4" * 40, n_public_refs=2)
 W_HASH, E_HASH = "aa" * 32, "bb" * 32
 VALID_LINES = ["H1 is supported: fake report line", "second line of the report"]
 
@@ -144,6 +144,7 @@ class Case(unittest.TestCase):
         seen = kw.pop("seen", None)
         kw.setdefault("gitignore", lambda repo, freeze_commit, mode: self.ignore_calls.append((freeze_commit, mode)))  # the git check has its own tests
         kw.setdefault("bytecode", (True, None))  # `py -B` and no cache prefix, injected: the tests need not run with -B
+        kw.setdefault("python_path", ({}, [], None))  # no variable, no user site folder: the machine of the tests is not asked
         return RUN.run_test(self.repo, log=self.log, runner=runner_for(script, seen), **kw)
 
     def repro(self, runner=None, **kw):
@@ -151,6 +152,7 @@ class Case(unittest.TestCase):
         kw.setdefault("gitignore", lambda repo, freeze_commit, mode: self.ignore_calls.append((freeze_commit, mode)))
         kw.setdefault("is_tracked", lambda repo, rel: True)
         kw.setdefault("bytecode", (True, None))
+        kw.setdefault("python_path", ({}, [], None))
         kw.setdefault("log", self.repro_log)
         return RUN.run_reproduce(self.repo, runner=runner, **kw)
 
@@ -375,9 +377,12 @@ class StartAndPackageTests(Case):
             return valid_result()
 
         self.go(script)
-        self.assertEqual(order, [("after start", ["check"] * 5 + ["started"])])  # versions, bytecode, environment, chain, salt pre-check, the start
-        self.assertEqual([e.get("check") for e in self.events()[:5]], ["versions", "bytecode", "environment", "chain", "salt_precheck"])
-        self.assertEqual(self.events()[5]["salt_digest"], DIGEST)
+        self.assertEqual(order, [("after start", ["check"] * 6 + ["started"])])  # module path, versions, bytecode, environment, chain, salt pre-check, start
+        self.assertEqual([e.get("check") for e in self.events()[:6]], ["python_path", "versions", "bytecode", "environment", "chain", "salt_precheck"])
+        self.assertEqual(self.events()[6]["salt_digest"], DIGEST)
+        chain = {k: v for k, v in self.events()[4].items() if k not in ("seq", "utc")}  # 2026-12-23: the chain line says what the check saw
+        self.assertEqual(chain, {"event": "check", "check": "chain", "passed": True, "mode": "test", "head": "3" * 40, "public_main": "4" * 40,
+                                 "n_public_refs": 2})
 
     def test_a_failure_after_the_start_leaves_a_read_only_failure_package_and_a_second_test_refuses(self):
         self.put_salt()  # SALT.json readable: the second test is refused before the runner (and so before any chain check) is called
@@ -501,7 +506,7 @@ class StartAndPackageTests(Case):
         events = self.events()
         self.assertEqual([e["seq"] for e in events], list(range(1, len(events) + 1)))
         kinds = [e["event"] for e in events]
-        self.assertEqual(kinds[:5], ["check"] * 4 + ["pre_run_failure"])  # versions, bytecode and environment passed, the chain check failed
+        self.assertEqual(kinds[:6], ["check"] * 5 + ["pre_run_failure"])  # module path, versions, bytecode and environment passed, the chain check failed
         self.assertEqual(kinds.count("started"), 1)
         self.assertLess(kinds.index("pre_run_failure"), kinds.index("started"))
         attempts = [(e["attempt"], e["status"]) for e in events if e["event"] == "attempt"]
@@ -519,9 +524,9 @@ class StartAndPackageTests(Case):
         bad.path.parent.mkdir(parents=True)
         bad.path.write_bytes(b"garbage\n")
         called = []
-        out = RUN.run_test(self.repo, log=bad, runner=runner_for_marker(called))
+        out = RUN.run_test(self.repo, log=bad, runner=runner_for_marker(called), bytecode=(True, None), python_path=({}, [], None))
         self.assertEqual((out.exit_status, called), (3, []))
-        self.assertTrue(any("RUN_LOG" in line for line in out.lines))
+        self.assertIn("No verdict: the prespecified validity check RUN_LOG failed at run log.", out.lines)  # this reason and no earlier check
 
 
 def marker_script(called):
@@ -660,7 +665,7 @@ class BytecodeTests(Case):
         self.assertIn("needs bytecode writing disabled", without.stdout)
 
     def test_the_usage_line_of_the_command_names_the_b_flag(self):
-        self.assertIn("py -B -m audit.v06.confirm.run_v06 test", RUN.__doc__)
+        self.assertIn("py -B -s -m audit.v06.confirm.run_v06 test", RUN.__doc__)  # 2026-12-23: -s, no user site folder
 
 
 # ======================================================================================================== report (3a-2)
@@ -882,11 +887,14 @@ class ReproduceTests(Case):
         called = []
         for bad in (self.log, RUNLOG.RunLog(self.repo / "RUN_LOG.jsonl"), RUNLOG.RunLog(self.repo / "sub" / "x.jsonl"),
                     RUNLOG.RunLog(self.repo.parent / "missing_folder" / "RUN_LOG.jsonl"), RUNLOG.RunLog(self.repo / ".." / "repo" / "z.jsonl")):
-            out = RUN.run_reproduce(self.repo, log=bad, runner=runner_for_marker(called), is_tracked=lambda r, rel: True, bytecode=(True, None))
+            out = RUN.run_reproduce(self.repo, log=bad, runner=runner_for_marker(called), is_tracked=lambda r, rel: True, bytecode=(True, None),
+                                    python_path=({}, [], None))
             self.assertEqual((out.exit_status, called), (2, []), bad.path)
+            self.assertTrue(out.messages[0].startswith("usage: "), out.messages)
             self.assertEqual((self.published(), tree(self.repo)), (published, before))
-        out = RUN.run_reproduce(self.repo, runner=runner_for_marker(called), bytecode=(True, None))  # no log at all
+        out = RUN.run_reproduce(self.repo, runner=runner_for_marker(called), bytecode=(True, None), python_path=({}, [], None))  # no log at all
         self.assertEqual((out.exit_status, called), (2, []))
+        self.assertTrue(out.messages[0].startswith("usage: "), out.messages)
         self.assertIsNone(RUN.repro_log_problem(self.repo, self.repro_log.path))
 
     def test_the_repro_log_option_is_for_reproduce_only_and_required_there(self):
@@ -1081,7 +1089,7 @@ class GitignoreWiringTests(Case):
 
         out = self.go(gitignore=check)
         self.assertEqual(out.exit_status, 0)
-        self.assertEqual(seen, [(INFO.freeze_commit, "test", ["check"] * 3)])  # only versions, bytecode and environment are logged: before the chain and start records
+        self.assertEqual(seen, [(INFO.freeze_commit, "test", ["check"] * 4)])  # only the four first checks are logged: before the chain and start records
 
     def test_a_refused_check_is_a_pre_run_failure_with_no_start_and_no_package_and_may_be_repeated(self):
         def refuse(repo, freeze_commit, mode):
@@ -1306,7 +1314,9 @@ class EnvironmentTests(unittest.TestCase):
                 if isinstance(node, ast.Name):
                     self.assertNotIn(node.id, ("platform", "environ", "getenv"), (name, node.lineno))
         readers = sorted(name for name, fn in fns.items() if any(isinstance(n, ast.Attribute) and n.attr == "environ" for n in ast.walk(fn)))
-        self.assertEqual(readers, ["runtime_environment"])  # the one function that may read os.environ
+        self.assertEqual(readers, ["python_path_problem", "runtime_environment"])  # 2026-12-23: the module-path check asks for two names only
+        asked = [n.value for n in ast.walk(fns["python_path_problem"]) if isinstance(n, ast.Constant) and n.value in ("PYTHONPATH", "PYTHONHOME")]
+        self.assertEqual(sorted(asked), ["PYTHONHOME", "PYTHONPATH"])
         self.assertFalse([n for n in ast.walk(tree_) if isinstance(n, ast.Attribute) and n.attr in forbidden_attrs and n.attr != "system"])
         for node in ast.walk(tree_):  # and the module does not import the platform module or threadpoolctl at all
             if isinstance(node, ast.Import):
@@ -1319,7 +1329,7 @@ class EnvironmentTests(unittest.TestCase):
             repo = Path(tmp) / "repo"
             repo.mkdir()
             got = RUN.run_test(repo, log=RUNLOG.RunLog(RUNLOG.default_log_path(repo)), runner=runner_for(standard), gitignore=lambda *a: None,
-                               bytecode=(True, None))
+                               bytecode=(True, None), python_path=({}, [], None))
             manifest = json.loads((got.run_dir / "RUN_MANIFEST.json").read_text(encoding="utf-8"))
             self.assertIn("ENVIRONMENT.json", [e["path"] for e in manifest["files"]])
             self.assertEqual(json.loads((got.run_dir / "ENVIRONMENT.json").read_text(encoding="utf-8")), RUN.environment())
@@ -1347,8 +1357,8 @@ class EnvironmentPreRunTests(Case):
         self.assertEqual(out.exit_status, 0)
         self.assertEqual(len(calls), 1)  # not recomputed at the end
         self.assertEqual(json.loads((out.run_dir / "ENVIRONMENT.json").read_bytes()), document)
-        self.assertEqual(seen[0][:3], ["check", "check", "check"])
-        self.assertEqual([e["check"] for e in self.events()[:5]], ["versions", "bytecode", "environment", "chain", "salt_precheck"])
+        self.assertEqual(seen[0][:4], ["check"] * 4)
+        self.assertEqual([e["check"] for e in self.events()[:6]], ["python_path", "versions", "bytecode", "environment", "chain", "salt_precheck"])
 
     def test_the_package_keeps_the_document_computed_before_the_start_even_if_the_platform_changes_later(self):
         first = RUN.environment()
@@ -1569,7 +1579,8 @@ class ReproLogPathTests(Case):
     def test_through_run_reproduce_an_invalid_path_is_a_usage_refusal_before_anything_is_computed(self):
         called = []
         for bad in (RUNLOG.RunLog(self.repo / "x.jsonl"), RUNLOG.RunLog(self.repo / "sub" / "x.jsonl")):
-            out = RUN.run_reproduce(self.repo, log=bad, runner=runner_for_marker(called), bytecode=(True, None), is_tracked=lambda r, rel: True)
+            out = RUN.run_reproduce(self.repo, log=bad, runner=runner_for_marker(called), bytecode=(True, None), is_tracked=lambda r, rel: True,
+                                    python_path=({}, [], None))
             self.assertEqual((out.exit_status, called, out.lines), (2, [], []))
             self.assertTrue(out.messages[0].startswith("usage: "))
         self.assertFalse((self.repo / "x.jsonl").exists() or (self.repo / "sub" / "x.jsonl").exists())
@@ -1745,7 +1756,12 @@ class ReceiptRecordTests(Case):
         cut = self.genuine.index(b"\n") - 3  # inside the first line
         raw = PKG.canonical_bytes({"manifest_sha256": self.out.manifest_sha256, "run_log_sha256": PKG.sha256_hex(self.genuine[:cut]), "run_log_byte_length": cut,
                                    "received_by": RECEIVER, "received_utc": RECEIVED_UTC})
-        PKG.write_receipt_files(self.d, raw)
+        with self.assertRaises(PKG.PackageProblem) as cm:  # 2026-12-23: the helper makes the run-log checks of `report` before it creates a file
+            PKG.write_receipt_files(self.d, raw)
+        self.assertIn("complete line", str(cm.exception))
+        self.assertFalse((self.d / "RECEIPT.json").exists() or self.record_path.exists())
+        PKG.write_receipt(self.d, self.out.manifest_sha256, RECEIVER, RECEIVED_UTC)  # both written without the helper: `report` refuses too
+        put_record(self.d, raw)
         self.assert_refused("complete line")
 
     def test_report_refuses_a_prefix_whose_events_are_unreadable_or_not_numbered_one_to_n(self):
@@ -1858,6 +1874,211 @@ class ReceiptRecordTests(Case):
         out = self.repro(runner_for_marker(called), current_environment=lambda: other)
         self.assertTrue(any("RECEIPT_RECORD" in line for line in out.lines))  # not PLATFORM
         self.assertEqual(called, [])
+
+
+# ======================================================================================================== 2026-12-23: the repairs after the final blind review
+class PythonPathTests(Case):
+    """PREREG 8.10.5, "The module path": `PYTHONPATH` and `PYTHONHOME` not set, no user site folder on `sys.path`; the first pre-run check of `test` and
+    `reproduce`."""
+
+    TOP = os.path.join(os.path.abspath(os.sep), "home", "u", "site-packages")
+    OWN = os.path.join(os.path.abspath(os.sep), "python", "Lib", "site-packages")
+
+    def test_the_problem_function_by_injection(self):
+        self.assertIsNone(RUN.python_path_problem({}, [self.OWN], self.TOP))  # the interpreter's own site-packages stay
+        self.assertIsNone(RUN.python_path_problem({}, [self.TOP + "x"], self.TOP))  # not a folder below it
+        self.assertIsNone(RUN.python_path_problem({"PATH": "x"}, [self.OWN], None))
+        for environ, path in (({"PYTHONPATH": "d"}, []), ({"PYTHONPATH": ""}, []), ({"PYTHONHOME": "d"}, []), ({}, [self.OWN, self.TOP]),
+                              ({}, [os.path.join(self.TOP, "win32")])):
+            self.assertIsInstance(RUN.python_path_problem(environ, path, self.TOP), str, (environ, path))
+
+    def test_it_stops_test_before_every_other_check_with_no_start_and_may_be_repeated(self):
+        called = []
+        out = self.go(marker_script(called), python_path=({"PYTHONPATH": "d"}, [], None), versions=("3.13.0", None), bytecode=(False, None))
+        self.assertEqual((out.exit_status, out.run_dir, called), (RUN.EXIT_REFUSED, None, []))
+        self.assertIn("No verdict: the prespecified validity check PYTHON_PATH failed at python path.", out.lines)
+        self.assertEqual([(e["event"], e.get("check"), e.get("code")) for e in self.events()],
+                         [("check", "python_path", "PYTHON_PATH"), ("pre_run_failure", None, "PYTHON_PATH")])
+        self.assertEqual(self.go().exit_status, 0)
+
+    def test_the_default_asks_the_real_environment(self):
+        called = []
+        with mock.patch.dict(os.environ, {"PYTHONHOME": ""}):
+            out = self.go(marker_script(called), python_path=None)
+        self.assertEqual((out.exit_status, called, self.events()[-1]["code"]), (3, [], "PYTHON_PATH"))
+
+    def test_it_stops_reproduce_before_any_recomputation(self):
+        out = self.go()
+        receive(out.run_dir)
+        called = []
+        res = self.repro(runner_for_marker(called), python_path=({"PYTHONHOME": "d"}, [], None), versions=("3.13.0", None))
+        self.assertEqual((res.exit_status, called), (RUN.EXIT_REFUSED, []))
+        self.assertEqual(self.repro_events()[-1]["code"], "PYTHON_PATH")
+
+
+class EdgeOfStartTests(Case):
+    """PREREG 8 step 12, "The edge of the start": if the write of `started` fails or is interrupted, the log decides."""
+
+    def fail_start(self, exc, written: bool):
+        real = self.log.append
+
+        def flaky(event):
+            if event["event"] != "started":
+                return real(event)
+            if written:
+                real(event)
+            raise exc
+
+        self.log.append = flaky
+        try:
+            return self.go()
+        finally:
+            self.log.append = real
+
+    def test_without_the_line_it_is_a_failed_pre_run_check_and_the_command_may_be_repeated(self):
+        for exc, status, code in ((RUNLOG.RunLogError("full"), 3, "PRERUN_RunLogError"), (KeyboardInterrupt(), 130, "PRERUN_KeyboardInterrupt")):
+            self.setUp()
+            out = self.fail_start(exc, written=False)
+            self.assertEqual((out.exit_status, out.run_dir), (status, None), code)
+            self.assertEqual(list((self.repo / "run/v06").glob("run-*")), [])
+            last = self.events()[-1]
+            self.assertEqual((last["event"], last["code"], last["stage"], last["exit_status"]), ("pre_run_failure", code, "pre-run checks", status))
+            self.assertFalse(self.log.started(DIGEST))
+            self.assertEqual(self.go().exit_status, 0)
+
+    def test_with_the_line_standing_the_attempt_has_started_and_leaves_its_failure_package(self):
+        for exc, status, code in ((OSError("sync"), RUN.EXIT_CRASH, "CRASH_OSError"), (KeyboardInterrupt(), 130, "INTERRUPT")):
+            self.setUp()
+            self.put_salt()
+            out = self.fail_start(exc, written=True)
+            self.assertEqual(out.exit_status, status, code)
+            doc = json.loads((self.run_dir() / "RUN_STATUS.json").read_text(encoding="utf-8"))
+            self.assertEqual((doc["package"], doc["failure"]["code"]), ("failure", code))
+            self.assertEqual(sum(1 for e in self.events() if e["event"] == "started"), 1)
+            self.assertEqual(self.go(marker_script([])).exit_status, 3)
+
+
+class FailedWriteTests(unittest.TestCase):
+    """PREREG 8 step 12: a failed write of a line is tried three further times within about 10 seconds; a line is never written twice and never repaired."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pauses = []
+        self.log = RUNLOG.RunLog(Path(tmp.name) / "RUN_LOG.jsonl", pause=self.pauses.append)
+
+    EVENT = {"event": "started", "mode": "test", "salt_digest": "ee" * 32}
+
+    def failing_open(self, failures, partial=0):
+        left = [failures]
+
+        def fake(path, mode="r", *a, **kw):
+            if left[0]:
+                left[0] -= 1
+                if partial:
+                    with open(path, "ab") as fh:
+                        fh.write(b'{"event":"sta'[:partial])
+                raise OSError("busy")
+            return open(path, mode, *a, **kw)
+
+        return mock.patch.object(RUNLOG, "open", fake, create=True)
+
+    def test_two_failures_and_a_success_give_one_line(self):
+        with self.failing_open(2):
+            self.log.append(self.EVENT)
+        self.assertEqual(self.pauses, [2.0, 3.0])
+        self.assertEqual([e["seq"] for e in self.log.events()], [1])
+
+    def test_there_are_three_further_tries_in_about_ten_seconds_and_no_more(self):
+        with self.failing_open(4), self.assertRaises(RUNLOG.RunLogError):
+            self.log.append(self.EVENT)
+        self.assertEqual((self.pauses, sum(self.pauses)), ([2.0, 3.0, 5.0], 10.0))
+        self.assertFalse(self.log.path.exists())
+        self.pauses.clear()
+        with self.failing_open(3):  # the fourth try is the last one and succeeds
+            self.log.append(self.EVENT)
+        self.assertEqual(len(self.log.events()), 1)
+
+    def test_a_line_that_stands_after_a_failed_sync_is_not_written_again(self):
+        calls, real = [], os.fsync
+
+        def once(fd):
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError("sync")
+            real(fd)
+
+        with mock.patch.object(RUNLOG.os, "fsync", once):
+            self.log.append(self.EVENT)
+        self.assertEqual((len(calls), self.pauses, len(self.log.events())), (2, [2.0], 1))
+
+    def test_a_line_written_in_part_is_left_as_it_is(self):
+        with self.failing_open(1, partial=8), self.assertRaises(RUNLOG.RunLogError):
+            self.log.append(self.EVENT)
+        self.assertEqual(self.log.path.read_bytes(), b'{"event"')
+        self.assertEqual(self.pauses, [2.0])  # found at the next try: no third one
+
+    def test_holds_start_reads_complete_lines_only(self):
+        self.assertFalse(self.log.holds_start("ee" * 32))  # no file
+        self.log.append(self.EVENT)
+        self.assertTrue(self.log.holds_start("ee" * 32))
+        self.assertFalse(self.log.holds_start("dd" * 32))
+        whole = self.log.path.read_bytes()
+        self.log.path.write_bytes(whole + b'{"half')  # a later line in part does not hide the start
+        self.assertTrue(self.log.holds_start("ee" * 32))
+        self.log.path.write_bytes(whole[:-1])  # the start line itself without its line feed does not stand
+        self.assertFalse(self.log.holds_start("ee" * 32))
+        self.log.path.write_bytes(whole)
+        self.pauses.clear()
+        with mock.patch.object(Path, "read_bytes", side_effect=OSError("locked")):
+            self.assertFalse(self.log.holds_start("ee" * 32))
+        self.assertEqual(self.pauses, [2.0, 3.0, 5.0])
+
+
+class ReceiptHelperLogTests(Case):
+    """PREREG 8 step 12: the receipt helper makes the run-log checks of `report` before it creates a file."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = self.go()
+        self.d = self.out.run_dir
+        self.log_path = self.d.parent / RUNLOG.LOG_NAME
+
+    def assert_nothing_written(self, raw, message):
+        with self.assertRaises(PKG.PackageProblem) as cm:
+            PKG.write_receipt_files(self.d, raw)
+        self.assertIn("the run log does not pass the checks of `report`", str(cm.exception))
+        self.assertIn(message, str(cm.exception))
+        self.assertFalse((self.d / "RECEIPT.json").exists() or (self.d.parent / PKG.RECORD_NAME).exists())
+
+    def test_a_log_without_the_written_event_is_refused_before_a_file_exists(self):
+        lines = self.log_path.read_bytes().split(b"\n")[:-1]
+        self.log_path.write_bytes(b"".join(x + b"\n" for x in lines if b'"event":"written"' not in x))
+        self.assert_nothing_written(record_bytes(self.d), "written")
+
+    def test_a_record_that_does_not_fit_the_log_is_refused_before_a_file_exists(self):
+        doc = json.loads(record_bytes(self.d))
+        self.assert_nothing_written(PKG.canonical_bytes({**doc, "run_log_sha256": "0" * 64}), "prefix")
+        raw = record_bytes(self.d)
+        with open(self.log_path, "ab") as fh:
+            fh.write(b"half a line")
+        self.assert_nothing_written(raw, "half line")
+
+
+class FurtherErrorStatusTests(Case):
+    def test_the_status_file_names_the_type_of_the_error_or_null(self):
+        out = self.go()
+        self.assertIsNone(json.loads((out.run_dir / "RUN_STATUS.json").read_bytes())["further_error"])
+
+        def script(on_start, on_seeds, progress):
+            run = standard(on_start, on_seeds, progress)
+            run.further_error = "ZeroDivisionError"
+            return run
+
+        self.setUp()
+        out = self.go(script)
+        self.assertEqual(out.exit_status, 0)  # the run is valid: the analyses are descriptive
+        self.assertEqual(json.loads((out.run_dir / "RUN_STATUS.json").read_bytes())["further_error"], "ZeroDivisionError")
 
 
 class RealRepositoryTests(unittest.TestCase):

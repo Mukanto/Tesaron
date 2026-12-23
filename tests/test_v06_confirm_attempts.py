@@ -6,14 +6,19 @@ import hashlib
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest import mock
 
+from audit.v04.diagnosis import StudyCheckError
 from audit.v06.confirm import access as ACCESS
 from audit.v06.confirm import arms as ARMS
 from audit.v06.confirm import attempts as AT
 from audit.v06.confirm import fidelity as FID
+from audit.v06.confirm import pipeline as PIPE
 from audit.v06.confirm import seeds as S
 from audit.v06.confirm.failure import Failure
+from audit.v06 import scores as SCORES
 from audit.v06.universe import InvariantViolation
+from tests.test_v06_indep_common import A1, A2, A3, A4, tiny_inputs
 from tesaron.atoms import Atom
 from tesaron.enums import Channel
 from tesaron.worlds import WorldGenerationError
@@ -43,8 +48,8 @@ GROUP_OF = ["OC", "OC", "OR", "OR", "D", "D"]
 class Harness:
     """Hooks, spy truth reader and bookkeeping for one plan."""
 
-    def __init__(self, plan: str, fidelity_failure=None, invariant_at=None, encoding_scope_at=None):
-        self.plan, self.events = plan, []
+    def __init__(self, plan: str, fidelity_failure=None, invariant_at=None, encoding_scope_at=None, build_error=None):
+        self.plan, self.events, self.build_error = plan, [], build_error
         self.fidelity_failure, self.invariant_at, self.encoding_scope_at = fidelity_failure, invariant_at, encoding_scope_at
         self.hooks = AT.Hooks(generate=self.generate, encode=self.encode, validate=self.validate, inputs_of=self.inputs_of,
                               build_record=self.build_record, fidelity=self.fidelity)
@@ -77,6 +82,8 @@ class Harness:
         self.events.append(("build", i))
         if self.invariant_at == i:
             raise InvariantViolation("a planned violation")
+        if self.build_error is not None and self.build_error[0] == i:
+            raise self.build_error[1]
         folds = []
         for f in range(N_FOLDS):
             claims = tuple(claim(i, f, k) for k in range(6))
@@ -272,6 +279,52 @@ class InvalidRunTests(unittest.TestCase):
         self.assertEqual(res.invalid, (("SCORE_INVARIANT", "attempt 1"),))
         self.assertEqual(h.indices("labeler", 1), [])
         self.assertEqual(h.indices("F1-F4", 1), [])
+
+    def test_the_two_shared_path_invariants_have_their_own_codes_with_the_attempt_and_the_fold(self):
+        broken = InvariantViolation("a planned violation")
+        broken.fold = 2
+        for error, code, fold in ((broken, "SCORE_INVARIANT", 2), (PIPE.ScoreDisagreement(3), "SCORE_DISAGREEMENT", 3)):
+            h = Harness("EEE", build_error=(1, error))
+            res = h.run(n_required=3, max_attempts=3)
+            self.assertEqual(res.invalid, ((code, "attempt 1"),))
+            self.assertEqual((res.failure.code, res.failure.stage, res.failure.attempt, res.failure.fold), (code, "attempt 1", 1, fold))
+            self.assertEqual(h.indices("labeler", 1), [])
+            self.assertEqual(h.indices("generate", 2), [])
+
+    def test_a_disagreement_of_the_two_score_computations_in_the_shared_path_is_named_with_its_fold(self):
+        inputs = tiny_inputs((A1, A2, A3, A4))
+        real = PIPE.evaluate_pass
+        calls = []
+
+        def third_fold_disagrees(*args):
+            calls.append(1)
+            if len(calls) != 3:
+                return real(*args)
+            with mock.patch.object(SCORES, "survival_fixpoint", lambda *a: {}):  # the second computation gives another map
+                return real(*args)
+
+        with mock.patch.object(PIPE, "evaluate_pass", third_fold_disagrees), self.assertRaises(PIPE.ScoreDisagreement) as cm:
+            PIPE.build_world_record(inputs, 1)
+        self.assertEqual(cm.exception.fold, 2)
+
+    def test_any_other_study_check_error_of_that_path_stays_what_it_is(self):
+        with mock.patch.object(PIPE, "evaluate_pass", side_effect=StudyCheckError("another check")):
+            with self.assertRaises(StudyCheckError) as cm:
+                PIPE.build_world_record(tiny_inputs((A1, A2, A3, A4)), 1)
+        self.assertIs(type(cm.exception), StudyCheckError)
+
+    def test_an_invariant_violation_of_the_shared_path_carries_the_fold(self):
+        real, calls = PIPE.evaluate_pass, []
+
+        def second_fold_breaks(*args):
+            calls.append(1)
+            if len(calls) == 2:
+                raise InvariantViolation("an arm differs")
+            return real(*args)
+
+        with mock.patch.object(PIPE, "evaluate_pass", second_fold_breaks), self.assertRaises(InvariantViolation) as cm:
+            PIPE.build_world_record(tiny_inputs((A1, A2, A3, A4)), 1)
+        self.assertEqual(cm.exception.fold, 1)
 
     def test_a_refused_encoding_scope_is_an_invalid_run(self):
         h = Harness("EEE", encoding_scope_at=0)

@@ -22,8 +22,11 @@ RECORD_REL, FREEZE_RECORD = "run/v06/SALT_RECORD.json", "prereg/v06/FREEZE_RECOR
 DRAWN_BY = "Independent session (Claude Code session rooted at E:\\Independent; task tesaron_v06_salt)"
 
 
-def addendum_text(digest_text: str, eol: str = "\n") -> str:
-    return (f"\n{S.ADDENDUM_HEADING}\n\n| Item | Value |\n|---|---|\n{S.ADDENDUM_ROW_LABEL} `{digest_text}` |\n").replace("\n", eol)
+def addendum_text(digest_text: str, eol: str = "\n", commit: str | None = None, date: str | None = None) -> str:
+    rows = f"{S.ADDENDUM_ROW_LABEL} `{digest_text}` |\n"
+    if commit is not None:  # the two rows of 2026-12-23: the freeze commit's id and committer date
+        rows += f"{S.ADDENDUM_COMMIT_LABEL} `{commit}` |\n{S.ADDENDUM_DATE_LABEL} `{date}` |\n"
+    return (f"\n{S.ADDENDUM_HEADING}\n\n| Item | Value |\n|---|---|\n" + rows).replace("\n", eol)
 
 
 class PrecheckCase(GitRepoCase):
@@ -57,8 +60,11 @@ class PrecheckCase(GitRepoCase):
         seen_commit = {"later": getattr(self, "moved_commit", self.freeze_commit), "freeze": self.freeze_commit,
                        "root": self.root_commit}.get(remote_seen, remote_seen)
         # step 10.3: the digest addendum in its own commit, pushed to the public main
+        self.freeze_date_text = self.git("show", "-s", "--format=%cI", self.freeze_commit)
         if addendum == "default":
-            addendum = addendum_text(S.digest(SALT_HEX), "\r\n" if eol_mode == "crlf_both" else "\n")
+            addendum = addendum_text(S.digest(SALT_HEX), "\r\n" if eol_mode == "crlf_both" else "\n", self.freeze_commit, self.freeze_date_text)
+        elif callable(addendum):  # a test builds its addendum from the freeze commit's id and date
+            addendum = addendum(self.freeze_commit, self.freeze_date_text)
         if addendum is not None:
             old = (self.root / FREEZE_RECORD).read_bytes().decode("utf-8") if (self.root / FREEZE_RECORD).exists() else ""
             if eol_mode == "crlf_then_lf":
@@ -345,6 +351,22 @@ class AddendumTests(PrecheckCase):
             self.refused("ADDENDUM_FORMAT", addendum=addendum_text(bad))
         self.refused("ADDENDUM_FORMAT", addendum=addendum_text(self.GOOD).replace(f"`{self.GOOD}`", self.GOOD))  # no backticks
 
+    def test_the_rows_of_the_freeze_commit_occur_once_and_inside_the_section(self):
+        good = lambda freeze, date: addendum_text(self.GOOD, "\n", freeze, date)
+        for label in (S.ADDENDUM_COMMIT_LABEL, S.ADDENDUM_DATE_LABEL):
+            line = lambda text, label=label: next(x + "\n" for x in text.split("\n") if x.startswith(label))
+            self.refused("ADDENDUM_ROW", addendum=lambda f, d: good(f, d).replace(line(good(f, d)), ""))  # missing
+            self.refused("ADDENDUM_ROW", addendum=lambda f, d: good(f, d) + line(good(f, d)))  # twice
+            self.refused("ADDENDUM_ROW", addendum=lambda f, d: good(f, d).replace(line(good(f, d)), "") + "\n## Later\n\n" + line(good(f, d)))
+
+    def test_the_freeze_commit_and_its_date_are_those_of_git(self):
+        for wrong in (lambda f, d: ("f" * 40, d), lambda f, d: (self.root_commit, d), lambda f, d: (f, "2026-12-01T00:00:01+00:00"),
+                      lambda f, d: (f, "2026-12-01T03:00:00+03:00"), lambda f, d: (f, "2026-12-01")):
+            self.refused("ADDENDUM_FREEZE", addendum=lambda f, d: addendum_text(self.GOOD, "\n", *wrong(f, d)))
+        for wrong in (lambda f: f.upper(), lambda f: f[:39], lambda f: f[:12]):
+            self.refused("ADDENDUM_FORMAT", addendum=lambda f, d: addendum_text(self.GOOD, "\n", wrong(f), d))
+        self.refused("ADDENDUM_FORMAT", addendum=lambda f, d: addendum_text(self.GOOD, "\n", f, d).replace(f"`{f}`", f))  # no backticks
+
     def test_the_digest_must_be_the_digest_of_the_decoded_bytes(self):
         self.refused("ADDENDUM_DIGEST", addendum=addendum_text(hashlib.sha256(SALT_HEX.encode()).hexdigest()))
         self.refused("ADDENDUM_DIGEST", addendum=addendum_text("0" * 64))
@@ -393,6 +415,8 @@ class TextOnlyTests(unittest.TestCase):
         self.assertIn('headed exactly "## Salt drawn (addendum)"', prereg)
         self.assertEqual(S.ADDENDUM_HEADING, "## Salt drawn (addendum)")
         self.assertEqual(S.ADDENDUM_ROW_LABEL, "| Salt digest (SHA-256 of the decoded 32 bytes) |")
+        self.assertIn("exactly one row each `| Freeze commit | `<40 hex>` |` and `| Freeze commit date | `<ISO 8601>` |`", prereg)
+        self.assertEqual((S.ADDENDUM_COMMIT_LABEL, S.ADDENDUM_DATE_LABEL), ("| Freeze commit |", "| Freeze commit date |"))
         for name in S.FIELDS:
             self.assertIn(f"| `{name}` |", prereg)
         self.assertEqual(len(S.FIELDS), 10)

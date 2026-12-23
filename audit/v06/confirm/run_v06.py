@@ -2,9 +2,9 @@
 modelled on the frozen `audit.v05.runner.run_v05`. The decisions 3a-1 (the run log), 3a-2 (the receipt) and 3a-3 (the platform) are those of
 section 8 step 12, "The run log, the receipt and the platform" (author, 2026-12-07, option (a) each).
 
-    py -B -m audit.v06.confirm.run_v06 test                   the confirmatory run; prints ONLY the output paths and the SHA-256 of the manifest
+    py -B -s -m audit.v06.confirm.run_v06 test                the confirmatory run; prints ONLY the output paths and the SHA-256 of the manifest
     py -m audit.v06.confirm.run_v06 report [--run-dir DIR]    prints the section 4 report of a finished package, after the receipt of the digest
-    py -B -m audit.v06.confirm.run_v06 reproduce --repro-log PATH   recomputes the run and its manifest; the hash must equal the recorded one
+    py -B -s -m audit.v06.confirm.run_v06 reproduce --repro-log PATH   recomputes the run and its manifest; the hash must equal the recorded one
     py -m audit.v06.confirm.run_v06 dev [--n N] [--out FILE]  development mode (A57): no truth path; definedness, F1 to F4 and timing only
 
 `test` and `reproduce` are started with bytecode writing disabled (`py -B`, or PYTHONDONTWRITEBYTECODE) and no cache prefix: the pre-run check
@@ -14,13 +14,16 @@ removed (by the operator; nothing here deletes anything), then the clean-tree ch
 
 There are exactly these four commands; the receipt belongs to the Independent session's receiving process and has no command.
 
-`test`. Pre-run checks, in order: the versions (A60: Python 3.14.2 and NumPy 2.4.1), BYTECODE, ENVIRONMENT (the whole ENVIRONMENT.json document is
+`test`. Pre-run checks, in order: PYTHON_PATH (PREREG 8.10.5, "The module path": `PYTHONPATH` and `PYTHONHOME` are not set and no user site folder
+is on `sys.path`; the command is started from the repository root with `py -B -s`), the versions (A60: Python 3.14.2 and NumPy 2.4.1), BYTECODE, ENVIRONMENT (the whole ENVIRONMENT.json document is
 computed and validated ONCE here, before the start; an error is a pre-run failure and the package records exactly this document), the started marker (an attempt that started for this salt
 is never run again, PREREG 8.12), then the chain check (mode "test") and the SALT pre-check inside `runner.confirmatory_run`, then GITIGNORE (3a-1:
 the freeze commit's `.gitignore` holds the line `run/v06/RUN_LOG.jsonl`, `.gitignore` is unchanged between the freeze commit and HEAD, git reports
 the log path as ignored; a failure or a git error refuses, fail-closed). A failed pre-run check prints the invalid-run report of section 4 (every
 counter "not yet evaluated"), computes nothing confirmatory, reads no label, is recorded in the run log and may be repeated with the same freeze
-and salt. Execution STARTS when every pre-run check has passed: the `started` event (keyed by the salt digest) is appended to the run log and then
+and salt. The edge of the start (2026-12-23): if the write of `started` fails or is interrupted, the log decides (`RunLog.holds_start`): the line
+stands in full, so the execution has started and the failure package follows; if not, it is a failed pre-run check. The chain check's event in the
+log records HEAD, the public main and the number of public refs. Execution STARTS when every pre-run check has passed: the `started` event (keyed by the salt digest) is appended to the run log and then
 the first seed is derived. The chain check includes the clean tree with ignored paths (PREREG 8.10.5, "Ignored paths": only the ignored run log is
 permitted). From then on any invalid outcome, stop, crash or interruption (KeyboardInterrupt included) before the writing of the package ends the
 attempt with an immutable failure package; nothing is continued, restarted or retried, and every later `test` for this salt refuses (the started
@@ -42,7 +45,8 @@ result file written in full before the interruption stays readable. A failure pa
 PACKAGE_WRITE and no hash, and no folder is created.
 
 Layout: `run/v06/run-<first 16 hex of the salt digest>/` holds REPORT.txt (the report lines), RUN_STATUS.json (outcome, structural counters,
-the failure location and exit status), WORLDS.json (per attempt: status, seeds, canonical hashes of the world and of the encoding),
+the failure location and exit status, and `further_error`: null, or the type of the exception that withheld the further descriptive analyses or the
+interpretation, PREREG 3.3 K1 (a)), WORLDS.json (per attempt: status, seeds, canonical hashes of the world and of the encoding),
 ENVIRONMENT.json (the eleven platform fields and the object `runtime_environment` of `environment`), in a failure package also RUN_LOG.jsonl, and RUN_MANIFEST.json (not listed in itself). A SUCCESSFUL run package (outcomes 2, 3
 and 4) also holds `RESULTS.json` (the run's own post-run-recomputation object, `confirm.results`) and the folder `F3_INPUTS/` (`MANIFEST.json`, `RUN.json`,
 `attempt_NN.json` for every attempt made and, with `n_required` selected worlds, `BOOTSTRAP.json`; `confirm.f3_inputs`), all listed in the run manifest. They are built
@@ -68,7 +72,7 @@ stderr and the exit status is 3.
 (`repro_log_problem`: the parent folder exists and is resolved with links and junctions followed; no ancestor of it is the repository root by
 `os.path.samefile`; an existing file is a regular file with one hard link and is none of the run's own files; the file is only appended to). A path
 that fails, or no path, is a usage error, exit status 2: an invalid argument and not a state of the repository, so there is nothing to record in a log
-yet. `reproduce` runs its checks in this order, each before any recomputation: the versions, BYTECODE and ENVIRONMENT (computed once); the recorded
+yet. `reproduce` runs its checks in this order, each before any recomputation: PYTHON_PATH, the versions, BYTECODE and ENVIRONMENT (computed once); the recorded
 package and its receipt (both required, the same equalities as `report`); the receipt record and the run log prefix (the same checks as `report`, and
 both files must also be tracked by git, `git ls-files --error-unmatch`; code RECEIPT_RECORD, exit status 3); the platform (3a-3: the WHOLE recorded ENVIRONMENT.json equals the current
 document, type-exactly, `runtime_environment` included; a difference refuses with the code PLATFORM before any run and names the differing key paths); the published run log (it is tracked, readable, with the sequence numbers 1 to n, exactly one
@@ -89,6 +93,7 @@ import argparse
 import ctypes
 import json
 import os
+import site
 import stat
 import subprocess
 import sys
@@ -116,7 +121,7 @@ from audit.v06.confirm.verdict import INVALID
 from audit.v06.drawing import WORLD_M
 
 __all__ = ["ENVIRONMENT_FIELDS", "ENVIRONMENT_KEYS", "EnvironmentProblem", "RUNTIME_KEYS", "RUNTIME_VARIABLES", "runtime_environment", "EXIT_CRASH", "EXIT_INTERRUPT", "EXIT_INVALID", "EXIT_OK", "Outcome", "REQUIRED_NUMPY", "REQUIRED_PYTHON", "ROOT", "build_parser", "bytecode_problem", "check_gitignore", "environment", "main", "repro_log_problem", "report_lines",
-           "run_dev", "run_report", "run_reproduce", "run_test", "versions_problem"]
+           "run_dev", "run_report", "run_reproduce", "run_test", "python_path_problem", "versions_problem"]
 
 ROOT = Path(__file__).resolve().parents[3]
 ENTRY = Path(__file__).resolve()
@@ -124,7 +129,7 @@ REQUIRED_PYTHON = (3, 14, 2)
 REQUIRED_NUMPY = "2.4.1"
 EXIT_OK, EXIT_INVALID, EXIT_CRASH, EXIT_INTERRUPT = 0, 5, 8, 130
 REFUSAL_STAGE = {"started": "start marker", "versions": "versions"}
-CHECK_STAGES = ("chain", "salt pre-check", "versions", "bytecode", "environment", "start marker", "platform", "published log", "receipt", "receipt record")
+CHECK_STAGES = ("chain", "salt pre-check", "python path", "versions", "bytecode", "environment", "start marker", "platform", "published log", "receipt", "receipt record")
 
 
 # ===================================================================================================== the pre-run version check (A60)
@@ -161,6 +166,26 @@ def bytecode_problem(dont_write_bytecode=_REAL, pycache_prefix=_REAL):
     return None
 
 
+def python_path_problem(environ=_REAL, path=_REAL, user_site=_REAL):
+    """None if `PYTHONPATH` and `PYTHONHOME` are not set (an empty value counts as set) and no user site folder is on `sys.path`; otherwise a
+    sentence (PREREG 8.10.5, "The module path"): a module there could take the place of one of the standard library. The interpreter's own
+    site-packages stay. The arguments inject other values (tests)."""
+    environ = os.environ if environ is _REAL else environ
+    path = sys.path if path is _REAL else path
+    user_site = site.getusersitepackages() if user_site is _REAL else user_site
+
+    def canonical(folder) -> str:
+        return os.path.normcase(os.path.abspath(folder))
+
+    found = [name for name in ("PYTHONPATH", "PYTHONHOME") if name in environ]
+    if user_site:
+        top = canonical(user_site)
+        found += ["a user site folder on sys.path" for entry in path if canonical(entry) == top or canonical(entry).startswith(top + os.sep)][:1]
+    if found:
+        return f"needs py -B -s from the repository root, found {', '.join(found)}"
+    return None
+
+
 class EnvironmentProblem(Exception):
     """The environment document cannot be produced or validated (a pre-run failure ENVIRONMENT, never a fallback)."""
 
@@ -191,7 +216,8 @@ def runtime_environment(environ=None, libs_dir=None, loader=None) -> dict:
     """The `runtime_environment` object of ENVIRONMENT.json (PREREG 8.12, the author's addition): the five OpenBLAS and OpenMP variables of the process
     environment (a string, an empty one included, or None if not set) and four values read from the OpenBLAS library bundled with NumPy (the single file
     `libscipy_openblas64_-*` in the `numpy.libs` folder beside the package, opened with ctypes). No match, more than one match or a missing function is an
-    error, never a fallback; `threadpoolctl` is not used. This is the only function that reads the process environment."""
+    error, never a fallback; `threadpoolctl` is not used. No other function records the process environment (`python_path_problem` only asks
+    whether two names are set)."""
     environ = os.environ if environ is None else environ
     libs = Path(libs_dir) if libs_dir is not None else Path(np.__file__).resolve().parent.parent / "numpy.libs"
     matches = sorted(libs.glob(OPENBLAS_PATTERN)) if libs.is_dir() else []
@@ -258,6 +284,7 @@ class _State:
     table: object = None  # the SeedTable, once derived
     statuses: list = field(default_factory=list)  # [(attempt, status, world hash, encoding hash)]
     environment: dict | None = None  # ENVIRONMENT.json: computed and validated ONCE among the pre-run checks; the package records exactly this
+    start_write_failed: bool = False  # the write of the start event failed or was interrupted and its line does not stand in the log
 
 
 class _Refusal(Exception):
@@ -314,16 +341,23 @@ def _prr_files(result, table, crit) -> dict:
     return {**inputs, "RESULTS.json": _json_file(results)}
 
 
+def _further_error(run) -> str | None:
+    """The type of the error that withheld the further analyses or the interpretation of `run`, or None."""
+    if run is None:
+        return None
+    return getattr(run, "further_error", None) or getattr(getattr(run.result, "further", None), "error", None)
+
+
 def _package_files(kind: str, state: _State, lines: list, outcome, failure, exit_status: int, n_required: int, max_attempts: int,
-                   log_bytes: bytes | None, prr: dict | None = None) -> dict:
+                   log_bytes: bytes | None, prr: dict | None = None, further_error: str | None = None) -> dict:
     table = state.table
     worlds = []
     for a, s, w, e in state.statuses:
         worlds.append({"attempt": a, "encoding_sha256": e or None, "encoding_seed": None if table is None else table.encoding(a),
                        "split_seed": None if table is None else table.split(a), "status": s, "world_sha256": w or None,
                        "world_seed": None if table is None else table.world(a)})
-    status = {"counters": _counters(state.statuses), "exit_status": exit_status, "failure": None, "max_attempts": max_attempts,
-              "n_required": n_required, "outcome": outcome, "package": kind}
+    status = {"counters": _counters(state.statuses), "exit_status": exit_status, "failure": None, "further_error": further_error,
+              "max_attempts": max_attempts, "n_required": n_required, "outcome": outcome, "package": kind}
     if failure is not None:
         status["failure"] = {"attempt": failure.attempt, "code": failure.code, "fold": failure.fold, "location": getattr(failure, "location", None),
                              "stage": failure.stage}
@@ -342,7 +376,7 @@ def _manifest(kind: str, state: _State, files: dict, n_required: int, max_attemp
     info = state.info
     configuration = {"entry": "audit/v06/confirm/run_v06.py", "max_attempts": max_attempts, "n_folds": N_FOLDS, "n_required": n_required,
                      "required_numpy": REQUIRED_NUMPY, "required_python": ".".join(map(str, REQUIRED_PYTHON)), "world_m": WORLD_M}
-    checks = [{"name": "versions", "passed": True}, {"name": "bytecode", "passed": True}, {"name": "environment", "passed": True}, {"name": "chain", "passed": True}, {"name": "salt_precheck", "passed": True},
+    checks = [{"name": "python_path", "passed": True}, {"name": "versions", "passed": True}, {"name": "bytecode", "passed": True}, {"name": "environment", "passed": True}, {"name": "chain", "passed": True}, {"name": "salt_precheck", "passed": True},
               {"name": "seeds", "passed": state.table is not None}]
     return PKG.build_manifest(kind, files, code_commit=info.freeze_commit, salt_commit=info.salt_commit, core=info.core,
                               salt_digest=info.salt_digest, seed_table=None if state.table is None else state.table.records,
@@ -400,10 +434,19 @@ def _execute(repo: Path, mode: str, log: RUNLOG.RunLog, *, runner, hooks, n_requ
         if mode == "test":
             if log.started(info.salt_digest) or digest_dir.exists():
                 raise _Refusal("RUN_STARTED", REFUSAL_STAGE["started"])
-        for name in ("chain", "salt_precheck"):
-            log.append({"event": "check", "check": name, "passed": True, "mode": mode})
-        log.append({"event": "started" if mode == "test" else "reproduce", "mode": mode, "salt_digest": info.salt_digest})
-        state.started, state.info = True, info  # from here on the failure-package rule applies
+        log.append({"event": "check", "check": "chain", "passed": True, "mode": mode, "head": info.head, "public_main": info.public_main,
+                    "n_public_refs": info.n_public_refs})
+        log.append({"event": "check", "check": "salt_precheck", "passed": True, "mode": mode})
+        try:
+            log.append({"event": "started" if mode == "test" else "reproduce", "mode": mode, "salt_digest": info.salt_digest})
+            state.started, state.info = True, info  # from here on the failure-package rule applies
+        except BaseException:  # noqa: BLE001  raised again; PREREG 8 step 12, "The edge of the start": the log decides
+            if mode == "test":
+                if log.holds_start(info.salt_digest):
+                    state.started, state.info = True, info
+                else:
+                    state.start_write_failed = True
+            raise
 
     def on_seeds(table):
         state.table = table
@@ -489,14 +532,19 @@ class _LocatedFailure(Failure):
 # ===================================================================================================== test
 def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, max_attempts: int = AT.MAX_ATTEMPTS, crit=None,
              entry: Path | None = None, log: RUNLOG.RunLog | None = None, runner=None, versions: tuple = (None, None),
-             run_root: str = PKG.RUN_ROOT, gitignore=None, bytecode: tuple | None = None, current_environment=None) -> Outcome:
+             run_root: str = PKG.RUN_ROOT, gitignore=None, bytecode: tuple | None = None, current_environment=None,
+             python_path: tuple | None = None) -> Outcome:
     """The confirmatory run (PREREG 8 steps 11 and 12). `runner`, `hooks`, `n_required`, `max_attempts`, `crit`, `versions`, `bytecode`
-    (`sys.dont_write_bytecode` and `sys.pycache_prefix` as injected values), `log` and `gitignore` (the GITIGNORE check) inject the pieces a test
+    (`sys.dont_write_bytecode` and `sys.pycache_prefix` as injected values), `python_path` (the environment, `sys.path` and the user site folder
+    as injected values), `log` and `gitignore` (the GITIGNORE check) inject the pieces a test
     replaces; the command line passes none of them."""
     repo = Path(repo)
     entry = ENTRY if entry is None else Path(entry)
     try:
         log = log or RUNLOG.RunLog(RUNLOG.default_log_path(repo))
+        if python_path_problem(*(python_path or ())) is not None:
+            return _pre_run_failure(log, "test", Failure("PYTHON_PATH", "python path"))
+        log.append({"event": "check", "check": "python_path", "passed": True, "mode": "test"})
         problem = versions_problem(*versions)
         if problem is not None:
             return _pre_run_failure(log, "test", Failure("VERSIONS", "versions"))
@@ -518,6 +566,9 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
                   run_root=run_root, gitignore=gitignore, environment_doc=environment_doc)
     state = ex.state
     if not state.started:  # a pre-run check failed (or the run was interrupted before the start): no package
+        if state.start_write_failed:  # the edge of the start: the line does not stand in the log, so this is a failed pre-run check
+            status = EXIT_INTERRUPT if isinstance(ex.crash, KeyboardInterrupt) else EXIT_REFUSED
+            return _pre_run_failure(log, "test", Failure(f"PRERUN_{type(ex.crash).__name__}", "pre-run checks"), status)
         if isinstance(ex.crash, KeyboardInterrupt):
             _log_quietly(log, {"event": "interrupted_before_start", "mode": "test"})
             return Outcome(EXIT_INTERRUPT, [], ["interrupted before the start of execution: nothing was computed"])
@@ -531,7 +582,8 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
     if ex.crash is None and ex.run.result.outcome != INVALID:  # the whole package is built here: an exception is a crash (failure package, exit 8)
         try:
             prr = _prr_files(ex.run.result, state.table, crit)
-            files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr)
+            files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr,
+                                   _further_error(ex.run))
             manifest = _manifest("run", state, files, n_required, max_attempts)
         except BaseException as exc:  # noqa: BLE001  as in `_execute`: KeyboardInterrupt included
             ex.crash = exc
@@ -545,7 +597,8 @@ def run_test(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, 
             log_bytes = log.path.read_bytes()
         except OSError:
             log_bytes = b""
-        files = _package_files("failure", state, lines, None, failure, exit_status, n_required, max_attempts, log_bytes)
+        files = _package_files("failure", state, lines, None, failure, exit_status, n_required, max_attempts, log_bytes,
+                               further_error=_further_error(ex.run))
         manifest = _manifest("failure", state, files, n_required, max_attempts)
     except BaseException as exc:  # noqa: BLE001  no package then: the log says so, without a hash
         return _package_write_failure(log, exc, f"the failure package could not be built: {type(exc).__name__}; no package was written")
@@ -660,15 +713,15 @@ def repro_log_problem(repo: Path, path) -> str | None:
 def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUIRED, max_attempts: int = AT.MAX_ATTEMPTS, crit=None,
                   entry: Path | None = None, log: RUNLOG.RunLog | None = None, runner=None, versions: tuple = (None, None),
                   run_dir: Path | None = None, run_root: str = PKG.RUN_ROOT, gitignore=None, current_environment=None,
-                  is_tracked=None, bytecode: tuple | None = None) -> Outcome:
+                  is_tracked=None, bytecode: tuple | None = None, python_path: tuple | None = None) -> Outcome:
     """PREREG 8.10 step 8 and 8.12 ("The run log, the receipt and the platform"). `log` is REQUIRED: the reproduce log (`--repro-log`), a file outside
     the repository whose folder exists (otherwise EXIT_USAGE: an invalid argument, not a state of the repository; nothing can be recorded yet). In this
-    order, each before any recomputation: the versions and BYTECODE; the recorded package, recomputed from its files, and its receipt (required); the
+    order, each before any recomputation: PYTHON_PATH, the versions and BYTECODE; the recorded package, recomputed from its files, and its receipt (required); the
     platform (3a-3: the recorded ENVIRONMENT.json equals the current `environment()` type-exactly, else PLATFORM); the published run log (readable,
     tracked, sequence 1 to n, one `started` for the salt digest, a later `written` of the recorded manifest hash, else RUN_LOG_PUBLISHED); then the
     chain check in mode "reproduce" (with GITIGNORE (i) and (ii)) inside the runner; then the run recomputed in memory and its manifest compared byte
     for byte with the recorded one. It writes nothing inside the repository, only events of its own to `log`. `current_environment`, `is_tracked`,
-    `bytecode` and `versions` inject the platform, the git-tracking test and the interpreter state."""
+    `python_path`, `bytecode` and `versions` inject the platform, the git-tracking test and the interpreter state."""
     repo = Path(repo)
     entry = ENTRY if entry is None else Path(entry)
     published = Path(repo) / run_root / RUNLOG.LOG_NAME
@@ -676,6 +729,8 @@ def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUI
     if problem is not None:
         return Outcome(EXIT_USAGE, [], [f"usage: {problem}"])
     try:
+        if python_path_problem(*(python_path or ())) is not None:
+            return _pre_run_failure(log, "reproduce", Failure("PYTHON_PATH", "python path"), EXIT_REFUSED)
         problem = versions_problem(*versions)
         if problem is not None:
             return _pre_run_failure(log, "reproduce", Failure("VERSIONS", "versions"), EXIT_REFUSED)
@@ -730,7 +785,8 @@ def run_reproduce(repo: Path = ROOT, *, hooks=None, n_required: int = AT.N_REQUI
     except Exception as exc:  # noqa: BLE001  a recomputation that cannot build them is not a reproduction
         return Outcome(EXIT_REPRO, [f"{recorded / PKG.MANIFEST_NAME}  sha256 {recorded_sha}",
                                     f"NOT REPRODUCED: the post-run recomputation files could not be built ({type(exc).__name__})"])
-    files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr)
+    files = _package_files("run", state, list(ex.run.lines), ex.run.result.outcome, None, EXIT_OK, n_required, max_attempts, None, prr,
+                           _further_error(ex.run))
     manifest = _manifest("run", state, files, n_required, max_attempts)
     again = PKG.sha256_hex(manifest)
     same = manifest == (recorded / PKG.MANIFEST_NAME).read_bytes()

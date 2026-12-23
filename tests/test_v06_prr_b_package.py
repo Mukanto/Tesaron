@@ -31,7 +31,7 @@ RECEIVED = "2026-12-08T10:00:00Z"
 ENV = {**{k: "x" for k in RUN.ENVIRONMENT_FIELDS}, "simd_dispatch": [], "cpu_features": {},
        "runtime_environment": {"variables": {n: None for n in RUN.RUNTIME_VARIABLES}, "openblas_corename": "c", "openblas_config": "c", "openblas_num_threads": 1,
                                "openblas_parallel": 0}}
-START = SimpleNamespace(core="c" * 64, salt_digest="d" * 64, freeze_commit="e" * 40, salt_commit="f" * 40)
+START = SimpleNamespace(core="c" * 64, salt_digest="d" * 64, freeze_commit="e" * 40, salt_commit="f" * 40, head="f" * 40, public_main="e" * 40, n_public_refs=1)
 
 
 def rmtree_force(path):
@@ -67,6 +67,7 @@ class PackageCase(unittest.TestCase):
 
     def kw(self, **extra):
         return {"hooks": None, "n_required": 2, "max_attempts": 64, "crit": CRIT_LOW, "bytecode": (True, None), "versions": ((3, 14, 2), "2.4.1"),
+                "python_path": ({}, [], None),
                 "current_environment": lambda: ENV, "gitignore": lambda *a, **k: None, **extra}
 
     def run_test(self, result, **extra):

@@ -60,7 +60,7 @@ class RealChainRunTests(PrecheckCase):
     def command(self, fn, hooks, spies, **kw):
         extra = {"log": self.repro_log} if fn is RUN.run_reproduce else {}  # the reproduce log lives outside the repository (--repro-log)
         with spies, hand_built_records():
-            return fn(self.root, hooks=hooks, n_required=2, max_attempts=4, crit=self.crit1, bytecode=(True, None), **extra,
+            return fn(self.root, hooks=hooks, n_required=2, max_attempts=4, crit=self.crit1, bytecode=(True, None), python_path=({}, [], None), **extra,
                       entry=self.root / "audit" / "v06" / "confirm" / "run_v06.py", **kw)
 
     def run_test(self, hooks_tweak=None):
@@ -81,8 +81,8 @@ class RealChainRunTests(PrecheckCase):
         self.assertEqual((fake.calls, spies.reads), ([], 0))  # not a world generated, not a label read
         self.assertFalse((self.root / "run" / "v06" / PKG.run_dir_name(S.digest(SALT_HEX))).exists())
         events = self.log_events()
-        self.assertEqual([e["event"] for e in events], ["check"] * 4 + ["pre_run_failure"])  # versions, bytecode, environment, the failed chain, the failure
-        self.assertEqual((events[3]["check"], events[3]["passed"], events[4]["code"]), ("chain", False, "CHAIN_TREE_DIRTY"))
+        self.assertEqual([e["event"] for e in events], ["check"] * 5 + ["pre_run_failure"])  # module path, versions, bytecode, environment, the failed chain, the failure
+        self.assertEqual((events[4]["check"], events[4]["passed"], events[5]["code"]), ("chain", False, "CHAIN_TREE_DIRTY"))
         self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"), "?? stray.txt")  # the log is not in the working tree
         (self.root / "stray.txt").unlink()  # the repository state is fixed; the same freeze and salt
         out, fake, spies = self.run_test()
@@ -105,8 +105,8 @@ class RealChainRunTests(PrecheckCase):
         self.assertTrue(seen["started_when_deriving"])  # the start is recorded in the run log, then the first seed is derived
         self.assertEqual(out.exit_status, 0)
         events = self.log_events()
-        self.assertEqual([e["event"] for e in events[:7]], ["check"] * 5 + ["started", "seeds"])
-        self.assertEqual([e["check"] for e in events[:5]], ["versions", "bytecode", "environment", "chain", "salt_precheck"])
+        self.assertEqual([e["event"] for e in events[:8]], ["check"] * 6 + ["started", "seeds"])
+        self.assertEqual([e["check"] for e in events[:6]], ["python_path", "versions", "bytecode", "environment", "chain", "salt_precheck"])
         d = self.root / "run" / "v06" / PKG.run_dir_name(S.digest(SALT_HEX))
         self.assertEqual(out.run_dir, d)
         manifest = json.loads((d / "RUN_MANIFEST.json").read_text(encoding="utf-8"))
@@ -131,7 +131,7 @@ class RealChainRunTests(PrecheckCase):
             "received_by": "Independent session, task 7", "received_utc": RECEIVED}))
         report = RUN.run_report(self.root)
         self.assertEqual(report.exit_status, 0)
-        self.assertEqual(report.lines[0].split(":")[0], "H1 is supported")
+        self.assertEqual((report.lines[1], report.lines[2].split(":")[0]), ("", "H1 is supported"))  # 2026-12-23: the first line says whose report it is
         # the package is committed; the salt commit is not on the public main yet: reproduce refuses
         log_path = self.root / "run" / "v06" / "RUN_LOG.jsonl"
         self.assertEqual(self.git("check-ignore", "run/v06/RUN_LOG.jsonl"), "run/v06/RUN_LOG.jsonl")  # ignored: absent from every status above
@@ -305,23 +305,45 @@ class GitignoreCheckTests(PrecheckCase):
         self.refused(diff=2)  # an error of git, not a difference
         self.refused(ignore=128)
 
-    def test_through_the_command_a_refusal_is_a_pre_run_failure_before_the_start(self):
-        self.build()
-        (self.root / ".gitignore").write_bytes((self.root / ".gitignore").read_bytes() + b"# later\n")
-        self.commit_at("gitignore changed", "2026-12-09T00:00:00Z")
+    def through_the_command(self):
         table = SEEDS.SeedTable.from_salt(json.loads((self.root / "prereg/v06/FREEZE_v0.6.json").read_text(encoding="utf-8"))["core_sha256"], SALT_HEX)
         fake = FakeWorlds(table, {})
         spies = Spies()
         with spies, hand_built_records():
-            out = RUN.run_test(self.root, hooks=fake.hooks, n_required=2, max_attempts=4, crit=t_crit_95(1), bytecode=(True, None),
+            out = RUN.run_test(self.root, hooks=fake.hooks, n_required=2, max_attempts=4, crit=t_crit_95(1), bytecode=(True, None), python_path=({}, [], None),
                                entry=self.root / "audit" / "v06" / "confirm" / "run_v06.py")
         self.assertEqual(out.exit_status, 3)
-        self.assertTrue(any("GITIGNORE" in line for line in out.lines))
         self.assertEqual((fake.calls, spies.reads), ([], 0))
         events = RUNLOG.RunLog(RUNLOG.default_log_path(self.root)).events()
         self.assertFalse(any(e["event"] == "started" for e in events))  # no start record, so a repaired repository may run
-        self.assertEqual(events[-1]["code"], "GITIGNORE")
         self.assertEqual(self.git("status", "--porcelain=v1", "--ignored=traditional", "--untracked-files=all"), "!! run/v06/RUN_LOG.jsonl")  # only the log
+        return out, events[-1]["code"]
+
+    def test_through_the_command_a_refusal_is_a_pre_run_failure_before_the_start(self):
+        from unittest import mock
+
+        import tests.test_v06_confirm_chain as C
+
+        real = C.mini_tree
+
+        def mini(root):
+            real(root)
+            C.put(root, ".gitignore", "run_repro/\n")
+
+        with mock.patch.object(C, "mini_tree", mini):
+            self.build()
+        with open(self.root / ".git" / "info" / "exclude", "ab") as fh:  # the log is ignored for the chain check, but not by the freeze commit's file
+            fh.write(b"\nrun/v06/RUN_LOG.jsonl\n")
+        out, code = self.through_the_command()
+        self.assertTrue(any("GITIGNORE" in line for line in out.lines))
+        self.assertEqual(code, "GITIGNORE")
+
+    def test_a_gitignore_changed_by_a_later_commit_is_refused_by_the_chain_before_that(self):
+        self.build()
+        (self.root / ".gitignore").write_bytes((self.root / ".gitignore").read_bytes() + b"# later\n")
+        self.commit_at("gitignore changed", "2026-12-09T00:00:00Z")
+        out, code = self.through_the_command()
+        self.assertEqual(code, "CHAIN_AFTER_FREEZE")
 
 
 class ProductionHashTests(unittest.TestCase):

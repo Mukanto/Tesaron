@@ -7,6 +7,8 @@ the hexadecimal text itself (`confirm.seeds`).
 `addendum_digest(repo)` reads the digest of the freeze-record addendum (U1): `prereg/v06/FREEZE_RECORD.md`, a section headed
 exactly "## Salt drawn (addendum)" and, inside it, exactly one row
 `| Salt digest (SHA-256 of the decoded 32 bytes) | `<64 hex>` |`; each occurs exactly once; the digest is 64 lower-case hex.
+The addendum also holds (2026-12-23) exactly one row each `| Freeze commit | `<40 hex>` |` and `| Freeze commit date | `<ISO 8601>` |`, with
+the id and the committer date (`git show -s --format=%cI`) of the commit that touches the manifest; `precheck` compares both.
 
 `precheck(repo)` (U2, Q11, Q13, Q14), run before the test, checks the ten fields of `run/v06/SALT.json` with the types of the table of
 section 8.10, the repository's object format, the ancestry recomputed from git (`git merge-base --is-ancestor <freeze commit>
@@ -27,7 +29,7 @@ from pathlib import Path
 
 from audit.run_v02 import Refused, _git, check_committed_clean, check_pushed, is_ancestor, unique_commit
 
-__all__ = ["ADDENDUM_HEADING", "ADDENDUM_ROW_LABEL", "FIELDS", "FREEZE_RECORD_REL", "METHOD", "PRECHECK_CODES",
+__all__ = ["ADDENDUM_COMMIT_LABEL", "ADDENDUM_DATE_LABEL", "ADDENDUM_HEADING", "ADDENDUM_ROW_LABEL", "FIELDS", "FREEZE_RECORD_REL", "METHOD", "PRECHECK_CODES",
            "PrecheckFailure", "PrecheckResult", "RECORD_FIELDS", "RECORD_REL", "SHARED_FIELDS", "addendum_commit_of", "addendum_digest", "digest", "precheck", "strict_equal"]
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -40,6 +42,8 @@ RECORD_REL = "run/v06/SALT_RECORD.json"
 FREEZE_RECORD_REL = "prereg/v06/FREEZE_RECORD.md"
 ADDENDUM_HEADING = "## Salt drawn (addendum)"
 ADDENDUM_ROW_LABEL = "| Salt digest (SHA-256 of the decoded 32 bytes) |"
+ADDENDUM_COMMIT_LABEL = "| Freeze commit |"
+ADDENDUM_DATE_LABEL = "| Freeze commit date |"
 METHOD = "python secrets.token_hex(32)"
 FIELDS = ("salt", "freeze_commit", "core_sha256", "freeze_commit_is_ancestor", "independent_record_sha256", "drawn_by",
           "drawn_utc", "method", "remote_main_seen_before_draw", "remote_main_seen_utc")
@@ -54,7 +58,7 @@ PRECHECK_CODES = (
     "SALT_FILE", "SALT_FIELDS", "SALT_HEX", "SALT_FREEZE_COMMIT", "SALT_CORE", "SALT_ANCESTRY", "SALT_RECORD_FILE",
     "SALT_RECORD_HASH", "SALT_RECORD_COMMIT", "SALT_RECORD_FIELDS", "SALT_REMOTE_SEEN", "SALT_TIME_FORMAT", "SALT_TIME_ORDER",
     "SALT_METHOD", "SALT_DRAWN_BY", "SALT_OBJECT_FORMAT", "SALT_TYPES", "ADDENDUM_FILE", "ADDENDUM_SECTION", "ADDENDUM_ROW",
-    "ADDENDUM_FORMAT", "ADDENDUM_DIGEST", "ADDENDUM_COMMIT", "ADDENDUM_PREFIX",
+    "ADDENDUM_FORMAT", "ADDENDUM_DIGEST", "ADDENDUM_COMMIT", "ADDENDUM_PREFIX", "ADDENDUM_FREEZE",
 )
 
 
@@ -87,22 +91,44 @@ def digest(salt_hex: str) -> str:
 
 
 # ------------------------------------------------------------------------------------------------------- the addendum
-def _addendum_text(text: str) -> str:
-    """The digest of the addendum in `text` (section and row each exactly once, the row inside the section, 64 lower-case hex)."""
+def _row_value(text: str, label: str, what: str) -> str:
+    """The value in backticks of the one row with `label` in the addendum section of `text` (section and row each exactly once, the row inside
+    the section)."""
     lines = text.splitlines()
     heads = [i for i, line in enumerate(lines) if line.rstrip() == ADDENDUM_HEADING]
     if len(heads) != 1:
         raise PrecheckFailure("ADDENDUM_SECTION", f"the section {ADDENDUM_HEADING!r} must occur exactly once")
-    rows = [i for i, line in enumerate(lines) if line.startswith(ADDENDUM_ROW_LABEL)]
+    rows = [i for i, line in enumerate(lines) if line.startswith(label)]
     if len(rows) != 1:
-        raise PrecheckFailure("ADDENDUM_ROW", "the salt digest row must occur exactly once")
+        raise PrecheckFailure("ADDENDUM_ROW", f"the {what} row must occur exactly once")
     end = next((i for i in range(heads[0] + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
     if not heads[0] < rows[0] < end:
-        raise PrecheckFailure("ADDENDUM_ROW", "the salt digest row is not inside the addendum section")
-    m = re.fullmatch(re.escape(ADDENDUM_ROW_LABEL) + r" `([^`]*)` \|\s*", lines[rows[0]])
-    if not m or not _HEX64.fullmatch(m.group(1)):
-        raise PrecheckFailure("ADDENDUM_FORMAT", "the digest must be 64 lower-case hexadecimal characters in backticks")
+        raise PrecheckFailure("ADDENDUM_ROW", f"the {what} row is not inside the addendum section")
+    m = re.fullmatch(re.escape(label) + r" `([^`]*)` \|\s*", lines[rows[0]])
+    if not m:
+        raise PrecheckFailure("ADDENDUM_FORMAT", f"the {what} row must hold its value in backticks")
     return m.group(1)
+
+
+def _addendum_text(text: str) -> str:
+    """The digest of the addendum in `text` (64 lower-case hex)."""
+    value = _row_value(text, ADDENDUM_ROW_LABEL, "salt digest")
+    if not _HEX64.fullmatch(value):
+        raise PrecheckFailure("ADDENDUM_FORMAT", "the digest must be 64 lower-case hexadecimal characters in backticks")
+    return value
+
+
+def _check_freeze_rows(repo: Path, text: str, freeze_commit: str) -> None:
+    """The rows of the freeze commit (PREREG 8.10, "The freeze-record addendum", 2026-12-23): its id and its committer date."""
+    commit = _row_value(text, ADDENDUM_COMMIT_LABEL, "freeze commit")
+    date = _row_value(text, ADDENDUM_DATE_LABEL, "freeze commit date")
+    if not _HEX40.fullmatch(commit):
+        raise PrecheckFailure("ADDENDUM_FORMAT", "the freeze commit must be 40 lower-case hexadecimal characters in backticks")
+    if commit != freeze_commit:
+        raise PrecheckFailure("ADDENDUM_FREEZE", "the addendum's freeze commit is not the commit that touches the manifest")
+    res = _guard("ADDENDUM_FREEZE", _git, repo, "show", "-s", "--format=%cI", freeze_commit)
+    if res.returncode != 0 or date != res.stdout.strip():
+        raise PrecheckFailure("ADDENDUM_FREEZE", "the addendum's date is not the committer date of the freeze commit")
 
 
 def addendum_digest(repo: Path, freeze_record_rel: str = FREEZE_RECORD_REL) -> str:
@@ -252,4 +278,5 @@ def precheck(repo: Path, *, manifest_rel: str = MANIFEST_REL, salt_rel: str = SA
         raise PrecheckFailure("ADDENDUM_PREFIX", "the freeze record's freeze-time bytes are not a byte-for-byte prefix of the file")
     if ADDENDUM_HEADING.encode("utf-8") in before:
         raise PrecheckFailure("ADDENDUM_COMMIT", "the addendum already stands in the freeze commit's record")
+    _check_freeze_rows(repo, (repo / freeze_record_rel).read_text(encoding="utf-8"), freeze_commit)
     return PrecheckResult(salt, recorded, freeze_commit, salt_commit, addendum_commit)

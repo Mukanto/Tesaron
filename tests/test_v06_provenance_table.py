@@ -395,10 +395,11 @@ class WriteTests(FixtureCase):
         self.assertEqual(tree_state(repo), before)
 
     def test_the_real_repository_is_never_written_by_the_checks(self):
-        before = real_state()
+        before, existed = real_state(), (ROOT / OUT).exists()  # before the certificate and with it (PREREG 8 step 8, 2026-12-23)
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(PF.main(["--provenance"]), 1)  # the file is not there: a problem, and nothing written
-        self.assertFalse((ROOT / OUT).exists())
+            # without the file: a problem; with it: its bytes are the generation's; either way nothing is written
+            self.assertEqual(PF.main(["--provenance"]), 0 if existed else 1)
+        self.assertEqual((ROOT / OUT).exists(), existed)
         self.assertEqual(real_state(), before)
 
     def test_a_write_replaces_a_stale_regular_file_with_the_same_deterministic_bytes(self):

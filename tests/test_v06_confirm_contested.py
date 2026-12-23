@@ -104,7 +104,7 @@ class ReportTests(unittest.TestCase):
             further = type("Further", (), {"contested": res})()
 
         lines = R.contested_block(Data())
-        self.assertIn("Contested atoms with no correct side (not eligible, left out of every denominator), per world: 3, 0", lines)
+        self.assertIn("Contested atom-passes with no correct side (not eligible, left out of every denominator), per world: 3, 0", lines)
 
     def test_the_block_says_not_computable_with_zero_evaluable_worlds(self):
         from audit.v06.confirm import report as R

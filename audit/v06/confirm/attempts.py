@@ -14,7 +14,8 @@ Order within the run, exactly as written:
   4. the first N eligible worlds in attempt order are selected; generation stops after the N-th eligible world or after the last
      attempt; F8 then checks the eligibility and the selection.
 For an eligible world the T-2 statement sets (in-sample, the 20 shuffled, the four cross-fitted; a truth-free hook, `Hooks.t2_statements`) and the
-labels of their claims, in one read, come after the labels of its folds (`confirm.t2`; secondary, descriptive); an ineligible world reads none. A failed fidelity control, a broken universe invariant or a refused encoding scope ends the loop at once (fail-fast, U6) with the
+labels of their claims, in one read, come after the labels of its folds (`confirm.t2`; secondary, descriptive); an ineligible world reads none. A failed fidelity control, a broken universe invariant (`SCORE_INVARIANT`), a disagreement of the two score computations (`SCORE_DISAGREEMENT`)
+or a refused encoding scope ends the loop at once (fail-fast, U6) with the
 first failure (code, stage, attempt, fold): no later control runs and no further label is read. The truth enters only through the injected `TruthAccess`; without one nothing is generated.
 
 `Hooks` holds the world construction and the truth-free steps (production by default) so that tests can drive the loop with
@@ -35,7 +36,7 @@ from audit.v06.confirm import t2 as T2
 from audit.v06.confirm.access import require_access
 from audit.v06.confirm.eligibility import world_eligible
 from audit.v06.confirm.failure import Failure
-from audit.v06.confirm.pipeline import build_world_record
+from audit.v06.confirm.pipeline import ScoreDisagreement, build_world_record
 from audit.v06.confirm.worldpath import EncodingScopeError, _encode, _generate  # the one implementation of the world path (worldpath.py); old names kept
 from audit.v06.outer import inputs_of
 from audit.v06.universe import InvariantViolation
@@ -174,8 +175,11 @@ def run_attempts(seeds, access, *, n_required: int = N_REQUIRED, max_attempts: i
         true_support = ARMS.true_support_of(access, world, inputs.sources)
         try:
             record = hooks.build_record(inputs, seeds.split(i), true_support)
-        except InvariantViolation:
-            stop("SCORE_INVARIANT", i, hashes=(w_hash, e_hash))
+        except InvariantViolation as exc:
+            stop("SCORE_INVARIANT", i, fold=getattr(exc, "fold", None), hashes=(w_hash, e_hash))
+            break
+        except ScoreDisagreement as exc:
+            stop("SCORE_DISAGREEMENT", i, fold=exc.fold, hashes=(w_hash, e_hash))
             break
         results = tuple(hooks.fidelity(record))  # F1 to F4, before any label of this world is read
         failed = [r for r in results if not r.ok]

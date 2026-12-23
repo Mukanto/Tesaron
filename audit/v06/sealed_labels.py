@@ -2,7 +2,8 @@
 world's truth.
 
 A `SealedLabels` object is constructed only inside a sealed runner's entry point or worker function (`audit.v06.sealed_eligibility`
-and `audit.v06.plasmode.pool`) from the `World` that runner alone holds. Rules: (1) the only API that can reach the raw labels;
+and `audit.v06.plasmode.pool`) from the `World` that runner alone holds, and, the third place, by the confirmatory truth module
+`audit.v06.confirm.seal` from the world that the run passes to it. Rules: (1) the only API that can reach the raw labels;
 (2) development code, world objects passed outward and data structures never carry label columns; (3) its return values live
 only in the sealed runner's memory; (4) labels are never logged, serialized, written to disk or put into error messages (every
 message here is a constant string); (5) the reads are vectorizable (numpy arrays).

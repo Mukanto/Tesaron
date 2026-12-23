@@ -172,8 +172,8 @@ class ReadingTableTests(unittest.TestCase):
 
     def test_the_prereg_table_has_exactly_these_four_rows_and_none_says_rejected(self):
         lines = [line.strip() for line in PREREG.split("\n")]
-        self.assertEqual(lines.count("| H1 | T-2 | Reading |"), 1)
-        start = lines.index("| H1 | T-2 | Reading |") + 2  # past the header and its separator
+        self.assertEqual(lines.count("| H1 | T-2-L (in-sample) | Reading |"), 1)
+        start = lines.index("| H1 | T-2-L (in-sample) | Reading |") + 2  # past the header and its separator
         end = next(k for k in range(start, len(lines)) if not lines[k].startswith("|"))
         rows = lines[start:end]
         self.assertEqual(rows, [f"| {h1} | {t2_} | {reading} |" for h1, t2_, reading in T2.READING_ROWS])
@@ -191,7 +191,8 @@ class ReadingTableTests(unittest.TestCase):
             return R.ReportData(h1=H1Result(30, 29, F(3, 5), F(1, 100), 5.0, 0.0, 1.7, reject, False), further=Further())
 
         lines = R.interpretation_lines(data(True))
-        self.assertEqual(lines[:4], [R.INTERPRETATION_HEADING, T2.READING_FIXED_SENTENCE, "| H1 | T-2 | Reading |", "|---|---|---|"])
+        self.assertEqual(lines[:4], [R.INTERPRETATION_HEADING, T2.READING_FIXED_SENTENCE, "| H1 | T-2-L (in-sample) | Reading |", "|---|---|---|"])
+        self.assertIn(lines[2], [line.strip() for line in PREREG.split("\n")])  # the heading as the PREREG prints it
         for index, (h1, t2_, reading) in enumerate(T2.READING_ROWS):
             row = f"| {h1} | {t2_} | {reading} |"
             self.assertIn(row, norm(" ".join(lines)).replace("=> ", ""))  # the row text is verbatim; the marker is a prefix

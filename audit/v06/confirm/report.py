@@ -14,7 +14,10 @@ as "< 0.0001"), counts as integers, rates with four decimals; an infinite t as "
               the descriptive report on the eligible worlds obtained, the scope text under its "not evaluated" heading, the HB
               block and the limitations block. No t-test, p, bootstrap bound, verdict sentence or expected-result text.
   supported / not supported
-              the fixed sentence, then blocks 1 to 5, 6, 7, 8 and 9 of section 4 in that order.
+              the fixed sentence, then blocks 1 to 5, 6, 7, 8 and 9 of section 4 in that order; then the further analyses and the
+              interpretation, or, if their computation or formatting raised an Exception (K1 (a), 2026-12-23), one notice in place of both.
+Every outcome but the invalid one begins with the line that says it is the run's own report, written before the post-run
+recomputation. A crash or an interruption (codes CRASH_… and INTERRUPT) prints "the run stopped at" instead of "the check failed".
 Blocks 6 (H3) and 7 (H2) are built from `data.h3` and `data.h2` (`h3_block`, `h2_block`) unless lines are given through the
 `h3_lines` / `h2_lines` arguments. For a valid verdict and for outcome 2 with at least one eligible world a missing H3 or H2 result
 raises ValueError (explicit lines, even empty ones, count as given); an invalid run needs neither. The
@@ -30,7 +33,7 @@ from fractions import Fraction
 from audit.v06.confirm import t2 as T2
 from audit.v06.confirm.verdict import INVALID, NOT_ENOUGH, NOT_SUPPORTED, SUPPORTED
 
-__all__ = ["DEGENERATE_NOTE", "F6_WITHHELD_NOTICE", "H2_IDENTITY_TEXT", "H3_MANDATORY_TEXT", "H3_NO_INFERENCE_TEXT", "K0_NOTE", "NOT_EVALUATED", "T2_S_PROBABILITY_NOTE",
+__all__ = ["DEGENERATE_NOTE", "F6_WITHHELD_NOTICE", "FIRST_LINE", "FURTHER_WITHHELD_NOTICE", "LEVELS_NOTE", "H2_IDENTITY_TEXT", "H3_MANDATORY_TEXT", "H3_NO_INFERENCE_TEXT", "K0_NOTE", "NOT_EVALUATED", "T2_S_PROBABILITY_NOTE",
            "ReportData", "contested_block", "further_lines", "interpretation_lines", "fmt_auc", "fmt_count", "fmt_p", "fmt_rate", "fmt_summary", "fmt_t", "h2_block", "h3_block", "lines",
            "p_clause", "subset_zero_variance_line", "zero_variance_line"]
 
@@ -54,31 +57,38 @@ EXPECTED_TEXT = (
     "of the learned system's final scores. It would not answer the second part, the main forward-looking scientific claim: "
     "whether learned source-specific reliability degrees carry accuracy information beyond the architecture and structural "
     "reporting opportunities. v0.6 cannot test that claim confirmatorily; H3 is descriptive following the K0 diagnosis in "
-    "plasmode run 3 and will be reported descriptively regardless of H1's result.",
+    "plasmode run 3, regardless of H1's result.",
     "H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not supported (H0 is not rejected), this would "
-    "be a meaningful finding against the expected ordinal discrimination of the present system and would warrant reassessment of "
-    "the current ordinal-validity expectation. Non-rejection alone, however, does not establish that ordinal validity is absent.",
+    "be a finding against the expected ordinal discrimination at the size the design was planned for (a "
+    "macro-AUC of 0.556) and would warrant reassessment of the current ordinal-validity expectation. It would not exclude a smaller "
+    "discrimination, and non-rejection alone does not establish that ordinal validity is absent.",
     "The expectation concerning H1 reflects information already known from v0.5 and the present architecture. It does not "
     "constitute knowledge of the v0.6 result or justify subsequent design adaptation.",
 )
 
 INVALID_SENTENCE = "No verdict: the prespecified validity check ⟨code⟩ failed at ⟨stage⟩."
+STOPPED_SENTENCE = "No verdict: the run stopped at ⟨stage⟩ (⟨code⟩)."  # a crash or an interruption: no check failed
+FIRST_LINE = ("This is the run's own report, written before the post-run recomputation of §6.1. The final report is that of §8 step "
+              "14.")
 NOT_ENOUGH_SENTENCE = "Not enough eligible worlds: ⟨n_e⟩ of ⟨M⟩ attempts were eligible, ⟨N⟩ required; no verdict on H1."
 CONDITIONAL_SENTENCE = ("Descriptive estimates are conditional on the eligible worlds obtained within the prespecified "
                         "generation-attempt limit.")
 SUPPORTED_SENTENCE = (
     "H1 is supported: the equal-weight macro-AUC of the learned system's final scores exceeds the chance reference 0.50 (mean "
     "⟨a⟩ over ⟨N⟩ eligible worlds; one-sided one-sample t-test, t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩, α = 0.05; one-sided 95% bootstrap "
-    "lower bound ⟨b⟩). Within the OC/OR/D components the system scores showed ordinal discrimination between reference-correct "
-    "and reference-incorrect claims. This does not show that the discrimination comes from the learned source degrees."
+    "lower bound ⟨b⟩). On average over the components, folds and worlds, each with equal weight, the system scores ordered "
+    "reference-correct above reference-incorrect claims of the same component more often than the reverse. This does not show that "
+    "the discrimination comes from the learned source degrees."
 )
 NOT_SUPPORTED_SENTENCE = (
     "H1 is not supported: mean ⟨a⟩ over ⟨N⟩ eligible worlds; t(⟨N−1⟩) = ⟨t⟩, p = ⟨p⟩; bootstrap lower bound ⟨b⟩. This is a "
-    "meaningful finding against the expected ordinal discrimination of the present system and calls for reassessing the current "
-    "ordinal-validity expectation; non-rejection alone does not show that ordinal discrimination is absent."
+    "finding against the expected ordinal discrimination at the size the design was planned for (a macro-AUC of 0.556) and calls "
+    "for reassessing the current ordinal-validity expectation. A smaller discrimination is not excluded, and non-rejection alone "
+    "does not show that ordinal discrimination is absent."
 )
 SCOPE_HEADING_PARTIAL = "**Prespecified H1 scope (not evaluated in this run)**"
 COMPONENT_NOTE = "H1 does not require each component to exceed 0.50."
+COMPONENT_LOW_SENTENCE = "The mean AUC of ⟨components⟩ is at or below 0.50."
 MIRROR_TEXT = (
     "The component-wise reversal identity was verified: the reversed-score macro-AUC equals 1 − a, and the corresponding "
     "one-sample t-statistic equals −t. The reversal is an implementation-correctness check, not a separate inferential "
@@ -95,7 +105,11 @@ HB_TEXT = (
 )
 LIMITATIONS_TEXT = (
     "These results come from synthetic worlds generated by code written by the same model family that designed and coded the "
-    "system. The decoder was given the true rules. They say nothing about natural-language input or about calibration.",
+    "system. The decoder was given the true rules. The class evidence, on which OC and part of D rest, starts from the generator's "
+    "true class prototypes and uses its true noise level; it is not learned from the sources. The results say nothing about "
+    "natural-language input or about calibration.",
+    "The 5% level of the H1 test is nominal. It assumes that the t distribution describes the mean of 30 world values, and no "
+    "study shows this for the system's own scores; the plasmode's boundary rate (0.0555 at N = 30) comes from synthetic scores.",
     "The estimator's conflict handling, like the decoder's, is supplied with the true rules. Neither H1 nor H3 identifies the "
     "contribution of rule-mediated conflict relative to direct disagreement in estimating source degrees. There is one world "
     "generator (D4); the worlds and the system come from one model family. Unseen sources are not tested (D3), and no "
@@ -138,6 +152,13 @@ H2_IDENTITY_TEXT = ("ΔH2 = ΔH3 + ΔHeterogeneity on the same worlds (an identi
                     "pure architectural effect.")
 H2_MEANING_TEXT = ("ΔHeterogeneity is the contribution of degree heterogeneity under random within-pair assignment and max "
                    "aggregation.")
+LEVELS_NOTE = ("Arm E gives every source the same degree, so its AUC_OR is 0.50 by construction; arm S permutes the learned degrees "
+               "within matched pairs. Their levels are printed so that the level of L is not read alone.")
+# The notice of section 4 (K1 (a)): printed in place of the further descriptive analyses and of the interpretation when either failed.
+FURTHER_WITHHELD_NOTICE = (
+    "The further descriptive analyses (§3.3) and the interpretation section are withheld: their computation ended with an error "
+    "(⟨exception type⟩). The H1 verdict and blocks 1 to 9 do not depend on them and stand."
+)
 # The line after the printed probability of T-2-S (section 3.3, item 2; author, 2026-12-22).
 T2_S_PROBABILITY_NOTE = ("This probability is a descriptive summary, not a randomization test: it treats each world's corrected share as "
                          "exact, and the correction counts the observed assignment as a success in every world.")
@@ -230,6 +251,8 @@ class ReportData:
     h2: object = None  # a confirm.h2.H2Result
     f6_ok: bool | None = None  # False: the H3 estimator check failed, the H3 block is not published
     further: object = None  # a confirm.further.Further (phase 2b: E_min/E_max, masks, contested atoms, >= 5/>= 5, T-2, structure)
+    arm_levels: dict | None = None  # {"E": {level: Summary}, "S": the same or None}: the head of block 7
+    further_error: str | None = None  # the type of the error that withheld the further analyses (set by `lines` if formatting raised one)
 
 
 def _render(template: str, **values) -> str:
@@ -247,6 +270,16 @@ def _components(data: ReportData, n: int) -> list:
            "folds' component AUCs):"]
     out += [f"{g}: {fmt_summary(data.component_summaries[g])}" for g in ("OC", "OR", "D")]
     return out + [COMPONENT_NOTE]
+
+
+def _low_components(data: ReportData) -> list:
+    """The line under block 3 (outcomes 3 and 4): the components whose mean is at or below 0.50, compared exactly; nothing if none is."""
+    summaries = data.component_summaries or {}
+    low = [g for g in ("OC", "OR", "D") if g in summaries and summaries[g].mean <= Fraction(1, 2)]
+    if not low:
+        return []
+    names = low[0] if len(low) == 1 else ", ".join(low[:-1]) + " and " + low[-1]
+    return [_render(COMPONENT_LOW_SENTENCE, components=names)]
 
 
 LEVEL_NAMES = (("macro", "world value (macro-AUC)"), ("OC", "OC"), ("OR", "OR"), ("D", "D"))
@@ -277,8 +310,21 @@ def h3_block(data: ReportData) -> list:
     return out
 
 
+def _level_lines(data: ReportData, withheld: bool, n: int) -> list:
+    """The head of block 7: the five-number summaries of M_w and of the component AUCs of the arms E and S (only E if F6 failed) and the
+    fixed sentences. Without them the block would let the level of L be read alone, so a missing level is an error."""
+    levels = data.arm_levels
+    if levels is None or levels.get("E") is None or (not withheld and levels.get("S") is None):
+        raise ValueError("block 7 lacks the levels of the arms E and S")
+    arms = ("E",) if withheld else ("E", "S")
+    out = [f"Levels of the {'arm E' if withheld else 'arms E and S'} over {n} eligible worlds:"]
+    for arm in arms:
+        out += [f"{arm}, {name}: {fmt_summary(levels[arm][key])}" for key, name in LEVEL_NAMES]
+    return out + [LEVELS_NOTE]
+
+
 def h2_block(data: ReportData) -> list:
-    """Block 7 of section 4: H2 (descriptive). Full: the identity sentence, the identity of the means, the world-level mean, SD,
+    """Block 7 of section 4: H2 (descriptive). It begins with the levels of the arms E and S (`_level_lines`). Full: the identity sentence, the identity of the means, the world-level mean, SD,
     median and Q1–Q3 of ΔH2, ΔH3 and ΔHeterogeneity (and of the three components), and exactly two bootstrap intervals, the
     world-level ΔH2 and ΔHeterogeneity (Q2 (a); none per component, none for ΔH3, none in the partial sample, Q3 (a)). If F6
     failed (Q1 (a)): ΔH2 with its summaries and its interval only (the withheld notice stands once, in block 6, in place of the H3
@@ -292,6 +338,8 @@ def h2_block(data: ReportData) -> list:
     if "H2" not in h2.summaries["macro"]:
         raise ValueError("block 7 lacks ΔH2")
     out = ["H2, descriptive"]
+    if h2.n:
+        out += _level_lines(data, withheld, h2.n)
     if not withheld:  # with F6 failed the notice stands once, in block 6; no identity sentence here
         out += [H2_IDENTITY_TEXT, H2_MEANING_TEXT]
     if h2.n == 0:
@@ -351,9 +399,9 @@ def contested_block(data: ReportData) -> list:
     for t in ("D|OC", "D|OR"):
         out.append(f"{t}: number of evaluable worlds {res.n_evaluable[t]}; "
                    + ("not computable (no evaluable world)" if not res.n_evaluable[t] else fmt_summary(res.summaries[t])))
-        out.append(f"{t}: eligible contested atoms per world (four folds pooled): "
+        out.append(f"{t}: eligible contested atom-passes per world (four folds pooled): "
                    + ", ".join(str(w.n_atoms[t]) for w in res.worlds))
-    out.append("Contested atoms with no correct side (not eligible, left out of every denominator), per world: "
+    out.append("Contested atom-passes with no correct side (not eligible, left out of every denominator), per world: "
                + ", ".join(str(w.n_inconsistent) for w in res.worlds))
     return out
 
@@ -425,7 +473,7 @@ def interpretation_lines(data: ReportData) -> list:
     """The "Interpretation" section (outcomes 3 and 4): the H1 × T-2 reading table verbatim with the applicable row marked, or the
     sentence that says why no row applies (or that no prespecified row covers the observed combination)."""
     t2 = data.further.t2
-    out = [INTERPRETATION_HEADING, T2.READING_FIXED_SENTENCE, "| H1 | T-2 | Reading |", "|---|---|---|"]
+    out = [INTERPRETATION_HEADING, T2.READING_FIXED_SENTENCE, "| H1 | T-2-L (in-sample) | Reading |", "|---|---|---|"]
     verdict = T2.reading(data.h1, t2.decision)
     marked = verdict[1] if verdict[0] == "row" else None
     for index, (h1, t2_, reading) in enumerate(T2.READING_ROWS):
@@ -449,6 +497,9 @@ def _structure_lines(data: ReportData) -> list:
         for g in ("OC", "OR", "D"):
             out.append(f"{g}: claims {_five_text(agg['n_claims'][g])}; source-independent claims "
                        f"{_five_text(agg['n_source_independent'][g])}; training-closure overlap {_five_text(agg['closure_overlap'][g])}")
+        for name, key in (("D by deriving rule (a claim derived by several rules counts under each)", "d_by_rule"),
+                          ("D by polarity", "d_by_polarity")):
+            out.append(f"{name}: " + ("; ".join(f"{k} {_five_text(v)}" for k, v in agg.get(key, {}).items()) or "no claim"))
         out.append("Contested atoms: " + ", ".join(f"{t} {_five_text(agg['contested_atoms'][t])}" for t in ("D|OC", "D|OR")))
         out.append("R4 ground instances: " + _five_text(agg.get("r4_instances", {})))
     cw = st["correct_wrong"]
@@ -529,6 +580,7 @@ def _verdict_lines(outcome: str, data: ReportData, h3_lines, h2_lines) -> list:
     out.append(zero_variance_line(h1.degenerate))
     out += ["", "H1 scope", *SCOPE_TEXT, "", "Expected result", *EXPECTED_TEXT, "", "Component AUCs"]
     out += _components(data, h1.n)
+    out += _low_components(data)
     out += ["", "Mirror identity", MIRROR_TEXT]
     if data.discordant:
         out += ["", "Bootstrap discordance", DISCORDANCE_TEXT]
@@ -571,7 +623,8 @@ def _invalid_lines(data: ReportData) -> list:
     attempt = None if failure is None else failure.attempt
     fold = None if failure is None else failure.fold
     na = "not applicable"
-    out = [_render(INVALID_SENTENCE, code=code, stage=stage)]
+    stopped = code.startswith("CRASH_") or code == "INTERRUPT"
+    out = [_render(STOPPED_SENTENCE if stopped else INVALID_SENTENCE, code=code, stage=stage)]
     out.append(f"Failed check: {code}; stage: {stage}; attempt: {na if attempt is None else attempt}; "
                f"fold: {na if fold is None else fold}.")
     c = data.counters or {}
@@ -584,6 +637,21 @@ def _invalid_lines(data: ReportData) -> list:
         out.append(f"Eligibility of attempt {attempt}: {NOT_EVALUATED}.")  # its F1-F4 failed before any label was read
     out.append("Run-validity status: invalid.")
     return out
+
+
+def _tail(data: ReportData, outcome: str) -> list:
+    """`further_lines`, or the one notice in its place if the further analyses were not computed or cannot be formatted (K1 (a); an
+    Exception only, never a BaseException). The type of a formatting error is recorded in `data.further_error`."""
+    if data.further is None or outcome not in (SUPPORTED, NOT_SUPPORTED):
+        return []
+    error = data.further_error or getattr(data.further, "error", None)
+    if error is None:
+        try:
+            return further_lines(data, outcome)
+        except Exception as exc:  # noqa: BLE001  the section is withheld, the verdict stands
+            error = type(exc).__name__
+    data.further_error = error
+    return [_render(FURTHER_WITHHELD_NOTICE, **{"exception type": error})]
 
 
 def lines(outcome: str, data: ReportData, h3_lines=None, h2_lines=None, contested_lines=None, further_lines_=None) -> list:
@@ -605,7 +673,7 @@ def lines(outcome: str, data: ReportData, h3_lines=None, h2_lines=None, conteste
     if h2_lines is None:
         h2_lines = h2_block(data)
     if contested_lines is None:
-        contested_lines = contested_block(data)
+        contested_lines = contested_block(data) if outcome == NOT_ENOUGH else []
     if outcome == INVALID:
         return _invalid_lines(data)
     if outcome == NOT_ENOUGH:
@@ -614,5 +682,5 @@ def lines(outcome: str, data: ReportData, h3_lines=None, h2_lines=None, conteste
         out = _verdict_lines(outcome, data, h3_lines, h2_lines)
     else:
         raise ValueError("unknown outcome")
-    tail = further_lines(data, outcome) if further_lines_ is None else list(further_lines_)
-    return out + (["", *tail] if tail else [])
+    tail = _tail(data, outcome) if further_lines_ is None else list(further_lines_)
+    return [FIRST_LINE, "", *out] + (["", *tail] if tail else [])

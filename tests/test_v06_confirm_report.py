@@ -194,7 +194,7 @@ class FixedTextTests(unittest.TestCase):
         self.assertEqual(len(R.EXPECTED_TEXT), 3)
 
     def test_the_paragraphs_come_in_the_order_of_the_prereg(self):
-        for paragraphs, count in ((R.SCOPE_TEXT, 5), (R.EXPECTED_TEXT, 3), (R.LIMITATIONS_TEXT, 2)):
+        for paragraphs, count in ((R.SCOPE_TEXT, 5), (R.EXPECTED_TEXT, 3), (R.LIMITATIONS_TEXT, 3)):
             positions = [PREREG_N.find(norm(paragraph)) for paragraph in paragraphs]
             self.assertEqual(len(positions), count)
             self.assertNotIn(-1, positions)
@@ -215,7 +215,7 @@ class FixedTextTests(unittest.TestCase):
         self.assertIn(norm(R.HB_TEXT), PREREG_N)
         for paragraph in R.LIMITATIONS_TEXT:
             self.assertIn(norm(paragraph), PREREG_N)
-        self.assertEqual(len(R.LIMITATIONS_TEXT), 2)
+        self.assertEqual(len(R.LIMITATIONS_TEXT), 3)
 
     def test_the_prereg_has_only_these_four_outcome_sentences(self):
         self.assertEqual(len(re.findall(r'"H1 is (?:not )?supported:', PREREG_N)), 2)
@@ -267,14 +267,14 @@ class ReportTests(unittest.TestCase):
         p_text = R.fmt_p(res.h1.p)
         expected = expected_sentence(prereg_sentence("H1 is supported:"), a="0.792", N=4, t="12.12", p="p = " + p_text,
                                      b=R.fmt_auc(res.lower_bound), **{"N−1": 3})
-        self.assertEqual(lines[0], expected)
-        self.assertIn("mean 0.792 over 4 eligible worlds", lines[0])
-        self.assertIn("t(3) = 12.12", lines[0])
+        self.assertEqual(lines[:3], [R.FIRST_LINE, "", expected])
+        self.assertIn("mean 0.792 over 4 eligible worlds", lines[2])
+        self.assertIn("t(3) = 12.12", lines[2])
         # p from the closed form of the Student distribution with 3 degrees of freedom
         u = math.sqrt(147.0) / math.sqrt(3.0)
         p = 0.5 - (u / (1 + u * u) + math.atan(u)) / math.pi
         self.assertEqual(p_text, f"{p:.4f}")
-        self.assertEqual(lines[1], "Zero-variance case: did not occur.")  # directly after the verdict sentence
+        self.assertEqual(lines[3], "Zero-variance case: did not occur.")  # directly after the verdict sentence
         text = "\n".join(lines)
         for block in R.SCOPE_TEXT + R.EXPECTED_TEXT + R.LIMITATIONS_TEXT + (R.MIRROR_TEXT, R.HB_TEXT, R.COMPONENT_NOTE):
             self.assertIn(block, lines)
@@ -286,7 +286,7 @@ class ReportTests(unittest.TestCase):
         order = [R.SCOPE_TEXT[0], R.EXPECTED_TEXT[0], R.COMPONENT_NOTE, R.MIRROR_TEXT, R.DISCORDANCE_TEXT, R.HB_TEXT, R.LIMITATIONS_TEXT[0]]
         positions = [lines.index(x) for x in order]
         self.assertEqual(positions, sorted(positions))
-        self.assertTrue(lines[0].startswith("H1 is not supported:"))
+        self.assertTrue(lines[2].startswith("H1 is not supported:"))
 
     def test_the_later_phase_hooks_print_nothing_unless_filled(self):
         res = analyze(make_attempts(SUPPORTED_WORLDS), SEED)
@@ -300,17 +300,17 @@ class ReportTests(unittest.TestCase):
 
     def test_the_not_supported_report_and_the_degenerate_sentence(self):
         res, lines = self.report(NOT_SUPPORTED_WORLDS)
-        self.assertEqual(lines[0], expected_sentence(prereg_sentence("H1 is not supported:"), a="0.500", N=4, t="0.00", p="p = 0.5000",
+        self.assertEqual(lines[2], expected_sentence(prereg_sentence("H1 is not supported:"), a="0.500", N=4, t="0.00", p="p = 0.5000",
                                                      b=R.fmt_auc(res.lower_bound), **{"N−1": 3}))
         res, lines = self.report([[(O, T, T)] * 4] * 4)
-        self.assertEqual(lines[0], expected_sentence(prereg_sentence("H1 is supported:"), a="0.833", N=4,
+        self.assertEqual(lines[2], expected_sentence(prereg_sentence("H1 is supported:"), a="0.833", N=4,
                                                      t="+∞ (all 4 world values equal)", p="p < 0.0001", b="0.833", **{"N−1": 3}))
-        self.assertEqual(lines[1], "Zero-variance case: occurred (all world values equal); the convention of §3.2 was applied.")
+        self.assertEqual(lines[3], "Zero-variance case: occurred (all world values equal); the convention of §3.2 was applied.")
         _, lines = self.report([[(H, H, H)] * 4] * 4)  # t = 0 at the reference: the convention, p = 0.5
-        self.assertEqual(lines[0], expected_sentence(prereg_sentence("H1 is not supported:"), a="0.500", N=4,
+        self.assertEqual(lines[2], expected_sentence(prereg_sentence("H1 is not supported:"), a="0.500", N=4,
                                                      t="0.00 (zero-variance convention)", p="p = 0.5000", b="0.500", **{"N−1": 3}))
         _, lines = self.report([[(Fr(0), Q, Q)] * 4] * 4)
-        self.assertIn("t(3) = −∞ (all 4 world values equal), p = 1.0000;", lines[0])
+        self.assertIn("t(3) = −∞ (all 4 world values equal), p = 1.0000;", lines[2])
 
     def test_the_discordance_block_appears_only_when_it_occurs_in_either_direction(self):
         _, lines = self.report(DISCORDANT_WORLDS)
@@ -324,12 +324,12 @@ class ReportTests(unittest.TestCase):
     def test_the_partial_sample_report(self):
         res, lines = self.report(SUPPORTED_WORLDS[:3], n_required=4)
         text = "\n".join(lines)
-        self.assertEqual(lines[0], expected_sentence(prereg_sentence("Not enough eligible worlds:"), n_e=3, M=64, N=4))
+        self.assertEqual(lines[:3], [R.FIRST_LINE, "", expected_sentence(prereg_sentence("Not enough eligible worlds:"), n_e=3, M=64, N=4)])
         self.assertIn(R.CONDITIONAL_SENTENCE, lines)
         self.assertIn(R.SCOPE_HEADING_PARTIAL, lines)
         self.assertLess(lines.index(R.SCOPE_HEADING_PARTIAL), lines.index(R.SCOPE_TEXT[0]))
         self.assertIn(R.HB_TEXT, lines)
-        self.assertEqual(lines.count(R.LIMITATIONS_TEXT[1]), 1)
+        self.assertEqual(lines.count(R.LIMITATIONS_TEXT[2]), 1)
         self.assertIn("Attempts: 64 of at most 64; eligible: 3; eligibility rate: 0.0469.", lines)
         self.assertIn("Rejection reasons: generation failures 61; validity rejections 0; ineligible worlds 0.", lines)
         # OC values 1, 1, 3/4: mean 11/12, SD 0.1443, median 1, hinges 7/8 and 1; OR and D are 3/4 in every world
@@ -342,7 +342,7 @@ class ReportTests(unittest.TestCase):
 
     def test_the_partial_report_with_zero_worlds(self):
         _, lines = self.report([], n_required=4)
-        self.assertEqual(lines[0], "Not enough eligible worlds: 0 of 64 attempts were eligible, 4 required; no verdict on H1.")
+        self.assertEqual(lines[:3], [R.FIRST_LINE, "", "Not enough eligible worlds: 0 of 64 attempts were eligible, 4 required; no verdict on H1."])
         self.assertIn("Component AUCs: not computable (no eligible world).", lines)
         self.assertIn("Mirror identity: not evaluable (no eligible world).", lines)
         self.assertNotIn("Mirror identity (AUCs only; no t-statistic): verified.", lines)
@@ -430,10 +430,57 @@ class ReportTests(unittest.TestCase):
             30, 29, Fr(61, 100), Fr(1, 400), 3.456, 0.00123, 1.699, True, False), lower_bound=Fr(571, 1000),
             component_summaries=sums, mirror_status="PASS")
         lines = R.lines(VD.SUPPORTED, data, h3_lines=(), h2_lines=(), further_lines_=())  # a hand-built ReportData has no phase-2 result
-        self.assertEqual(lines[0], expected_sentence(prereg_sentence("H1 is supported:"), a="0.610", N=30, t="3.46", p="p = 0.0012",
+        self.assertEqual(lines[2], expected_sentence(prereg_sentence("H1 is supported:"), a="0.610", N=30, t="3.46", p="p = 0.0012",
                                                      b="0.571", **{"N−1": 29}))
         self.assertIn("OC: mean 0.700, SD 0.000, median 0.700, Q1 0.700, Q3 0.700", lines)
         self.assertIn("Zero-variance case: did not occur.", lines)
+
+
+class RepairTextTests(unittest.TestCase):
+    """The repairs after the final blind review (2026-12-23): the first line, the stop sentence and the line under block 3."""
+
+    def report(self, worlds, **kw):
+        res = analyze(make_attempts(worlds, **kw), SEED)
+        return R.lines(res.outcome, P.report_data(res), h3_lines=(), h2_lines=(), further_lines_=())
+
+    def test_the_first_line_of_outcomes_2_to_4_is_the_prereg_sentence_and_an_invalid_report_has_none(self):
+        self.assertIn(f'"{R.FIRST_LINE}"', PREREG_N)
+        for worlds, kw in ((SUPPORTED_WORLDS, {}), (NOT_SUPPORTED_WORLDS, {}), (SUPPORTED_WORLDS[:3], {"n_required": 4})):
+            lines = self.report(worlds, **kw)
+            self.assertEqual(lines[:2], [R.FIRST_LINE, ""])
+            self.assertEqual(lines.count(R.FIRST_LINE), 1)
+        res = analyze(make_attempts(SUPPORTED_WORLDS), SEED, Failure("F3", "attempt 2", 2, 1))
+        self.assertNotIn(R.FIRST_LINE, R.lines(res.outcome, P.report_data(res)))
+
+    def test_a_crash_or_an_interruption_stopped_the_run_and_no_check_failed(self):
+        self.assertEqual(R.STOPPED_SENTENCE, prereg_sentence("No verdict: the run stopped at"))
+        for code in ("CRASH_ValueError", "CRASH_RunLogError", "INTERRUPT"):
+            res = analyze(None, SEED, Failure(code, "execution"))
+            lines = R.lines(res.outcome, P.report_data(res))
+            self.assertEqual(lines[0], f"No verdict: the run stopped at execution ({code}).")
+            self.assertNotIn("validity check", " ".join(lines))
+        for code in ("F3", "CHAIN_SALT_FILE", "PRERUN_OSError", "SCORE_INVARIANT", "PYTHON_PATH"):  # a check, or a failed pre-run check
+            res = analyze(None, SEED, Failure(code, "somewhere"))
+            self.assertEqual(R.lines(res.outcome, P.report_data(res))[0],
+                             f"No verdict: the prespecified validity check {code} failed at somewhere.")
+
+    def test_the_line_under_block_3_names_the_components_at_or_below_one_half(self):
+        self.assertIn('"' + R.COMPONENT_LOW_SENTENCE + '"', PREREG_N)
+        data = R.ReportData(n_attempts=30, n_eligible=30, h1=H1Result(30, 29, Fr(61, 100), Fr(1, 400), 3.456, 0.00123, 1.699, True, False),
+                            lower_bound=Fr(571, 1000), mirror_status="PASS")
+        cases = [(("0.7", "0.6", "0.51"), None), (("0.5", "0.6", "0.7"), "OC"), (("0.6", "0.4", "0.5"), "OR and D"),
+                 (("0.1", "0.2", "0.3"), "OC, OR and D"), (("0.6", "1/2 + 1e-30", "0.6"), None)]
+        for values, names in cases:
+            means = [Fr(1, 2) + Fr(1, 10 ** 30) if "+" in v else Fr(v) for v in values]  # compared exactly, not as printed
+            data.component_summaries = {g: summarize([m] * 30) for g, m in zip(("OC", "OR", "D"), means)}
+            for outcome in (VD.SUPPORTED, VD.NOT_SUPPORTED):
+                lines = R.lines(outcome, data, h3_lines=(), h2_lines=(), further_lines_=())
+                after = lines[lines.index(R.COMPONENT_NOTE) + 1]
+                self.assertEqual(after, "" if names is None else f"The mean AUC of {names} is at or below 0.50.", values)
+
+    def test_the_line_under_block_3_is_not_printed_in_the_partial_sample(self):
+        lines = self.report([[(Fr(0), Q, Q)] * 4] * 3, n_required=4)
+        self.assertNotIn("is at or below 0.50", " ".join(lines))
 
 
 class SummaryLineTests(unittest.TestCase):

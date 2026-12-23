@@ -34,6 +34,7 @@ from tesaron.enums import Channel
 __all__ = ["ALLOWED_KEYS", "aggregate", "correct_wrong_summary", "selection_effects", "world_report"]
 
 R4_ID = "R4"
+ZERO_KEYED = ("d_by_rule", "d_by_polarity")  # a rule or a polarity that does not occur in a fold counts as 0 there (PREREG 3.3)
 ALLOWED_KEYS = frozenset({
     "world", "folds", "n_claims", "n_universe", "n_source_independent", "d_by_rule", "d_by_polarity", "tie_histogram", "r4_instances",
     "r4_full", "reports_per_source", "min", "median", "max", "closure_overlap", "wall_excluded", "class_atoms", "relation_atoms",
@@ -140,7 +141,8 @@ def world_report(record, fold_h3s=None) -> dict:
 
 # ----------------------------------------------------------------------------------------------- after the run (aggregate)
 def aggregate(world_reports) -> dict:
-    """The per-world counts pooled over worlds: for each scalar count of a fold, the min, median and max over the world-folds."""
+    """The per-world counts pooled over worlds: for each scalar count of a fold, the min, median and max over the world-folds. D's composition
+    by deriving rule and by polarity is pooled over all world-folds: a key that does not occur in a fold counts as 0 there."""
     folds = [f for r in world_reports for f in r["folds"].values()]
 
     def pool(records):
@@ -151,7 +153,12 @@ def aggregate(world_reports) -> dict:
             return {}
         return _five(records)
 
-    return pool(folds) if folds else {}
+    if not folds:
+        return {}
+    out = pool(folds)
+    for name in ZERO_KEYED:
+        out[name] = {k: _five([f[name].get(k, 0) for f in folds]) for k in sorted({k for f in folds for k in f[name]})}
+    return out
 
 
 def correct_wrong_summary(worlds_cells) -> dict:

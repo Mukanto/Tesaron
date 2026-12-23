@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -287,22 +288,62 @@ class ProductionConstantTests(LockCase):
         self.assertEqual(len(head), 40)
 
 
+def seal(cert: dict) -> dict:
+    """The certificate with `body_sha256` of its body (Truth_Gate's own function), as the tool writes it."""
+    cert["body_sha256"] = LOCK.truth_gate_body_sha256(cert["body"])
+    return cert
+
+
+H1_STUDY = ROOT / "audit" / "v06" / "gate" / "h1_study.py"
+H1_NAME = "H1: the equal-weight mean of the component AUCs of the L arm exceeds 0.50 over the 30 development worlds"  # the name in that file
+
+
 class CertificateFieldTests(unittest.TestCase):
     def good(self) -> dict:
-        return {"body": {"m_comparisons": 5, "alpha_per_bound": 0.005, "tool_version": "0.5.1",
-                         "study": {"budget": {"samples": 100, "base_seed": 20261105}, "targets": {"power": 0.80, "size": 0.05}}}}
+        return seal({"body": {"m_comparisons": 5, "alpha_per_bound": 0.005, "tool_version": "0.5.1", "mode": "full",
+                              "study": {"name": H1_NAME, "module_sha256": hashlib.sha256(H1_STUDY.read_bytes()).hexdigest(),
+                                        "budget": {"samples": 100, "base_seed": 20261105}, "targets": {"power": 0.80, "size": 0.05}}}})
 
     def test_a_good_certificate_has_no_problem(self):
         self.assertEqual(LOCK.check_certificate_fields(self.good()), [])
 
     def test_the_certificate_of_v05_has_the_checked_fields_in_the_checked_places(self):
         cert = json.loads(V05_CERT.read_text(encoding="utf-8"))  # a real Truth_Gate 0.5.1 certificate: the paths and values are the same
-        self.assertEqual(LOCK.check_certificate_fields(cert), [])
+        problems = LOCK.check_certificate_fields(cert)  # 2026-12-23: it is the certificate of another study: the two study fields, and only they
+        self.assertEqual([p.split(" is ")[0] for p in problems], ["study.name", "study.module_sha256"], problems)
+
+    def test_the_study_name_and_the_hash_of_the_study_file_are_checked(self):
+        for key, value in (("name", H1_NAME + " "), ("module_sha256", "0" * 64)):
+            cert = self.good()
+            cert["body"]["study"][key] = value
+            problems = LOCK.check_certificate_fields(seal(cert))
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn(f"study.{key}", problems[0])
+            del cert["body"]["study"][key]
+            self.assertEqual(LOCK.check_certificate_fields(seal(cert)), [f"study.{key} is missing"])
+        with tempfile.TemporaryDirectory() as tmp:  # another study file: its name and its bytes are asked for
+            other = Path(tmp) / "study.py"
+            other.write_bytes(b'S = Study(name="another")\n')
+            cert = self.good()
+            self.assertEqual(len(LOCK.check_certificate_fields(cert, other)), 2)
+            cert["body"]["study"].update(name="another", module_sha256=hashlib.sha256(other.read_bytes()).hexdigest())
+            self.assertEqual(LOCK.check_certificate_fields(seal(cert), other), [])
+            self.assertEqual(len(LOCK.check_certificate_fields(cert, Path(tmp) / "none.py")), 1)
+
+    def test_a_body_edited_after_the_tool_wrote_it_is_refused(self):
+        cert = self.good()
+        cert["body"]["verdict"] = "FALSIFIABLE"  # any change of the body, also of a field that is not itself checked
+        self.assertEqual(LOCK.check_certificate_fields(cert), ["body_sha256 differs from the hash of the body"])
+        del cert["body_sha256"]
+        self.assertEqual(LOCK.check_certificate_fields(cert), ["body_sha256 is missing"])
+        cert = self.good()
+        with mock.patch.object(LOCK, "truth_gate_body_sha256", None):  # fail closed
+            self.assertEqual(len(LOCK.check_certificate_fields(cert)), 1)
 
     def test_each_field_alone_wrong_is_a_problem_of_its_own(self):
         wrong = {("body", "m_comparisons"): 4, ("body", "alpha_per_bound"): 0.025, ("body", "study", "budget", "samples"): 99,
                  ("body", "study", "budget", "base_seed"): 20261104, ("body", "study", "targets", "power"): 0.79, ("body", "study", "targets", "size"): 0.06,
-                 ("body", "tool_version"): "0.5.2"}
+                 ("body", "tool_version"): "0.5.2", ("body", "mode"): "quick"}
         self.assertEqual(set(wrong), {path for path, _ in LOCK.CERT_EXPECTED})
         for path, value in wrong.items():
             cert = self.good()
@@ -310,7 +351,7 @@ class CertificateFieldTests(unittest.TestCase):
             for key in path[:-1]:
                 node = node[key]
             node[path[-1]] = value
-            problems = LOCK.check_certificate_fields(cert)
+            problems = LOCK.check_certificate_fields(seal(cert))
             self.assertEqual(len(problems), 1, (path, problems))
             self.assertIn(path[-1], problems[0])
 
@@ -321,7 +362,7 @@ class CertificateFieldTests(unittest.TestCase):
             for key in path[:-1]:
                 node = node[key]
             del node[path[-1]]
-            self.assertEqual(len(LOCK.check_certificate_fields(cert)), 1, path)
+            self.assertEqual(len(LOCK.check_certificate_fields(seal(cert))), 1, path)
             for other in (str(want), True, None, [want]):
                 if type(other) is type(want) and other == want:
                     continue  # the string field's own value
@@ -330,17 +371,17 @@ class CertificateFieldTests(unittest.TestCase):
                 for key in path[:-1]:
                     node = node[key]
                 node[path[-1]] = other
-                self.assertEqual(len(LOCK.check_certificate_fields(cert)), 1, (path, other))
+                self.assertEqual(len(LOCK.check_certificate_fields(seal(cert))), 1, (path, other))
         self.assertTrue(LOCK.check_certificate_fields({}))
         self.assertTrue(LOCK.check_certificate_fields({"body": []}))
 
     def test_a_float_for_an_integer_field_and_an_integer_for_a_float_field_are_refused(self):
         cert = self.good()
         cert["body"]["m_comparisons"] = 5.0
-        self.assertEqual(len(LOCK.check_certificate_fields(cert)), 1)
+        self.assertEqual(len(LOCK.check_certificate_fields(seal(cert))), 1)
         cert = self.good()
         cert["body"]["study"]["targets"]["power"] = 1
-        self.assertEqual(len(LOCK.check_certificate_fields(cert)), 1)
+        self.assertEqual(len(LOCK.check_certificate_fields(seal(cert))), 1)
 
 
 class GateToolFieldTests(LockCase):

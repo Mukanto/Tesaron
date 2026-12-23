@@ -30,6 +30,8 @@ import stat
 from pathlib import Path
 from typing import Callable
 
+from audit.v06.confirm import runlog as RUNLOG
+
 __all__ = ["MANIFEST_NAME", "PackageProblem", "RECEIPT_NAME", "RECORD_FIELDS", "RECORD_NAME", "RUN_ROOT", "SCHEMA", "build_manifest", "canonical_bytes", "check_receipt", "check_record",
            "RESULT_NAMES", "file_entries","recompute_manifest", "run_dir_name", "sha256_hex", "verify_package", "write_package", "write_receipt", "write_receipt_files"]
 
@@ -273,9 +275,11 @@ def check_record(record_path: Path, receipt: dict) -> dict:
 
 def write_receipt_files(run_dir: Path, record_bytes: bytes) -> tuple:
     """The helper of the receiving process (a library function, not a command; PREREG 8.12, "The run log at receipt"). It validates the five-field record
-    (canonical form, types), requires its `manifest_sha256` to equal the recomputed hash of the package at `run_dir`, then creates, with exclusive
+    (canonical form, types), requires its `manifest_sha256` to equal the recomputed hash of the package at `run_dir`, makes the checks of `report` on
+    the run log beside the run directory (2026-12-23: `runlog.check_receipt_prefix` for the recorded prefix and the lines after it,
+    `runlog.check_written` for `written` with the package's hash after the start), since both files are created once, then creates, with exclusive
     creation and read-only, `RECEIPT.json` (the three shared fields, canonical) in the run directory and the record, byte for byte, in the folder above it
-    (`RECEIPT_RECORD.json`). Either file existing already is a refusal and nothing is written. It calls `write_receipt` for RECEIPT.json. Returns the two paths."""
+    (`RECEIPT_RECORD.json`). Either file existing already is a refusal and nothing is written, as is any failed check. It calls `write_receipt` for RECEIPT.json. Returns the two paths."""
     run_dir = Path(run_dir)
     try:
         doc = json.loads(record_bytes.decode("utf-8"))
@@ -284,9 +288,15 @@ def write_receipt_files(run_dir: Path, record_bytes: bytes) -> tuple:
     _check_record_doc(doc)
     if canonical_bytes(doc) != record_bytes:
         raise PackageProblem("the receipt record is not in canonical form")
-    _, _, digest = recompute_manifest(run_dir)
+    manifest, _, digest = recompute_manifest(run_dir)
     if doc["manifest_sha256"] != digest:
         raise PackageProblem("the receipt record's manifest hash differs from the recomputed hash of the package")
+    log_path = run_dir.parent / RUNLOG.LOG_NAME
+    try:
+        RUNLOG.check_receipt_prefix(log_path, doc["run_log_sha256"], doc["run_log_byte_length"])
+        RUNLOG.check_written(RUNLOG.RunLog(log_path), manifest.get("salt_digest"), digest)
+    except RUNLOG.RunLogError as exc:
+        raise PackageProblem(f"the run log does not pass the checks of `report`: {exc}") from exc
     record_path = run_dir.parent / RECORD_NAME
     if (run_dir / RECEIPT_NAME).exists() or record_path.exists():
         raise PackageProblem("the receipt or its record exists already")

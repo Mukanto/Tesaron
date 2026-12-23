@@ -16,6 +16,12 @@ from audit.v06 import freeze as F
 from tests.test_v06_prefreeze_fixture import ROOT, FixtureCase, commit_all, git, git_state, put, real_state, tree_state
 
 MANIFEST = "prereg/v06/FREEZE_v0.6.json"
+RECORD = "prereg/v06/FREEZE_RECORD.md"
+ADDENDUM = "## Salt drawn (addendum)"
+
+
+def record_text(core: str) -> str:
+    return f"# Freeze record\n\n| core_sha256 | {core} |\n"
 
 
 class CloneCase(FixtureCase):
@@ -23,8 +29,10 @@ class CloneCase(FixtureCase):
         """(repo, freeze commit, core) of a fixture frozen and committed."""
         repo = self.repo()
         F.write(repo, authorized_freeze=True, readonly=False)
+        core = base.load_manifest(str(repo / MANIFEST))["core_sha256"]
+        put(repo, RECORD, record_text(core))  # PREREG 8 step 10: the freeze commit holds the manifest and the freeze record
         sha = commit_all(repo, "freeze")
-        return repo, sha, base.load_manifest(str(repo / MANIFEST))["core_sha256"]
+        return repo, sha, core
 
 
 class CloneVerifyTests(CloneCase):
@@ -155,6 +163,51 @@ class CloneVerifyTests(CloneCase):
         with redirect_stdout(out):
             CV.main(["--commit", sha, "--repo", str(repo)])
         self.assertTrue(re.search(r"^core_sha256 [0-9a-f]{64}$", out.getvalue(), re.M))
+
+
+class FreezeRecordTests(CloneCase):
+    """2026-12-23: the freeze record stands in the given commit with the core hash of the manifest and without the addendum, and the given commit is
+    the one commit that touches the manifest."""
+
+    def freeze(self, text=None):
+        """(repo, commit, core): as `frozen`, the record being `text(core)` (None: no record)."""
+        repo = self.repo()
+        F.write(repo, authorized_freeze=True, readonly=False)
+        core = base.load_manifest(str(repo / MANIFEST))["core_sha256"]
+        if text is not None:
+            put(repo, RECORD, text(core))
+        return repo, commit_all(repo, "freeze"), core
+
+    def problems(self, repo, sha, core):
+        return CV.verify_clone(repo, sha, core, tmp_root=self.tmp, log=lambda m: None)[0]
+
+    def test_a_commit_without_the_record_is_refused(self):
+        repo, sha, core = self.freeze()
+        self.assertEqual(self.problems(repo, sha, core), [f"the freeze record {RECORD} is not in the given commit (or is not readable)"])
+        put(repo, RECORD, record_text(core))  # a record committed afterwards does not stand in the given commit
+        commit_all(repo, "the record, later")
+        self.assertEqual(len(self.problems(repo, sha, core)), 1)
+
+    def test_a_record_with_another_core_hash_is_refused(self):
+        repo, sha, core = self.freeze(lambda core: record_text("0" * 64))
+        self.assertEqual(self.problems(repo, sha, core), ["the freeze record does not hold the core hash of the manifest"])
+
+    def test_a_record_that_already_has_the_addendum_is_refused(self):
+        repo, sha, core = self.freeze(lambda core: record_text(core) + "\n" + ADDENDUM + "\n")
+        self.assertEqual(self.problems(repo, sha, core), ["the freeze record in the given commit already has the addendum"])
+
+    def test_the_given_commit_must_be_the_one_that_touches_the_manifest(self):
+        repo, sha, core = self.frozen()
+        put(repo, RECORD, record_text(core) + "\nA note.\n")
+        later = commit_all(repo, "only the record changes")
+        found = self.problems(repo, later, core)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("is not the one commit that touches", found[0])
+        self.assertIn("(1 commit(s) touch it)", found[0])
+        put(repo, MANIFEST, (repo / MANIFEST).read_text(encoding="utf-8") + "\n")
+        second = commit_all(repo, "the manifest touched again")
+        found = self.problems(repo, second, core)
+        self.assertTrue(any("(2 commit(s) touch it)" in p for p in found), found)
 
 
 class UsageTests(CloneCase):

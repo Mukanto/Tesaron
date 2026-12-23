@@ -3,9 +3,10 @@
 All reports on one ground atom go together into one fold, whatever their polarity and source. Pass A: fold A trains and
 fold B is evaluated; pass B: the reverse.
 
-The v0.6 studies use `split_relation_atoms`: the assignment is made once over the sorted RELATION atoms of the vocabulary
-(class atoms excluded), one PCG64(seed) draw per atom, so an atom's fold does not depend on which reports a given
-observation share omega puts into D_derive. `split_atoms` (one draw per atom present in a set of reports) is kept for
+The v0.6 confirmatory run and the four-fold studies use `split_relation_atoms_balanced` (F = 4 balanced folds: fold f is
+evaluated and the other three train); the two-fold studies used `split_relation_atoms`. Both assign once over the sorted
+RELATION atoms of the vocabulary (class atoms excluded) from PCG64(seed), so an atom's fold does not depend on which reports
+a given observation share omega puts into D_derive. `split_atoms` (one draw per atom present in a set of reports) is kept for
 reference only; no study uses it, because its assignment would change with the reports.
 """
 
