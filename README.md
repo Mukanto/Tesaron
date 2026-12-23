@@ -169,7 +169,8 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 - **CI:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the unit tests and the freeze checks in
   this layout, on Windows and Linux.
 - **v0.5 commands:**
-  - `python -m audit.v05.runner.freeze verify --coverage` verifies the freeze;
+  - `python -m audit.v05.runner.freeze verify` verifies the freeze. With `--coverage` it also refuses files that the manifest does
+    not list. v0.6 has added such files, so use that option at the tag `v0.5-result`;
   - `python -m audit.v05.runner.run_v05 reproduce`, in a fresh clone, repeats the test step into `run/v05_repro/` and
     compares `VERDICTS.json` byte for byte.
 
