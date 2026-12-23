@@ -86,7 +86,8 @@ v0.3 is a new pre-registration; the frozen files of v0.2 are not touched.
    degrees as a reference arm.
 4. **Estimation principle:** consistency with the rules, not agreement among sources. A source whose reports lead to a
    conflict loses degree. The designer writes the method before code and data, and justifies each choice from the
-   principle.
+   principle. (Note, 2026-12-24: the implemented estimator also reacts to direct contradictions between sources and to a report
+   that another source confirms; see [`LIMITATIONS.md`](../LIMITATIONS.md) §5.3.)
 5. **Worlds:** the report density is chosen blind, by a criterion that uses no truth.
 6. **Rigour:** a full pre-registration with a verdict.
 7. **T-2's scope:** all statements, observed and derived. Derived statements alone are reported without a verdict.
@@ -99,3 +100,8 @@ v0.3 is a new pre-registration; the frozen files of v0.2 are not touched.
 - **Claim levels:** three in the README (implemented, demonstrated, open research questions).
 - **Principle:** "Implementation is not evidence. Consistency is not truth. Synthetic validation is not real-world
   validation."
+
+## v0.6 (in preparation)
+
+The decisions on v0.6 stand in [`PREREG_v0.6.md`](../prereg/PREREG_v0.6.md), §2 and §10, with their dates. They are summarized here after
+the freeze.

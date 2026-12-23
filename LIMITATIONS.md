@@ -48,7 +48,8 @@ review (2026-11-30). They describe the design and change no verdict.
 - Possibilistic c-means starts from the world's true class prototypes.
 - η = 2σ² uses the world's true feature noise σ.
 - The decoder receives the world's true rules. v0.2 also ran a faulty twin with altered rules, as a diagnostic.
-- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 the system learns them.
+- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 the system
+  learns degrees from conflicts instead; they do not estimate the true reliabilities (§5.3).
 
 With correct rules, a derivation from correct premises is correct. New false conclusions therefore mainly measure how
 wrong evidence propagates through correct rules.
@@ -149,4 +150,6 @@ absent.
 - The synthetic worlds come from code written by the same model family.
 - Separate Claude sessions ran the blind reviews, the independent recomputations and the post-run audits. They had no
   access to the designer's conversation.
+- Since December 2026 a model of another family (GPT-6.3 Astra, by OpenAI) also reads texts and code as an adversarial reviewer. The
+  designer chooses what it is given, so it is no independent audit.
 - No independent human expert has reviewed the design.

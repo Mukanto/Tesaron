@@ -3,10 +3,12 @@
 **Status: DRAFT 3 (2026-12-06), not frozen; design accepted by the author's methodological review.** Appendix A (the text–code mapping table, draft A2) accepted by the author with T1–T6 decided (PLAN §8, item 4, step 3; changes in §10). Designer's proposals are marked as such.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
-  (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent").
+  (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent"). Adversarial reading since 2026-12-22: GPT-6.3
+  Astra (OpenAI), the "external model" of §10.
 - **Structure:** follows the Truth_Gate `PREREG_TEMPLATE.md` (protocol v0.5.1), as v0.3 and v0.5 did.
 - **Relation to earlier versions:** v0.2–v0.5 are closed, and their verdicts and readings stand. v0.6 is a new
-  pre-registration with a new evaluation protocol, new worlds, a new freeze and a new salt. No earlier file is changed.
+  pre-registration with a new evaluation protocol, new worlds, a new freeze and a new salt. No earlier frozen
+  file or verdict is changed; the published reports of v0.4 and v0.5 got dated corrections of wording.
 - **Plan and system:** `prereg/v06/PLAN_v0.6_A7b.md` (the author's decisions D1–D6, blind review 1's repairs, the
   development studies, the sealed plasmode and every decision after plasmode run 3, up to `3841efc` and the sequencing
   record of PLAN §8). `SPEC.md`, `SPEC_v0.3.md` and `SPEC_v0.5.md` are unchanged, and so is the system package
@@ -1390,6 +1392,23 @@ derived from these numbers. The binomial model assumes independent attempts with
      file. No commit of its own is made for them: the chain check would refuse it, and then the run. `clone_verify` checks that
      the record stands in the given commit with the core hash of the manifest and without an addendum, and that this commit is the
      one that touches the manifest.
+   - **The documents of steps 9 and 10 are made from forms (2026-12-23, after the narrow check).** The freeze record, the digest
+     addendum and the salt record are filled from forms that are fixed and rehearsed before the freeze. Scripts outside the manifest
+     check them:
+     1. The freeze commit, before its push: the list of evidence (§9) is in it, and the checks of step 8 stand in the record, each with
+        exit status 0. No line of the record begins with one of the three row labels of the addendum, and the addendum's heading stands
+        nowhere in it; `test` would refuse both, after the salt was drawn.
+     2. The draw: before a random byte is asked for, the script of the Independent session has reserved its files and has checked on the
+        public repository that `main` is the freeze commit, that the core hash is that of its manifest, and that its date lies before
+        the time of the session's own clock. It prints only the digest.
+     3. The addendum commit, before its push: it is the only commit since the freeze and changes only the freeze record, and its digest
+        is the one that the Independent session sent. A local commit that fails is made again.
+     4. The salt record, before the salt commit: bytes in the canonical form of step 10.7, with LF. With CRLF, git would store other
+        bytes than those that were hashed, and `reproduce` would refuse every fresh clone. After this commit the chain check and the
+        salt pre-check are called once by themselves, before `test`.
+     The frozen code makes its own checks as before.
+   - **Before the freeze these also hold (2026-12-23):** the public test service passes on Windows and on Linux in the pinned
+     environment; the Independent session has rehearsed the draw script on a test repository.
 10. **The salt (author's decision, 2026-12-06):**
     > Post-freeze salt generation. The v0.6 confirmatory seed procedure follows the v0.5 post-freeze procedure.
     > 1. The complete protocol and implementation are frozen in a public commit before salt generation.
@@ -1461,7 +1480,7 @@ derived from these numbers. The binomial model assumes independent attempts with
       - **Confidentiality (author, Q13):** the raw salt is in `run/v06/SALT.json` (and the record); the public freeze
         record's addendum holds only the digest. The raw salt is not published before the confirmatory results are
         locked, since anyone could otherwise derive the seeds in advance; it is published after the run, for
-        independent reproduction. (The order of commits and pushes this requires is the open point at the end of this
+        independent reproduction. (The order of commits and pushes stands below in this
         step.)
     - **The truth boundary of the confirmatory run (author, U3):** the reference labels and the true reliabilities are
       not files; they are the generated world's truth and parameters, reachable only through
@@ -1700,7 +1719,8 @@ derived from these numbers. The binomial model assumes independent attempts with
          are published in one public push (author's OK).
       8. `reproduce` requires the salt commit on the public `main`, the same platform (step 12, 3a-3), the published
          receipt and run log (step 12), recomputes the run manifest and its hash, which must equal the recorded one, and
-         repeats the run byte for byte.
+         repeats the run byte for byte. It is started on the commit that published the results, whose id the audit of step 13
+         records (2026-12-23): a later `main` can hold an agent's code under `run/`, which the rule of step 10.5 refuses.
       - **Safeguard C, the forensic record of a failed attempt (author, 2026-12-06, option (a)):** C is not a permission
         to retry; it preserves the failed attempt. The author withdrew the earlier wording "an operational retry with
         the same salt", which was inconsistent with step 12. See step 12.
@@ -2025,8 +2045,8 @@ derived from these numbers. The binomial model assumes independent attempts with
        settled. The report of step 14 is final only if nothing is open, and it takes its notices from this record;
     7. every output, report, transcript, settlement and record is kept and named in the report of step 14. A transcript is
        published only after account and machine identifiers are removed; its SHA-256 before and after is recorded.
-14. **Report:** the verdict with its fixed wording and the blocks of §4, the descriptive analyses of §3.3, and the
-    limitations block. It also lists what is **attested by records, not proven** (2026-12-23, after the blind review): that the
+14. **Report:** the verdict with its fixed wording and the blocks of §4, with the replaced sentences of §9 ("The end of the
+    reviews, and the known gaps"), the descriptive analyses of §3.3, and the limitations block. It also lists what is **attested by records, not proven** (2026-12-23, after the blind review): that the
     salt was drawn once; that nobody computed the result before the run; that no real AUC was looked at before the freeze; that
     the freeze was public before the draw (the times are those of local clocks); that a failed run would have been published; and
     that the agents named are all that were started.
@@ -3768,6 +3788,40 @@ derived from these numbers. The binomial model assumes independent attempts with
   - **The wording of §3, §4 and §6.1** that changed on this date touches no rule that the agents' instructions use (C3): the printed
     sentences, the reading table, the notices, F1, what F1–F8 take as given, and the sentence of P1 about a field that is
     missing, which now says what the script has always done.
+- **The end of the reviews, and the known gaps (author, 2026-12-24).** The narrow check of the repairs and two readings by an external
+  model (§10) showed no path to a wrong H1; this is what these readers found, not a proof. The code stays as it is at `b6765c8`.
+  Reviews are over before step 7. They are opened again only for a concrete example that makes a result wrong, spends the salt or
+  loses a sound run, prevents a publication that this file demands, or makes a binding statement of this file false. Known and kept:
+  - **The run log.** A line that a full disk, a power failure or a killed process left in part, or without its line feed, is not
+    repaired. Before the start, no further `test` may then be possible, and a new freeze is needed. A program that holds the log or
+    the package for longer than the tries last can end a sound run, or can make a recorded start look like a failed check; the next
+    `test` refuses, and the attempt is an incomplete one (§8 step 12). Only one `test` is started at a time, with other programs closed.
+  - **`written` and an error.** If `written` stands in the log in full although the command ended with an error after it, the log
+    decides, also over a `failure` line that follows it: the package is complete, and its hash is the SHA-256 of `RUN_MANIFEST.json`.
+  - **The draw of the salt (added with the last check, 2026-12-24).** A stop in the instant between the draw and the write of its record loses the salt. The file then holds the
+    mark of an unfinished draw. No other salt is drawn, and a new freeze is needed.
+  - **The receipt helper** cannot be called again after a stop between its two files. A missing file is then copied from the Independent
+    session's record; one that was written in part is set aside, and this is recorded. `report` checks both files. The helper accepts
+    a recorded prefix that ends before `written`, and the readers of the log do not ask for `package_started`; the Independent session
+    looks for both in the prefix before it writes its record.
+  - **The highest-scored analysis** (§3.3) is run on the results commit, directly after the checks of `report` have passed there, and
+    writes outside the package. It does not check the manifest itself: equal AUCs alone do not show that no score was changed.
+  - **K1 (§3.3)** goes before the rule of §4 on score disagreements where only E_min or E_max is concerned; the notice then names the
+    exception's type only. In the S arm the same event ends the run as a crash. The rehearsal driver does not record a formatting
+    error of the withheld sections.
+  - **Sentences of the run's own report.** `REPORT.txt` never changes. The final report (§8 step 14) uses these sentences in place of
+    the fixed ones, and says so, wherever the block concerned is printed and not withdrawn (§6.1):
+    1. In the limitations block: "The 5% level of the H1 test is nominal. It assumes that the t distribution describes the standardized mean of 30 world
+       values when their expectation is 0.50; this has not been established for the system's own scores." The run's report speaks of "the
+       mean of 30 world values".
+    2. Beside the identity of the means: "The identity was checked on the unrounded values; the rounded numbers need not add up."
+    3. If F6 failed, in block 7: "Arm E gives every source the same degree, so its AUC_OR is 0.50 by construction. Its level is printed
+       so that the level of L is not read alone."
+    4. In outcome 4, if the unrounded mean is 0.556 or more, in place of the second sentence: "The observed mean is not below the size
+       the design was planned for (a macro-AUC of 0.556), so this is no finding against that size."
+    5. If the notice of K1 is printed, "blocks 1 to 9" means everything that stands before the notice.
+    6. An attempt without a complete run package has no final report. Its account says, after a crash or an interruption, that the line
+       "Failed check" names a stop and not a check.
 
 ## 10. Changes, drafts and repairs
 
@@ -6013,6 +6067,38 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
   - **K2 (a):** the Independent session gives the raw salt only after it has seen the digest on the public repository. This changes the order that the author had decided on 2026-12-06. Not chosen: to keep the order and name the risk.
   - **K3 (a):** both verdict sentences are narrowed. The designer had first proposed to keep the words "a meaningful finding" in the second one and changed this after the examples.
 - **The approval of this text:** "Onarım metnini ve kodlamayı onaylıyorum" (2026-12-23: I approve the repair text and the coding). The author was told where the text goes beyond the approved list: the frozen script of V1, the fixed consequence for changed inputs, the three choices after `NOTES.md`, the start from the salt commit only, and the words "more often than the reverse". Not covered by this approval: the commit, the two packages, the smoke test and the check of the changed places.
+
+### The commit of the repairs and what followed it (2026-12-23, recorded afterwards)
+
+- **The commit:** `b6765c8cf1b11aa618352488edde5155eca84482` (parent `fb07b4a`), 47 files, local only. The coder stopped once: the reading table stood in `t2.py`, which the approved list did not name; the omission was the designer's, and the author added the file ("t2.py'nin listeye eklenmesini onaylıyorum": I approve that t2.py is added to the list).
+- **The check before it:** the designer's 17 criteria, written before the code was seen, with real git and own cases. Full run on these files: 3138 tests, none failed, 6 skipped. Two earlier full runs are not evidence: in the first, tests read the variable PYTHONPATH of the machine, and six test files were repaired; in the second, a variable that the designer had set (PYTHONIOENCODING) made three tests fail.
+- **After it, with the author's approval** ("Commit'i, paketlerin üretimini ve smoke testi zincir olarak onaylıyorum": I approve the commit, the production of the packages and the smoke test as a chain): both synthetic packages were produced twice again. `RESULTS.json`, `F3_INPUTS/`, `WORLDS.json` and `ENVIRONMENT.json` are byte-identical to the earlier round, so the agents' rehearsals were not repeated (C3). The smoke test passed, `F1` to `F4` in all four worlds.
+
+### The narrow check of the repairs (2026-12-23)
+
+- **The task:** `tesaron_v06_final_r`, one fresh agent of the Independent session, the difference between `fb07b4a` and `b6765c8` only (author: "Dar denetimin görev metnini ve başlatılmasını onaylıyorum": I approve the task text of the narrow check and its start). The folder was unchanged afterwards. The transcript shows that the expectations were saved before the code was opened, and the findings before this section was.
+- **The judgment:** accept with repairs; 2 findings of class A, 8 of class B, 6 of class C. No path that computes a wrong verdict; no wrong file, repository or commit got into a run; no test was weakened. The designer ran the programs behind the findings in a separate copy, with the same results.
+- **A-1, opened by the repair of B-02:** a freeze record with a row that begins `| Freeze commit |`, as v0.3's and v0.5's had it, passed the clone check and then made every start fail after the salt was drawn.
+
+### The external model's reading, and the end of the reviews (2026-12-23)
+
+- **The question** (author: "Onaylayacağım ama önce Astra'nın da görüşünü al": I will approve, but first get the opinion of the external model). It received the 16 findings without the reviewer's grades and judgment, parts of the text and the code, the designer's draft as "one draft", and three ways to go on; it was told that the designer's preference was withheld. The rule for reading its answer was written before. It ran nothing; the designer ran its examples on `b6765c8`.
+- **Its judgment:** repair within fixed limits, then one narrow review; no certificate in the present state. It showed no path to a wrong H1.
+- **New, confirmed by running:** a salt record written with CRLF line ends passes every check of `test` here, and every fresh clone then refuses `reproduce` for good (`SALT_RECORD_HASH`). An addendum commit with one more file is refused only by `test`, after its push and the draw (a well-formed but wrong digest is noticed after the push too; this follows from the text and was not run). A `started` line that lacks only its line feed counts as a start for one function and not for another, and the next append damages the log. The receipt helper cannot be called again after a stop between its two files. The readers accept a log without `package_started`. The printed identity can read "0.001 = 0.000 + 0.000". An output of the highest-scored analysis inside the package makes the package fail its check.
+- **Confirmed to hold:** a synthetic package published with this machine's setting `core.autocrlf=true` has the same bytes in a fresh clone (73 files).
+- **Not followed:** a code of its own for a score disagreement in E_min or E_max; a statement in the failure package that its copy of the log could not be read (a started log is never empty); further checks inside the highest-scored script; a list of states for the operator.
+- **What followed.** The designer had written a repair of eleven items in seven files. The author questioned whether the reviews would end in this way. The designer withdrew the repair: each repair can open a new gap, as that of B-02 had done, and none of the findings concerned the computation of H1. In its place came the forms and their rehearsal, without a change of the code (§8 step 9, §9). This departs from the external model's advice, which was to repair the code and to review once more.
+- **The first rehearsal of the forms** held: ten faulty documents were refused, and the clean path passed to a fresh clone.
+- **The second reading by the external model** (author: "Astra da görüş bildirsin. Sırf ben istedim diye aceleyle yanlış karar vermeyelim": let the external model give its opinion too; let us not decide wrongly in haste only because I asked for it). It was asked about a push before the freeze and about going on without a change of the code; the designer's preference and the model's earlier advice were withheld. It ran nothing.
+  - **On the push:** in favour, after a check of what is published. A defect that shows only on the public test service can still be repaired before the freeze.
+  - **On the scripts:** the designer's draw script asked for the salt before it had checked its folder and its inputs. A missing folder would have lost the salt; a wrong core hash or a day without its zero would have made the record useless. The designer confirmed this by running it. The rehearsal had missed it, since it had not used the script's command line. The script was written anew; its inputs are checked and its files reserved before the draw.
+  - **On the code:** it preferred corrections of printed sentences in `report.py`, and named what would make it accept unchanged code: the hazards outside the code removed, and the corrected sentences authorized for the final report. The second is done here (§8 step 14, §9); of the first, what can be checked beforehand is checked (§8 step 9), and what remains is named in §9.
+  - **On the draft of this text:** one sentence claimed too much and the list of gaps was too short; both were corrected.
+- **The second rehearsal:** criteria written before; the committed tree, real git with `core.autocrlf=true`, no world and no label. The clean path passed, with a salt drawn through the command line. All 31 faulty cases were refused, and in none of the refusals of the draw script was a random byte asked for.
+- **The public repository** was read once with the frozen code from a clone made for this (`remote_snapshot`, and the address): 10 refs, every one resolves to a commit.
+- **The author's decision (2026-12-24):** "Metni, nihai rapordaki düzeltmeleri, commit'i ve testler temizse push'u zincir olarak onaylıyorum" (I approve the text, the corrections in the final report, the commit and, if the tests are clean, the push as a chain). The author also asked for one more check by the external model before the push, and that GPT-6.3 Astra is named as a contributor.
+- **The last check by the external model, before the push (2026-12-24).** It got the texts to be published, the messages of the commits and the new scripts. Its answer: publish after corrections of wording, freeze not yet. Corrected at once: false or incomplete sentences in this file, `README.md`, `LIMITATIONS.md` and `docs/decisions.md`, three of them on how v0.5 learns its source degrees; the statements on the contributors were made exact. Its points on the two scripts outside the repository are settled before the freeze and rehearsed again.
+- **The push before the freeze.** No rule of this file had ever forbidden it; the designer had tied the push to the freeze without a need. The last push before this one was on 2026-12-07.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 

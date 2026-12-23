@@ -52,7 +52,7 @@ These parts are in the code and covered by unit tests. This says what the code d
 - **Criterion:** shares of new true and new false conclusions against the reference world, constrained Pareto and
   degenerate baselines.
 - **v0.5 additions** (in [`audit/v05/`](audit/v05/)):
-  - source degrees learned from consistency with the rules;
+  - source degrees learned from conflicts, with the rules and directly between sources;
   - a degree for every statement: the highest α at which the unchanged decoder still makes it.
 - **Audit layer:**
   - pre-registration tooling and SHA-256 freeze manifests;
@@ -95,7 +95,7 @@ blind.
   - The flat-profile benchmark does not show direction: it counts worlds that meet the tolerance rule, and errors that
     rise slightly from band to band can also exceed it. The direction is seen in the pooled band errors, which fall from
     the lowest to the highest band (0.507, 0.367, 0.179; descriptive). The verdict is unchanged.
-  - The verdict sits at the threshold. The post-run audit found that, on development worlds, the pre-registered rule is
+  - The observed share, 0.80, equals the threshold; the verdict uses its lower bound. The post-run audit found that, on development worlds, the pre-registered rule is
     met with two bands instead of three, or at the next report density (m = 5).
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
@@ -123,13 +123,15 @@ The library and the research versions are numbered separately.
 | v0.3 | T-1 again on new worlds (8 sources, class evidence that can be wrong); 50 test worlds; two blind reviews | [`SPEC_v0.3`](SPEC_v0.3.md), [`PREREG_v0.3`](prereg/PREREG_v0.3.md), [freeze record](prereg/v03/FREEZE_RECORD.md), [`REPORT_v0.3`](REPORT_v0.3.md) |
 | v0.4 | two descriptive design studies on why T-1 fails; plans committed before code | [`prereg/v04/`](prereg/v04/), [`REPORT_v0.4`](REPORT_v0.4.md) |
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
+| v0.6 | in preparation, not frozen, no result yet: do the final scores of the learned system rank correct above incorrect claims (macro-AUC above 0.50)? 30 new worlds | [`PREREG_v0.6`](prereg/PREREG_v0.6.md) (draft) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
 - No pilot was run on v0.3 or v0.5 worlds before their freeze.
 - In v0.5 the hash of the verdicts was recorded independently before any result was read.
 
-The author closed the Tesaron line with v0.4 and reopened it for v0.5.
+The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 is in preparation: its pre-registration is a draft,
+nothing in it is frozen, and it has no result.
 
 ## Installation and use
 
@@ -152,7 +154,7 @@ python -m unittest discover -s tests
 python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 ```
 
-- **Only NumPy is installed**, with jsonschema for the schema tests of the v0.3 F3 inputs.
+- **Only NumPy is installed**, with jsonschema for the schema tests of v0.3 and v0.6.
   - The tests and the audit modules run from the repository root.
   - Truth_Gate stays a git checkout. The gate driver checks that its `truth_gate/`, `kapi/` and `protocol/` equal tag
     v0.5.1, so it refuses an installed copy. `--no-checkout` avoids paths in later Truth_Gate commits that are too
@@ -191,7 +193,17 @@ An AI model (Claude, by Anthropic) wrote Tesaron's design, code, pre-registratio
 author made the theory decisions; they are summarized in [`docs/decisions.md`](docs/decisions.md).
 - Separate Claude sessions ran the blind reviews, the independent recomputations and the post-run audits. They had no
   access to the designer's conversation.
+- A model of another family, GPT-6.3 Astra (by OpenAI), has read the work as an adversarial reviewer since December 2026. The designer
+  chooses what it is given and checks its findings; the author decides.
 - No independent human expert has reviewed the design yet.
+
+**Contributors**
+
+| Who | What |
+|---|---|
+| Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
+| Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6 and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6 |
 
 ## Related work
 
