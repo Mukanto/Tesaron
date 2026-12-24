@@ -6122,6 +6122,27 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
   - The wording of §3, §4 and §6.1 has changed since `897054e`: what the in-sample arm is compared with; the names of the functions that carry the verdict; an error in a descriptive analysis; the words "atom-passes"; one count (833 for 832); what the report prints; the sentences, notices and limitations of §4; F1's row and what F1–F8 take as given; and the procedure around the agents (the format round, the two agreeing reports, the register, the handling of an objection). The designer found among them no rule by which an agent computes a field.
 - **The author's decision:** "Kaydı, provayı, sertifikayı, commit'leri ve temizse push'ları zincir olarak onaylıyorum" (I approve the record, the dry run, the certificate, the commits and, if clean, the pushes as a chain; 2026-12-24).
 
+### The gate certificate (step 7 of §8, 2026-12-24)
+
+- **The order:** the record above was committed and pushed first (`57ac643076bb7f497ab7765253474ef224146f88`, parent `612efab`), with the 60 test modules that read this file (1930 tests, none failed). The designer had written the criteria, the rule for stopping and an own check of the certificate, and fixed them by their SHA-256, before a certificate existed. The dry run, the certificate and the verification ran once each, on that commit with a clean tree.
+- **The structural dry run** was repeated, because `auc.py`, `folds.py`, `ttest.py` and `gate/lock.py` had changed since the one of S6: all seven steps ok, 5 minutes, no file written.
+- **The certificate** `audit/v06/gate/h1.cert.json`: **FALSIFIABLE**, no flags; body SHA-256 `c60aa3274c770b3d7b87d7b7aba7916ca43535d63ed6a714c1b610f9a79b898f`; 100 samples per stream, base seed 20261105, m = 5, a = 0.005; Truth_Gate v0.5.1 from the kapi-oss checkout at `41967f5`. The verification computed the study again and got the same body SHA-256 (`verify_exit` 0). By the rule of §6.3 the gate passes.
+
+  | Stream | HOLDS of 100 | Required |
+  |---|---|---|
+  | world `plus` | 100 | at least 70 |
+  | world `minus` | 0 | at most 10 |
+  | world `null` | 5 | at most 10 |
+  | control `two_components_reversed` | 0 | at most 10 |
+  | probe `noise` | 0 | at most 10 |
+  | probe `zeros` | 0 | at most 10 |
+
+- **Outside the certificate:** with the scores of OC alone reversed, H1 was rejected in 100 of 100 samples. This was expected (§6.3): H1 requires the mean of the three components to exceed 0.50, not each of them.
+- **`audit/v06/gate/GATE_TOOL.json`** holds the SHA-256 of the 275 files of `audit/` and `tesaron/`, the certificate among them. A later change of one of these files requires a new certificate (§8 step 7).
+- **The checks:** the designer's own check (verdict, parameters, counts, Wilson bounds computed again, file table, exactly two new files) and the gate part of the pre-freeze check (`prefreeze_check.check_gate`) found no problem. The index of kapi-oss did not change.
+- **What it shows and what it does not** is in §6.3. The labels are synthetic. The certificate says that the decision rule can hold and can fail, and follows the direction of the scores. It says nothing about the system's real performance, and 5 of 100 in the null world is no calibration of the 5% level.
+- **Before the commit of this record** the full suite runs on Linux and on Windows with the certificate in place; the message of the commit gives the result.
+
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 
 For every normative item of this file: the function that implements it, its inputs and outputs, and the test that
