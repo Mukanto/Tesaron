@@ -1,4 +1,4 @@
-# Unit tests and freeze checks. The freeze manifests of v0.2, v0.3 and v0.5 hash tesaron/, audit/, tests/ and
+# Unit tests and freeze checks. The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash tesaron/, audit/, tests/ and
 # pyproject.toml; this workflow only reads them.
 #
 # Layout, as on the designer's machine: the repository is not installed (the tests and the audit modules run from its
@@ -35,16 +35,16 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04]  # Python 3.14.2 has no build for later Ubuntu releases
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tesaron
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Mukanto/truth_gate
           ref: v0.5.1
           path: truth_gate
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14.2"
       - name: Install the pinned environment
@@ -55,33 +55,36 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests
       - name: Verify the freeze manifests
+        shell: bash  # -e: the first failing line fails the step (PowerShell on Windows reports only the last one)
         run: |
           python -m audit.freeze verify prereg/FREEZE_v0.2.json
           python -m audit.v03.freeze verify
           python -m audit.v05.runner.freeze verify
+          python -m audit.v06.freeze verify
 
   portability:
-    # Informative only: other Python versions and the newest NumPy. The runners refuse any environment but Python 3.14.2
-    # with NumPy 2.4.1, so the tests that call them are expected to fail here.
+    # Other Python versions and the newest NumPy. All tests are run but those of ten modules that need the pinned
+    # environment (the runners refuse any other than Python 3.14.2 with NumPy 2.4.1, and audit/v06/f3/compare.py other
+    # packages than those of its lock file) and two tests with a weakness of their own; .github/portability.py lists
+    # them and prints them. A red job here is a real problem.
     name: Python ${{ matrix.python }}, ${{ matrix.os }}, newest NumPy
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
         python: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tesaron
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Mukanto/truth_gate
           ref: v0.5.1
           path: truth_gate
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Install
@@ -90,7 +93,7 @@ jobs:
         shell: bash
         run: python -c "import sys, sysconfig, pathlib; pathlib.Path(sysconfig.get_paths()['purelib'], 'truth_gate_checkout.pth').write_text(str(pathlib.Path(sys.argv[1]).resolve()) + '\n')" ../truth_gate
       - name: Unit tests
-        run: python -m unittest discover -s tests
+        run: python .github/portability.py
 
   reproduce-v05:
     # Manual only. Reruns the v0.5 test step at the result commit on Linux; the original run was on Windows.
@@ -98,18 +101,18 @@ jobs:
     name: Reproduce v0.5 on Linux
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: 2e3fa40e15b31b423c910c10dd2c15a8adf412d0
           path: tesaron
           fetch-depth: 0
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Mukanto/truth_gate
           ref: v0.5.1
           path: truth_gate
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14.2"
       - name: Install the pinned environment
@@ -120,7 +123,7 @@ jobs:
         run: python -m audit.v05.runner.run_v05 reproduce
       - name: Keep the rerun's outputs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: v05-repro-linux
           path: tesaron/run/v05_repro/
