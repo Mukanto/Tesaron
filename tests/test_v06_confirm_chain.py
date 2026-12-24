@@ -1066,6 +1066,7 @@ class FsMonitorTests(ChainBase):
         self.stage(push_salt=(mode == "reproduce"))
         hook = Path(self.tmp) / "fsmonitor-hook.sh"  # outside the repository; protocol version 2: a token, no path (nothing changed)
         hook.write_bytes(b"#!/bin/sh" + chr(10).encode() + b"printf 'tok1\\0'" + chr(10).encode())
+        os.chmod(hook, 0o755)  # git on Linux runs a hook only when it is executable
         self.git("config", "core.fsmonitor", hook.as_posix())
         self.git("status", "--porcelain")  # fills the index with the monitor's token and the valid bits
         self.git("status", "--porcelain")

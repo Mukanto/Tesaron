@@ -384,7 +384,7 @@ class OutputPathTests(FixtureCase):
                 DC.write_new(self.repo_root, link / "NEW_OUT.json", b"x")
             self.assertFalse((self.repo_root / "prereg" / "v06" / "NEW_OUT.json").exists())
         finally:
-            os.rmdir(link)
+            (os.unlink if os.path.islink(link) else os.rmdir)(link)  # a symbolic link is unlinked, a junction is removed as a directory
 
     def test_the_comparison_is_by_samefile_not_by_text(self):
         seen = []

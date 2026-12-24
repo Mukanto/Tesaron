@@ -276,7 +276,7 @@ class TrackedTests(FixtureCase):
         problems = PF._link_problems(repo, ["tests/jn/x.py", "tests/test_x.py"])
         self.assertEqual(problems, ["WORKING PATH IS A LINK OR A REPARSE POINT: tests/jn"])
         if junction.is_symlink() or os.path.isjunction(junction):
-            os.rmdir(junction)
+            (os.unlink if os.path.islink(junction) else os.rmdir)(junction)  # a symbolic link is unlinked, a junction is removed as a directory
 
     def test_a_file_symlink_is_a_problem_when_one_can_be_made(self):
         repo = self.repo()

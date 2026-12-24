@@ -671,7 +671,7 @@ class BytecodeTests(Case):
 # ======================================================================================================== report (3a-2)
 def tamper(path):
     """Change one byte of a (read-only) package file."""
-    os.chmod(path, stat.S_IWRITE)
+    os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
     data = path.read_bytes()
     path.write_bytes(bytes([data[0] ^ 1]) + data[1:])
 
@@ -734,7 +734,7 @@ class ReportTests(Case):
         receipt = PKG.canonical_bytes({"manifest_sha256": "0" * 64, "received_by": "Independent", "received_utc": "2026-12-08T10:00:00Z"})
         doc["files"].append({"bytes": len(receipt), "path": "RECEIPT.json", "sha256": PKG.sha256_hex(receipt)})
         doc["files"].sort(key=lambda e: e["path"])
-        os.chmod(d / "RUN_MANIFEST.json", stat.S_IWRITE)
+        os.chmod(d / "RUN_MANIFEST.json", stat.S_IREAD | stat.S_IWRITE)
         (d / "RUN_MANIFEST.json").write_bytes(PKG.canonical_bytes(doc))
         self.put_receipt(d, receipt)
         self.assert_refused(d, "lists the receipt")
@@ -814,7 +814,7 @@ class ReportTests(Case):
                    "no final newline": manifest.read_bytes().rstrip(b"\n"),
                    "unsorted keys": json.dumps(dict(reversed(list(doc.items()))), indent=2, ensure_ascii=False).encode() + b"\n",
                    "compact": json.dumps(doc, sort_keys=True, separators=(",", ":")).encode() + b"\n"}[form]
-            os.chmod(manifest, stat.S_IWRITE)
+            os.chmod(manifest, stat.S_IREAD | stat.S_IWRITE)
             manifest.write_bytes(raw)
             self.receipt(d, PKG.sha256_hex(raw))  # even a receipt for the changed bytes does not help
             self.assert_refused(d, "canonical")
@@ -826,7 +826,7 @@ class ReportTests(Case):
         self.assertEqual(doc, json.loads(rebuilt))
         # a manifest whose non-file fields were edited stays canonical and its file table honest: it is the receipt (a digest of the original) that refuses
         self.receipt(d, digest)
-        os.chmod(d / "RUN_MANIFEST.json", stat.S_IWRITE)
+        os.chmod(d / "RUN_MANIFEST.json", stat.S_IREAD | stat.S_IWRITE)
         (d / "RUN_MANIFEST.json").write_bytes(PKG.canonical_bytes(dict(doc, salt_commit="9" * 40)))
         self.assert_refused(d, "receipt")
 
@@ -974,7 +974,7 @@ class ReproduceTests(Case):
             target.write_bytes(raw)
             res = self.repro(runner_for_marker(called))
             self.assertEqual((res.exit_status, called), (3, []))
-        os.chmod(out.run_dir / "RECEIPT.json", stat.S_IWRITE)
+        os.chmod(out.run_dir / "RECEIPT.json", stat.S_IREAD | stat.S_IWRITE)
         (out.run_dir / "RECEIPT.json").write_bytes(good)
         self.assertEqual(self.repro(runner_for_marker(called)).exit_status, 3)  # no record yet
         put_record(out.run_dir, by="I")
