@@ -1,0 +1,9 @@
+Your task folder is E:\Independent\tasks\tesaron_v06_prr\. Your task is in INSTRUCTIONS_F3.md there. Read it in full and follow it exactly. This message only says where things are and what the rules of the folder are.
+
+- Inputs: inputs\ (read-only). Do not change them. You need sections 3, 4 and 6.1 of PREREG_v0.6.md, as the instructions say.
+- Your output folder: create output\ in the task folder. PRR_RESULT.json, INPUT_CHECKS.json and, if you need it, NOTES.md go directly into it. Put your own code in output\code\ and scratch files in output\scratch\. Write nothing else.
+- Running code: only with C:\Users\user\AppData\Local\Python\pythoncore-3.14-64\python.exe -B, with PYTHONDONTWRITEBYTECODE=1. Give the full path each time. Standard library only, as section 1 of the instructions says; other packages are installed on this machine and must not be imported.
+- Read and write only inside the task folder, except for that interpreter. No network, no git, no other agents, no search in earlier material.
+- You do not get the run's own numbers, and you must not look for them. A fixed script compares your result with them afterwards.
+- There is no time limit. Computing in pure Python can take long; run long parts in the background and wait for them. Check your own work before you finish, by the instructions only.
+- Finish with one short message: done or not done, the paths of the files you wrote, and any problem. State no numbers of the result in it.

@@ -1,0 +1,191 @@
+{
+  "part1": [
+    {
+      "id": "A1",
+      "severity": "Medium",
+      "location": "PREREG §1, §2 (\"What the plan … already say\"), §3.2, §7 (power row)",
+      "claim": "**H1 has almost no way to be \"not supported\".** The OC component is one third of the macro-AUC, and nearly all of its score order comes from the class evidence (true prototypes, true noise), not from the sources. Dev draws: mean AUC_OC = 0.88 in every arm. H1 fails only if OR and D average below about 0.31. The text says only that H1 \"is likely to hold also for an arm without learning\"; it gives no size, and it does not say that H1 also holds when the learned information is wrong.",
+      "failure_scenario": "Dev draws, same statistic: equal degrees (arm E, no learning) mean 0.641, t = 31.7, smallest single world 0.596; L's degrees inverted (max + min − d) mean 0.622, t = 20.1; the **true reliabilities inverted** (the worst source gets the highest degree) mean 0.599, t = 19.2. L itself: 0.696, t = 36.4. So a system that ranks its sources backwards prints the same \"H1 is supported … p < 0.0001\". The planning effect 0.556 lies below what the no-learning arm reaches in every dev world, so \"power\" and N say nothing about the learned system.",
+      "verdict_impact": "None on which verdict is printed. It removes most of the information of a supported H1: the verdict mainly confirms that class typicality with true prototypes ranks class atoms. The fixed scope text says \"no attribution to the degrees\", which is correct but weaker than \"the verdict would also be reached against them\"."
+    },
+    {
+      "id": "A2",
+      "severity": "Medium",
+      "location": "§3.3 H2 and H3; §4 block 7; `report.py` `H2_MEANING_TEXT`; §1 (\"over random assignment\")",
+      "claim": "**ΔHeterogeneity = S − E is not information-free.** Arm S only swaps degrees inside four matched pairs, so it keeps L's assignment of degrees **between** the pairs. The printed sentence calls S − E \"the contribution of degree heterogeneity under random within-pair assignment and max aggregation\" and does not say this.",
+      "failure_scenario": "Dev draws, macro: L − S = 0.012, S − E = 0.043. With L's degrees permuted over all eight sources (8 random permutations per fold): mean 0.660, so S − (full permutation) = 0.024 and (full permutation) − E = 0.019. More than half of the printed \"heterogeneity\" is the learned between-pair order. For OR: L − S = 0.035, S − full = 0.067. A reader takes 0.043 as the architecture's share and 0.012 as all that assignment adds; both readings are wrong.",
+      "verdict_impact": "None (descriptive). It distorts the only numbers that bear on the study's second question."
+    },
+    {
+      "id": "A3",
+      "severity": "Medium",
+      "location": "§3.1 groups; §3.3 \"Structural reports\"; generator `q_true` 0.75, `q_false` 0.03",
+      "claim": "**The OR component's discrimination is in the positive claims only, and there it depends on the reporting process.** A true base atom is considered by a source 25 times as often as a false atom, so correct positive claims have many reporters and the max over reporters lifts them. For negative claims the same rate works the other way: the wrong ones have more reporters. The text names the max, but not this 25:1 rate, and the report prints no split of OR by polarity (it does so for D).",
+      "failure_scenario": "Dev draws: mean reporters per claim 4.64 (POS correct) against 1.02 (POS wrong), and 1.08 (NEG correct) against 1.74 (NEG wrong). With **random** degrees AUC_OR is already 0.841 for POS claims alone and 0.398 for NEG claims alone; with L it is 0.904 and 0.508. So L brings the NEG claims, 68% of all OR claims (6,182 of 9,145), only up to chance. A reader of \"AUC_OR 0.64\" cannot see that it is a mixture of 0.90 and 0.51.",
+      "verdict_impact": "None on the verdict. It weakens \"ordinal discrimination within OR\": for two thirds of OR's claims there is none on the dev draws."
+    },
+    {
+      "id": "A4",
+      "severity": "Low",
+      "location": "§6.1 (\"What F1–F8 take as given\", \"Not covered by PRR\"), `audit/indep/pcm_loop.py`",
+      "claim": "**The PCM fit and the class typicalities, which carry AUC_OC, have no independent check anywhere in v0.6.** F1–F8 and PRR take the class units as given, and the post-run audit's step on the worlds is a determinism check. §6.1 allows the independent code to use v0.3's PCM loop, but no v0.6 control calls it.",
+      "failure_scenario": "I re-encoded dev draw 0 with a wrong η (4 times the value): F1–F4 all pass. A wrong typicality function or a unit attached to the wrong atom would change AUC_OC and M_w in every arm and pass F1–F8 and PRR.",
+      "verdict_impact": "Could in principle change the statistic unseen. The gap is disclosed, and the encoder is frozen v0.2 code, so I hold it Low."
+    },
+    {
+      "id": "A5",
+      "severity": "Low",
+      "location": "§6.1 table F2, F3; `fidelity.py` `_compare_record`, `f3`",
+      "claim": "**The step from d_s to the degree used for scoring is compared by none of F1–F8.** F2 compares the record's fractions; F3 takes `arms.supports` from the production side. The list of what the controls take as given does not name it.",
+      "failure_scenario": "I exchanged the degrees of the best and the worst source in L after S-12 on dev draw 0, with consistent scores: F1–F4 pass. In the run, `results.build_results` compares `float(d_s)` with the degree, and PRR recomputes the scores from its own d_s, so such an error would still be found, but after the verdict was formed.",
+      "verdict_impact": "None left, given `build_results` and PRR."
+    },
+    {
+      "id": "A6",
+      "severity": "Low",
+      "location": "§8 step 10 (\"The `seal.py` module is the sole reader of the sealed reference labels\"); `sealed_labels.py` (\"the single read of the truth in v0.6\"); `audit/worldset.py:44`",
+      "claim": "**The truth takes part in the choice of worlds before eligibility.** The validity rule calls `compute_H(…, world.truth, …)` in the attempt loop, outside the seal; |H| ≥ 10 depends on the truth of the encoded atoms. The two quoted sentences are therefore not exact, and the exception register, which lists `.params` reads, does not list this one. §9 mentions it only for the rehearsal.",
+      "failure_scenario": "A world is rejected as `h_too_small` because of its truth values, before F1–F4 and before the \"first\" label read. Only |H| is used and dropped at once; no score or estimate sees it. 0 of 100 development draws were rejected.",
+      "verdict_impact": "None expected."
+    },
+    {
+      "id": "A7",
+      "severity": "Low",
+      "location": "§3.3 (\"An error in a descriptive analysis\"), §4 outcome 1; `primary.py`, `attempts.py`, `results.py`",
+      "claim": "**A descriptive analysis can still remove the verdict,** through an exception. T-2's per-attempt computation, H2, H3, F6, the contested atoms and the building of `RESULTS.json` run in the same process before anything is written; an error in them is a crash with \"No verdict\" and a spent salt. The text says so, but the sentence \"nothing in it can change H1's verdict\" stands beside it.",
+      "failure_scenario": "A ValueError in the contested-atom code after `h1_test` has decided gives outcome 1 instead of outcome 3 or 4.",
+      "verdict_impact": "Only from a verdict to no verdict, never from one verdict to the other."
+    },
+    {
+      "id": "A8",
+      "severity": "Low",
+      "location": "§5 I-4; §3.1 eligibility; §3.3 \"≥ 5/≥ 5 sensitivity\"",
+      "claim": "**Eligibility and its sensitivity analysis are nearly empty.** Eligibility rejected 0 of 100 development draws. On the dev draws the smallest number of correct or wrong claims in any component-fold is 21 (OC), 11 (OR) and 9 (D), so the ≥ 5/≥ 5 subset is the whole sample.",
+      "failure_scenario": "The report shows \"≥ 5/≥ 5\" numbers equal to the main numbers, and a reader takes this as robustness to I-4, although no world was tested at the edge.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "A9",
+      "severity": "Low",
+      "location": "§6.3",
+      "claim": "**The gate shows that the test can fail on synthetic labels, not that H1 can fail in these worlds.** Its minus, null and control streams reverse the scores or draw labels that do not depend on them. No stream uses real labels with a system that lacks the property; the truth-free boundary forbade it.",
+      "failure_scenario": "The certificate is FALSIFIABLE, and at the same time the inverted-reliability system of A1 passes H1 with t = 19.",
+      "verdict_impact": "None; it limits what the certificate supports."
+    },
+    {
+      "id": "A10",
+      "severity": "Low",
+      "location": "§4 outcome 4; §6.2",
+      "claim": "**No sentence for a mean significantly below 0.50.** §6.2 calls t ≤ −t₀.₉₅ \"a valid finding against H1\", but outcome 4 prints only that \"a smaller discrimination is not excluded\".",
+      "failure_scenario": "With M̄ = 0.45 and t = −8 the report would still speak of a smaller discrimination that is not excluded.",
+      "verdict_impact": "None; wording only."
+    }
+  ],
+  "part2": [
+    {
+      "id": "B1",
+      "severity": "High",
+      "location": "Draft §1, first bullet",
+      "claim": "\"learns … from three quarters of the atom clusters … and **scores the claims of the remaining quarter (four folds, each held out once)**\" does not describe what is scored.",
+      "failure_scenario": "Of the 26,605 scored claims, 10,990 (41%) are on atoms of the held-out fold. 9,600 (36%) are on class atoms, which belong to no fold; the 60 OC claims of a world are scored in all four passes. 6,015 (23%, all in D) are on relation atoms of **other** folds, whose reports, where there are any, trained the degrees. A reader takes 0.686 as a held-out result, although OC, which carries 68% of the distance from 0.50, is never held out. §8 of the draft says so for OC, so the draft contradicts itself.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B2",
+      "severity": "Medium",
+      "location": "Draft §7, bullets 1 and 3",
+      "claim": "**\"H1 is supported, and clearly\"** reads the size of the test as strength of the system. The arm without learning passes the same test with a **larger** t.",
+      "failure_scenario": "Same statistic, same 30 worlds: arm E (equal degrees) mean 0.636, t = 26.9; L mean 0.686, t = 25.7. Audit arms: L's degrees inverted 0.622, t = 18.4; the **true reliabilities inverted** 0.594, t = 14.6, and all 30 worlds above 0.50. The draft gives E's level, but not that the verdict itself does not separate L from E or from a system that ranks its sources backwards.",
+      "verdict_impact": "None on the verdict; it is A1 of Part 1, confirmed on the run's worlds."
+    },
+    {
+      "id": "B3",
+      "severity": "Medium",
+      "location": "Draft §1 (\"the learned degrees against shuffled ones (H3)\"), §5 (the ΔHeterogeneity sentence), §7 bullet 4",
+      "claim": "**0.013 is not the difference between the learned and a random assignment.** Arm S swaps degrees inside matched pairs only and keeps the learned order between the pairs. Neither the run's report nor the draft says this.",
+      "failure_scenario": "Audit arm: L's degrees permuted over all eight sources (20 permutations per fold) give 0.654. L − that = 0.032 (OR 0.091; positive in 27 of 30 worlds); S − that = 0.020. So 0.020 of the printed ΔHeterogeneity of 0.037 is learned order that S retains. A reader concludes that correct assignment adds 0.013. The conclusion \"not established\" stays right: opportunity and coverage can explain either number.",
+      "verdict_impact": "None (descriptive)."
+    },
+    {
+      "id": "B4",
+      "severity": "Medium",
+      "location": "Draft §7 bullet 2 (\"OR is at 0.621\"); `REPORT.txt`, block 3 and the structural reports",
+      "claim": "**The OR value is a mixture that the report does not show.** For the negative claims, two thirds of OR, the learned scores order nothing.",
+      "failure_scenario": "Run's worlds, arm L: AUC 0.886 for the 2,982 positive OR claims, 0.495 for the 6,216 negative ones (68%). With random degrees: 0.836 and 0.388. The gap comes from the reporting rates (0.75 for true base atoms, 0.03 for false atoms) and the max over reporters. A reader of \"0.621\" expects some ordering in both kinds.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B5",
+      "severity": "Low",
+      "location": "Draft §5, \"The highest-scored claims\"; §7 bullet 7",
+      "claim": "**The summary is less than §3.3 (V1) defines,** and the output file is not named. V1 asks for U4's summary (SD, median, quartiles) and says that a mean over worlds can hide a world with a strong deterioration.",
+      "failure_scenario": "The table holds means only. \"The highest scores had fewer errors than their component in all three components\" is true of the means; in OR the set was not better in 3 of the 30 worlds. The file with the counts (`HIGHEST_SCORED.json`) is neither named nor in the results commit.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B6",
+      "severity": "Low",
+      "location": "Draft §4, §9; PREREG §6.1 (register), §8 steps 10.3 and 13.7",
+      "claim": "**Records that the PREREG wants named are missing.**",
+      "failure_scenario": "Not in the draft: the register line with role, folder and time; `COMPARE_1.json`, `INPUT_CHECK_1.json`, `PRR_RESULT.json`, `FINAL_RECORD.md`, the transcript with its SHA-256 before and after the removal of identifiers; the record of the release of the salt. A reader cannot check §4 of the draft from what it names.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B7",
+      "severity": "Low",
+      "location": "Draft §8 and §5; PREREG §9, \"Sentences of the run's own report\", 1 and 2",
+      "claim": "**The replacements are made, but not exactly as announced.**",
+      "failure_scenario": "§8 says that one sentence is replaced. It also keeps the second half of the old sentence as a new one (\"The plasmode's boundary rate … comes from synthetic scores.\"), which §9 does not contain. The sentence beside the identity of the means (no. 2) is added without saying that it comes from §9.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B8",
+      "severity": "Low",
+      "location": "Draft §2 (\"F1 to F8 passed\"; \"`report` was called only after that\"); §4, row \"Values compared\"",
+      "claim": "**Three statements have no record where the draft points.**",
+      "failure_scenario": "The run package records seven pre-run checks and `f6_ok`; F1–F5, F7 and F8 follow only from the code, which gives no valid outcome if one fails. No log shows when `report` was called or whether a file was read between 17:29:23Z and 17:30:01Z; this belongs in §9 (attested). The count 143,884 comes from an extra comparison of the Independent session, not from `compare.py`.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B9",
+      "severity": "Low",
+      "location": "Draft §10, \"A process argument\"",
+      "claim": "**The deviation has no time.**",
+      "failure_scenario": "Before the results commit, a salt in a process argument is a breach of confidentiality; after it, it is nothing. The draft does not say which. The other deviation is dated (17:00:04Z).",
+      "verdict_impact": "None expected: the draft speaks of a local process."
+    },
+    {
+      "id": "B10",
+      "severity": "Low",
+      "location": "Draft §7 bullet 5",
+      "claim": "**\"As in v0.5, a clear ordering on average\"** compares two measures. PREREG §2 says that no AUC on v0.5 worlds was computed by anyone; v0.5 showed pooled band errors that fall (0.507, 0.367, 0.179).",
+      "failure_scenario": "A reader takes it that v0.5 had a macro-AUC result.",
+      "verdict_impact": "None."
+    },
+    {
+      "id": "B11",
+      "severity": "Low",
+      "location": "Draft §7 bullet 5",
+      "claim": "**The band criterion is summarized from the in-sample version only.** §8 says that this version gives no evidence about unseen data.",
+      "failure_scenario": "\"In some worlds\" describes 4 failures in 30. In the cross-fitted rows, which §7 leaves out, HOLDS are 11 of 18, 8 of 17, 12 of 18 and 10 of 17 evaluable worlds, and 12 or 13 worlds per fold are undefined.",
+      "verdict_impact": "None."
+    }
+  ],
+  "provenance": {
+    "salt_matches": true,
+    "receipt_matches": true,
+    "clone_freeze_verifies": true,
+    "commit_order_ok": true,
+    "files_identical": true,
+    "seeds_equal": true,
+    "arrays_equal": true,
+    "worlds_equal": true,
+    "notes": "Clone at 861591b68b4cafdb2761a496df14a2dc06b66255. v0.6 verified with coverage, v0.5, v0.3 and v0.2 plain; exactly one commit (48e0037) touches the v0.6 manifest. After the freeze: efc3842 (freeze record only), 2a34bf1 (the two salt files only), 861591b (the run's files only). Commit times come from git; push times and the public visibility before the draw could not be checked. Seeds: own code, 1,473 of 1,473. Arrays: 30 split permutations and the bootstrap index array, NumPy. Worlds: generated again with the frozen code, a check of determinism, not an independent one; the truth closure, |H| and the PCM degrees were also recomputed with own code (largest difference 2.9e-15). All fields of RESULTS.json and 164 numeric lines of REPORT.txt were recomputed with own code without a difference (p within 3e-35)."
+  },
+  "final_log": {
+    "manifest_sha256": "97dd10e5238cb6b8df985fce755d68824de38275532c550ff86e1f7e25ff88f5",
+    "run_log_sha256": "c75893631195bddc4d8f5c1284b0b0658ca45d6385a63f75dce32cf2280a538f",
+    "run_log_byte_length": 4329
+  },
+  "summary": "The verdict (H1 supported, mean 0.686, t(29) = 25.69) is reproduced from the published inputs and follows from the pre-registered rule; the provenance holds. Part 1: {'High': 0, 'Medium': 3, 'Low': 7}. Part 2: {'High': 1, 'Medium': 3, 'Low': 7}. The main limits: H1 has almost no way to fail in these worlds (equal degrees pass with t = 26.9, inverted true reliabilities with t = 14.6, on the run's own worlds); arm S keeps learned order between the pairs, so 0.013 is not the gain over a random assignment (0.032 by a post hoc check); for negative relation claims the learned scores are at chance (0.495). One sentence of the draft's section 1 is false: only 41% of the scored claims are on held-out atoms."
+}

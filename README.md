@@ -72,6 +72,10 @@ The implementation and criterion checks G1–G7a held on 30 of 30 test worlds in
 - **G7a:** none of the named degenerate baselines scores under the criterion. v0.2 named five baselines, v0.3 four. In
   v0.3 the detector did not separate on 3 worlds.
 
+**H1 (v0.6), ordering within components:** the mean macro-AUC of the learned system's final scores exceeds 0.50 (0.686 over 30 of 30 worlds,
+t(29) = 25.69). This is a weak claim, and it says little about the learned source degrees: with equal degrees the same test gives 0.636, and even with
+the learned degrees inverted it would have been passed (0.623; post hoc). See [`REPORT_v0.6`](REPORT_v0.6.md), §7.
+
 Every pre-registered result was reproduced byte for byte, recomputed independently from blind inputs, and audited
 blind.
 
@@ -97,6 +101,9 @@ blind.
     the lowest to the highest band (0.507, 0.367, 0.179; descriptive). The verdict is unchanged.
   - The observed share, 0.80, equals the threshold; the verdict uses its lower bound. The post-run audit found that, on development worlds, the pre-registered rule is
     met with two bands instead of three, or at the next report density (m = 5).
+  - v0.6 (secondary, descriptive): the band rule again did not hold, 26 of 30 worlds (28 were needed).
+- **What learned source degrees add** (the open part of reading (b)): v0.6 has no test of it. The learned degrees were 0.013 above the same degrees swapped inside matched pairs of
+  sources; such a difference can arise without source-specific accuracy information.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
@@ -123,15 +130,14 @@ The library and the research versions are numbered separately.
 | v0.3 | T-1 again on new worlds (8 sources, class evidence that can be wrong); 50 test worlds; two blind reviews | [`SPEC_v0.3`](SPEC_v0.3.md), [`PREREG_v0.3`](prereg/PREREG_v0.3.md), [freeze record](prereg/v03/FREEZE_RECORD.md), [`REPORT_v0.3`](REPORT_v0.3.md) |
 | v0.4 | two descriptive design studies on why T-1 fails; plans committed before code | [`prereg/v04/`](prereg/v04/), [`REPORT_v0.4`](REPORT_v0.4.md) |
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
-| v0.6 | in preparation, not frozen, no result yet: do the final scores of the learned system rank correct above incorrect claims (macro-AUC above 0.50)? 30 new worlds | [`PREREG_v0.6`](prereg/PREREG_v0.6.md) (draft) |
+| v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
-- No pilot was run on v0.3 or v0.5 worlds before their freeze.
-- In v0.5 the hash of the verdicts was recorded independently before any result was read.
+- No pilot was run on v0.3, v0.5 or v0.6 worlds before their freeze.
+- In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. In v0.6 the digest of the salt was public before the run.
 
-The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 is in preparation: its pre-registration is a draft,
-nothing in it is frozen, and it has no result.
+The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 was frozen, run and audited in December 2026.
 
 ## Installation and use
 

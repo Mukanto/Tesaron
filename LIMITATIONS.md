@@ -40,7 +40,7 @@ protocols.
 
 ## 5. Design limitations recorded after the results
 
-The sections below were written after the v0.2–v0.5 results. They draw on the blind post-run audits and on an external
+The sections below were written after the v0.2–v0.6 results. They draw on the blind post-run audits and on an external
 review (2026-11-30). They describe the design and change no verdict.
 
 ### 5.1 Information from the reference world inside the system
@@ -123,6 +123,10 @@ lower bound of 0.80). If the true per-world rate is 0.95, 0.90, 0.85 or 0.80, th
 or 0.048 (`prereg/PREREG_v0.5.md` §7). At this size, a NOT DEMONSTRATED verdict is weak evidence that the property is
 absent.
 
+The opposite happened in v0.6. H1 (a mean macro-AUC above 0.50) was planned for a mean of 0.556, but in these worlds a system with equal source degrees reaches 0.636, and one with
+the learned degrees inverted 0.623 (post hoc). One third of the statistic is the class component, about 0.88 whatever the source degrees are, because its evidence starts
+from the true prototypes (§5.1). A supported H1 is therefore weak evidence about the learned degrees ([`REPORT_v0.6.md`](REPORT_v0.6.md) §7).
+
 ### 5.9 Reproducibility scope
 
 - Byte-for-byte reproduction was verified on Windows 11 with Python 3.14.2 and NumPy 2.4.1. The v0.5 runner refuses
@@ -140,7 +144,7 @@ absent.
   diagnostic was run, therefore cannot be checked from the git history.
 - From v0.2 on, each stage is a separate commit: freeze, salt, run, recomputation, report.
 - Commit times are not externally timestamped.
-- The freeze manifests of v0.2, v0.3 and v0.5 hash the core library, the audit code, `pyproject.toml` and `tests/`.
+- The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash the core library, the audit code, `pyproject.toml` and `tests/`.
   These files are kept unchanged so that the manifests still verify.
 
 ### 5.11 Who designed and reviewed

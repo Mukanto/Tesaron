@@ -1,0 +1,126 @@
+{
+  "checker_reports": {
+    "first": {
+      "counts": true,
+      "given": true,
+      "manifest_sha256": "4ef61e76706d599c11a3657f88b8857c83ccec003518fcd318133044831f827e",
+      "reason": null,
+      "sha256": "81cca7033c4dc178e07c5b48203ab354fb0ef72e470fe8b98b2ded62597c7fe2",
+      "valid": true
+    },
+    "repeat": {
+      "counts": false,
+      "given": false,
+      "manifest_sha256": null,
+      "reason": null,
+      "sha256": null,
+      "valid": false
+    }
+  },
+  "completeness": {
+    "attempts_used": 1,
+    "complete": true,
+    "input_check_complete": true,
+    "prr_complete": true,
+    "reasons": [],
+    "restart_permitted": false
+  },
+  "computation": {
+    "disagreements": [],
+    "first_confirmed_paths": {},
+    "objection_blocks": [],
+    "objections": [],
+    "pending_blocks": [],
+    "verdict_withdrawn": false,
+    "withdrawn_blocks": []
+  },
+  "format": "tesaron-v0.6-prr-compare-4",
+  "input_failures": {
+    "agent_check_records": {
+      "prr": "valid",
+      "resolution": null
+    },
+    "bootstrap_presence": {
+      "blocks": [],
+      "needed": true,
+      "present": true,
+      "reason": null,
+      "reported_by_agent": false,
+      "status": "agrees",
+      "withdrawn": false
+    },
+    "checker_report_valid": true,
+    "confirmed": [],
+    "field_failures": [],
+    "field_repeat_reason": null,
+    "n_confirmed": 0,
+    "tool_only": [],
+    "unconfirmed": [],
+    "withdrawn_blocks": []
+  },
+  "lock_sha256": "2877eacdef349ec174248a86732c595c42433df2356fe2c486c4cf565aca6991",
+  "n_confirmed": 0,
+  "pending": [],
+  "prr_attempt": 0,
+  "prr_attempts": [
+    {
+      "complete": true,
+      "index": 0,
+      "input_checks": {
+        "json_error": null,
+        "present": true,
+        "schema_errors": {
+          "count": 0,
+          "errors": []
+        },
+        "sha256": "c187b9e3c2c7f1e98639534817aa83f1beaa30db915758a19beb48626c1bfde1",
+        "valid": true
+      },
+      "prr_result": {
+        "json_error": null,
+        "present": true,
+        "schema_errors": {
+          "count": 0,
+          "errors": []
+        },
+        "sha256": "3b1914923738e45016e962d10be708bc217b010571ae4cb67cf94eb77feca9bb",
+        "valid": true
+      }
+    }
+  ],
+  "resolution_agent": null,
+  "run_consistency": {
+    "checked": [
+      "attempt_numbers",
+      "selected_numbers",
+      "status_counts",
+      "stop_rule_holds",
+      "outcome",
+      "h1_n",
+      "h1_df",
+      "h1_mean",
+      "h1_degenerate",
+      "h1_t_squared",
+      "mirror_status",
+      "bootstrap_and_intervals",
+      "discordance",
+      "mean_identity"
+    ],
+    "failed": []
+  },
+  "run_results": {
+    "expected_sha256": "8d821782c5c570ebf0cf2b93b9d5ac9257bf9873557ae0c03c0b9a203e7a9af5",
+    "json_error": null,
+    "present": true,
+    "schema_errors": {
+      "count": 0,
+      "errors": []
+    },
+    "sha256": "8d821782c5c570ebf0cf2b93b9d5ac9257bf9873557ae0c03c0b9a203e7a9af5",
+    "valid": true
+  },
+  "schema_sha256": "0902a4d0892b52dafca1304fc946347a2032dc3fae7294358a73999f99a1f9fb",
+  "status": "complete",
+  "verdict_withdrawn": false,
+  "withdrawn_blocks": []
+}
