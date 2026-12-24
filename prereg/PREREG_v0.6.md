@@ -1,9 +1,9 @@
 # Pre-registration: Tesaron v0.6
 
-**Status: DRAFT 3 (2026-12-06), not frozen; design accepted by the author's methodological review.** Appendix A (the text–code mapping table, draft A2) accepted by the author with T1–T6 decided (PLAN §8, item 4, step 3; changes in §10). Designer's proposals are marked as such.
+**Status: FROZEN.** The manifest is `prereg/v06/FREEZE_v0.6.json`; the freeze commit, its date and the core hash are in `prereg/v06/FREEZE_RECORD.md`. The drafts and their changes are listed in §10.
 
 - **Author:** Hazar Şimşek (theory and decisions). Design and draft: Claude (main session). Code: `kodlayici`
-  (Sonnet 5.5). Blind review: fresh agents in a separate session ("Independent"). Adversarial reading since 2026-12-22: GPT-6.3
+  (Sonnet 5.5; from the last corrections of part 3c-2, B on, 2026-12-22, Sonnet 5.6). Blind review: fresh agents in a separate session ("Independent"). Adversarial reading since 2026-12-22: GPT-6.3
   Astra (OpenAI), the "external model" of §10.
 - **Structure:** follows the Truth_Gate `PREREG_TEMPLATE.md` (protocol v0.5.1), as v0.3 and v0.5 did.
 - **Relation to earlier versions:** v0.2–v0.5 are closed, and their verdicts and readings stand. v0.6 is a new
@@ -1285,7 +1285,8 @@ derived from these numbers. The binomial model assumes independent attempts with
   v0.6 development modules (700000–759999: worlds 700000 + i, encoders 710000 + i, splits 720000 + i, the reserved
   permutation range 730000 + i, the structural test vectors 740000 + i, the report halves 750000 + i), the plasmode
   runs (calibration 760000 + i, power 770000 + i, experiments 780000), and the real seeds of v0.3 and v0.5 (range
-  1,000,000 to 1,000,999,999). The complete list is compiled from the repository before the freeze.
+  1,000,000 to 1,000,999,999). The complete list, compiled from the code before the freeze, is in §10 (2026-12-24); every one of
+  its seeds lies below 1,001,000,000.
 - **Confirmatory derivation (frozen before the salt is drawn; designer's text of draft 3):**
   - **Inputs.** core = the value of the field `core_sha256` in `prereg/v06/FREEZE_v0.6.json`, 64 lower-case hex
     characters, as written by `audit/freeze.py` (the SHA-256 of the sorted "path:hash" lines of the manifest's file
@@ -6142,6 +6143,29 @@ The author chose (a): a small fourteenth round that removes both inconsistencies
 - **The checks:** the designer's own check (verdict, parameters, counts, Wilson bounds computed again, file table, exactly two new files) and the gate part of the pre-freeze check (`prefreeze_check.check_gate`) found no problem. The index of kapi-oss did not change.
 - **What it shows and what it does not** is in §6.3. The labels are synthetic. The certificate says that the decision rule can hold and can fail, and follows the direction of the scores. It says nothing about the system's real performance, and 5 of 100 in the null world is no calibration of the 5% level.
 - **Before the commit of this record** the full suite runs on Linux and on Windows with the certificate in place; the message of the commit gives the result.
+
+### Before the freeze (step 8 of §8, 2026-12-24)
+
+- **The commit of the certificate:** `fb03d7bd59da2c3393a6c8c19fd7e03bbc4f001b` (parent `57ac643`), with the record above. Full suite before it, with the certificate in place: Linux 3138 tests, none failed, 3 skipped; Windows 3138, none failed, 6 skipped. The public test service on it: run 51498309702, the pinned environment (named "v0.5 environment") green on Windows and on Linux; the six jobs with the newest NumPy, which are for information only, failed, and their failures were not examined one by one.
+- **The complete list of development and earlier seeds (§7),** compiled from the code: every integer constant of at least 10,000 in `audit/` and `tesaron/`, with the offsets and the hash formulas that use them.
+
+  | Range | Use |
+  |---|---|
+  | 700000–759999 | the v0.6 development modules: worlds, encodings, splits, permutations, test vectors, report halves, each base + i with i < 10000; the bootstrap seed 739999 of the synthetic rehearsals lies in it |
+  | 760000 + i, 770000 + i, 780000 | the plasmode: calibration, power, experiments, always with a spawn key |
+  | 850000 + i, 860000 + i | v0.5's density study: worlds, encodings |
+  | 900000–900999 | v0.2's development mode, its gate and its draw study; the smoke test of `tesaron/` |
+  | 930000–979999 | v0.3's development sets, gate and design studies with their encoder, auxiliary, permutation and n2 seeds; v0.5's development mode |
+  | 980000–999999 | v0.4's pre-study |
+  | 1,000,000–1,000,999,999 | the salted seeds of the real runs of v0.2, v0.3 and v0.5 |
+  | 1729, 2718, 3141 | the sampling generators of three design studies of v0.2 and v0.3 |
+  | 20261105 | the base seed of the gates (Truth_Gate's default), always with a stream name |
+
+  Every one lies below 1,001,000,000, and every confirmatory seed at or above 2,000,000,000 (§7), so none can repeat. §7 had named neither v0.2's seeds nor the last two rows; the conclusion does not change.
+- **The gate summary of the development counts (§6.3),** the other check that falls due before the freeze: no component-fold of the 30 worlds has fewer than two claims (`DEV_COUNTS_F4.json`, `all_at_least_two`; S6 step 01).
+- **C3 before the freeze:** no file of `audit/` or `tesaron/` has changed since `b6765c8` but the two of the gate, and none of the five contract files; the rehearsals still stand.
+- **The author's decision:** "Testler temizse son kontrolleri zincir olarak onaylıyorum" (If the tests are clean, I approve the final checks as a chain; 2026-12-24). It covers the checks of step 8 and the rehearsal of the salt draw. It covers no commit, no push, no freeze, no salt and no run. The results of the checks go into `prereg/v06/FREEZE_RECORD.md`.
+- **One correction after these checks:** the line on the code at the head of this file named only Sonnet 5.5. By the transcripts, the coder ran as Sonnet 5.5 up to the first correction round of part 3c-2, B, and as Sonnet 5.6 after it (from 2026-12-22, 01:03 UTC); the line now names both. On 2026-12-01 the main session (Claude Opus 5.5) also edited three modules of the sealed plasmode (`calibrate.py`, `output.py`, `runner.py`) and their tests itself. Nothing else in this file changed but this entry. With the final text the full suite on Windows and every part of the pre-freeze check but the reproduction, which does not read this file, ran again without a failure. The author approved the correction together with the freeze; the words are in `prereg/v06/FREEZE_RECORD.md`.
 
 ## Appendix A. Text–code mapping table (PLAN §8, step 3; draft A2, 2026-12-06)
 

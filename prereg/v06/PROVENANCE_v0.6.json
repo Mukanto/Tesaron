@@ -1,0 +1,364 @@
+{
+  "provenance_format": 1,
+  "records": [
+    {
+      "file": "audit/v06/sealed_labels.py",
+      "function": "SealedLabels.claim_labels",
+      "row_id": "A10",
+      "sha256": "9aa87250a967f780da2b105b356c99decd180754de35e1f75568dd5811f8c195",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/estimate.py",
+      "function": "learn_support",
+      "row_id": "A12",
+      "sha256": "8b2e3f277a400c9c62e082bcb5a85227bb6259b174d7671bb8a663a0bc773bcf",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/estimate.py",
+      "function": "equal_c",
+      "row_id": "A13",
+      "sha256": "8b2e3f277a400c9c62e082bcb5a85227bb6259b174d7671bb8a663a0bc773bcf",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/estimate.py",
+      "function": "learn_support",
+      "row_id": "A14",
+      "sha256": "8b2e3f277a400c9c62e082bcb5a85227bb6259b174d7671bb8a663a0bc773bcf",
+      "status": "reuse"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a7463f4437761130914635d8d1924d462daf71453f43dcbbe05cb6194f7aca8d",
+      "file": "tesaron/degrees.py",
+      "function": "support_degrees_from_world",
+      "row_id": "A15",
+      "sha256": "a7463f4437761130914635d8d1924d462daf71453f43dcbbe05cb6194f7aca8d",
+      "status": "frozen"
+    },
+    {
+      "file": "audit/v06/units.py",
+      "function": "relation_units",
+      "row_id": "A16",
+      "sha256": "89cea535dd5f849a692d4100214d8731d249f6ed3c88fa047e7229b1d3a2a09e",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/scores.py",
+      "function": "claim_scores",
+      "row_id": "A17",
+      "sha256": "50802330fde6d8df17a14b84dad7261108eb88ae9a69fd0ee2611c3a985aba45",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/scores.py",
+      "function": "initial_facts",
+      "row_id": "A17",
+      "sha256": "50802330fde6d8df17a14b84dad7261108eb88ae9a69fd0ee2611c3a985aba45",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/universe.py",
+      "function": "evaluate_pass",
+      "row_id": "A18",
+      "sha256": "79cc1b96f1f169bee564edf1613c0843a1b7cc55d535faf4b8557701ce2db080",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/groups.py",
+      "function": "assign_groups",
+      "row_id": "A19",
+      "sha256": "60e1709304efd198f9dd3962c9d0852d707303f999724603a34bd721daa0a6f1",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/auc.py",
+      "function": "macro_auc",
+      "row_id": "A20",
+      "sha256": "29e08da5769827346a929970712db5e40b465c981e57c07f22835fef68b86709",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/auc.py",
+      "function": "tie_aware_auc",
+      "row_id": "A20",
+      "sha256": "29e08da5769827346a929970712db5e40b465c981e57c07f22835fef68b86709",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "access_profile",
+      "row_id": "A27",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "coverage_counts",
+      "row_id": "A27",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "opportunity_reports",
+      "row_id": "A27",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "r1_accessibility",
+      "row_id": "A27",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "source_counts",
+      "row_id": "A27",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "pair_sources",
+      "row_id": "A28",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/pairs.py",
+      "function": "within_pair_permutations",
+      "row_id": "A28",
+      "sha256": "65180201da94418c418c03b6e0cf49d2458ecb7093463c57b319b597d01b5cf0",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/estimate.py",
+      "function": "s12_closure",
+      "row_id": "A38",
+      "sha256": "8b2e3f277a400c9c62e082bcb5a85227bb6259b174d7671bb8a663a0bc773bcf",
+      "status": "reuse"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "band_outcome",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "flat_profile_probability",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "poisson_binomial",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "tail_at_least",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "undefined_as_fails_row",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "file": "audit/v05/runner/arms.py",
+      "function": "wilson_row",
+      "row_id": "A39",
+      "sha256": "a34ca65f9fc87cd5ec67bd5f9f5952e9911005e91315ecde57b5d1a2463aa251",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "2db07d44a416c2b40f624e2ba577d59f486aa04230b167b1fa7002fbe6034214",
+      "file": "audit/v05/worlds.py",
+      "function": "generate_world_v05",
+      "row_id": "A4",
+      "sha256": "2db07d44a416c2b40f624e2ba577d59f486aa04230b167b1fa7002fbe6034214",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "bc61d2efcf9ef60d27d3bcf65652853e600c1f3cc55a3e661b295425f3d236ad",
+      "file": "tesaron/encoder/context.py",
+      "function": "Context.from_world",
+      "row_id": "A5",
+      "sha256": "bc61d2efcf9ef60d27d3bcf65652853e600c1f3cc55a3e661b295425f3d236ad",
+      "status": "frozen"
+    },
+    {
+      "file": "audit/v06/drawing.py",
+      "function": "encode_at",
+      "row_id": "A5",
+      "sha256": "3d32d9d20d1eb17eefc00027e176c46406fdeddca2f26243e43536d4a412f09c",
+      "status": "reuse"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "8cba8b7a568d1fe08d416f4b88a283c1c9c5bd625b3a467895b6d1743fdeacbe",
+      "file": "audit/v03/prefreeze_check.py",
+      "function": "first_difference",
+      "row_id": "A58",
+      "sha256": "8cba8b7a568d1fe08d416f4b88a283c1c9c5bd625b3a467895b6d1743fdeacbe",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "dda46f6349a53a2f9375ab03f4fb02abc6b8674513e34705ab7e8819cc98a576",
+      "file": "audit/prefreeze_check.py",
+      "function": "gate_file_hashes",
+      "row_id": "A58",
+      "sha256": "dda46f6349a53a2f9375ab03f4fb02abc6b8674513e34705ab7e8819cc98a576",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "load_manifest",
+      "row_id": "A58",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "sha256_file",
+      "row_id": "A58",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "verify_manifest",
+      "row_id": "A58",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "_expand",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "core_hash",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "load_manifest",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "sha256_file",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "dda46f6349a53a2f9375ab03f4fb02abc6b8674513e34705ab7e8819cc98a576",
+      "file": "audit/prefreeze_check.py",
+      "function": "staged_blobs",
+      "row_id": "A59",
+      "sha256": "dda46f6349a53a2f9375ab03f4fb02abc6b8674513e34705ab7e8819cc98a576",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "verify_manifest",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "file": "audit/freeze.py",
+      "function": "write_manifest",
+      "row_id": "A59",
+      "sha256": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+      "status": "frozen"
+    },
+    {
+      "earlier_manifest": "prereg/v05/FREEZE_v0.5.json",
+      "earlier_sha256": "2db07d44a416c2b40f624e2ba577d59f486aa04230b167b1fa7002fbe6034214",
+      "file": "audit/v05/worlds.py",
+      "function": "check_valid_v05",
+      "row_id": "A6",
+      "sha256": "2db07d44a416c2b40f624e2ba577d59f486aa04230b167b1fa7002fbe6034214",
+      "status": "frozen"
+    },
+    {
+      "file": "audit/v06/outer.py",
+      "function": "inputs_of",
+      "row_id": "A7",
+      "sha256": "460d09b437fabeff8543f647b4b8973f06a13681e3388e80ce8d3a72ff9a9b63",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/folds.py",
+      "function": "fold_reports_balanced",
+      "row_id": "A8",
+      "sha256": "307ea2a2000c3988378a75c913c1524162833a044100a9951fdf18f58bcbe62e",
+      "status": "reuse"
+    },
+    {
+      "file": "audit/v06/folds.py",
+      "function": "split_relation_atoms_balanced",
+      "row_id": "A8",
+      "sha256": "307ea2a2000c3988378a75c913c1524162833a044100a9951fdf18f58bcbe62e",
+      "status": "reuse"
+    }
+  ]
+}
