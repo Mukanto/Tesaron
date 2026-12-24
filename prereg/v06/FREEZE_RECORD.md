@@ -26,3 +26,12 @@ A commit cannot hold its own id; the id comes, with the date of the commit, in t
 | Forms and freeze path | `python -B -m unittest tests.test_v06_freeze_path; python -B prova.py for its four parts` | 0 | `OK, then four times BAD: []` |
 | Public refs | `python -B genel_ref.py, remote_snapshot from a fresh clone` | 0 | `10 public refs, every one resolves to a commit; main fb03d7bd59da2c3393a6c8c19fd7e03bbc4f001b` |
 | Pre-freeze check | `python -B -m audit.v06.prefreeze_check` | 0 | `PRE-FREEZE CHECK OK` |
+
+
+## Salt drawn (addendum)
+
+| Item | Value |
+|---|---|
+| Salt digest (SHA-256 of the decoded 32 bytes) | `5cfa967cd6d57d6c890cb1961667917d32ee779ef377f0f9069be739ee8a3263` |
+| Freeze commit | `48e0037a58a9733eaaa35303c35733f668d4857f` |
+| Freeze commit date | `2026-12-24T18:31:12+03:00` |
