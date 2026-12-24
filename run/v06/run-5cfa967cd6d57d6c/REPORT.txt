@@ -1,0 +1,254 @@
+This is the run's own report, written before the post-run recomputation of §6.1. The final report is that of §8 step 14.
+
+H1 is supported: the equal-weight macro-AUC of the learned system's final scores exceeds the chance reference 0.50 (mean 0.686 over 30 eligible worlds; one-sided one-sample t-test, t(29) = 25.69, p < 0.0001, α = 0.05; one-sided 95% bootstrap lower bound 0.674). On average over the components, folds and worlds, each with equal weight, the system scores ordered reference-correct above reference-incorrect claims of the same component more often than the reverse. This does not show that the discrimination comes from the learned source degrees.
+Zero-variance case: did not occur.
+
+H1 scope
+Under the prespecified synthetic world-generating distribution and evaluation protocol, v0.6 tests confirmatorily the ordinal discrimination of the L arm's final system scores within the OC/OR/D components, through whether the equal-weight macro-AUC exceeds the chance reference of 0.50.
+This result does not by itself show that the ordinal discrimination comes from the learned source degrees, that the source degrees add a contribution over the architecture, or that the correct source assignment is superior to a random assignment.
+H1 is not independent confirmatory evidence that the learned source degrees carry source-specific accuracy information. Nor does it test the cross-layer OC–OR–D ordering or global ordinal monotonicity over all claims.
+A macro-AUC above 0.50 is compatible with accuracy deteriorating at the highest scores, including within a component. H1 gives no guarantee about the error rate of the highest-scored claims.
+Because of H3's descriptive status in v0.6, the H1 result will not be interpreted as a source-specific learning contribution.
+
+Expected result
+On the basis of the previously known v0.5 results and the present architectural considerations, support for H1 (rejection of H0) may be expected. Such an outcome would support the first part of A-7(b), the within-component ordinal discrimination of the learned system's final scores. It would not answer the second part, the main forward-looking scientific claim: whether learned source-specific reliability degrees carry accuracy information beyond the architecture and structural reporting opportunities. v0.6 cannot test that claim confirmatorily; H3 is descriptive following the K0 diagnosis in plasmode run 3, regardless of H1's result.
+H1 nevertheless remains the prespecified and only confirmatory test. If H1 is not supported (H0 is not rejected), this would be a finding against the expected ordinal discrimination at the size the design was planned for (a macro-AUC of 0.556) and would warrant reassessment of the current ordinal-validity expectation. It would not exclude a smaller discrimination, and non-rejection alone does not establish that ordinal validity is absent.
+The expectation concerning H1 reflects information already known from v0.5 and the present architecture. It does not constitute knowledge of the v0.6 result or justify subsequent design adaptation.
+
+Component AUCs
+Component AUCs of the learned system over 30 eligible worlds (a world's component AUC is the mean of its four folds' component AUCs):
+OC: mean 0.882, SD 0.031, median 0.879, Q1 0.867, Q3 0.904
+OR: mean 0.621, SD 0.083, median 0.626, Q1 0.571, Q3 0.670
+D: mean 0.555, SD 0.073, median 0.548, Q1 0.504, Q3 0.606
+H1 does not require each component to exceed 0.50.
+
+Mirror identity
+The component-wise reversal identity was verified: the reversed-score macro-AUC equals 1 − a, and the corresponding one-sample t-statistic equals −t. The reversal is an implementation-correctness check, not a separate inferential hypothesis test; no independent rejection criterion is applied.
+
+H3, descriptive
+Delta_H3,w = M_w(L) − M_w(S) over 30 eligible worlds (matched within-pair comparison; the S value is the mean of the 16 within-pair permutations):
+world value (macro-AUC): mean 0.013, SD 0.016, median 0.014, Q1 0.005, Q3 0.020
+OC: mean 0.000, SD 0.001, median 0.000, Q1 0.000, Q3 0.001
+OR: mean 0.036, SD 0.044, median 0.041, Q1 0.017, Q3 0.065
+D: mean 0.001, SD 0.006, median 0.001, Q1 -0.003, Q3 0.005
+
+The matched within-pair H3 comparison is reported descriptively and independently of H1. In Run 3's opportunity-conditional κ = 0 K0 diagnostic, the historical sequential rule R1 ∩ R3 was met in 763 of 2,000 simulated experiments at N = 30. This shows that the historical sequential criterion can be met under this diagnostic setup. Accordingly, the observed L–S difference is not treated as confirmatory evidence of source-specific accuracy-reliability learning. K0 is not the full H3 null, not a nominal type-I calibration, and not a correction distribution; it is not subtracted from the H3 difference.
+
+No bootstrap confidence interval or inferential uncertainty statement is produced for H3.
+
+K0 is a separate historical plasmode diagnostic of Run 3 (its one-sided 95% Wilson upper bound was 0.3995); it was not computed on this run's worlds.
+
+H2, descriptive
+Levels of the arms E and S over 30 eligible worlds:
+E, world value (macro-AUC): mean 0.636, SD 0.028, median 0.637, Q1 0.617, Q3 0.653
+E, OC: mean 0.881, SD 0.031, median 0.877, Q1 0.866, Q3 0.902
+E, OR: mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500
+E, D: mean 0.528, SD 0.078, median 0.526, Q1 0.471, Q3 0.585
+S, world value (macro-AUC): mean 0.674, SD 0.033, median 0.674, Q1 0.649, Q3 0.698
+S, OC: mean 0.882, SD 0.031, median 0.878, Q1 0.868, Q3 0.903
+S, OR: mean 0.585, SD 0.060, median 0.578, Q1 0.548, Q3 0.631
+S, D: mean 0.554, SD 0.072, median 0.552, Q1 0.502, Q3 0.605
+Arm E gives every source the same degree, so its AUC_OR is 0.50 by construction; arm S permutes the learned degrees within matched pairs. Their levels are printed so that the level of L is not read alone.
+ΔH2 = ΔH3 + ΔHeterogeneity on the same worlds (an identity of the means); the S–E difference is never called a pure architectural effect.
+ΔHeterogeneity is the contribution of degree heterogeneity under random within-pair assignment and max aggregation.
+Number of eligible worlds: 30.
+ΔH2 = AUC_L − AUC_E, ΔH3 = AUC_L − AUC_S, ΔHeterogeneity = AUC_S − AUC_E over 30 eligible worlds:
+world value (macro-AUC): identity of the means holds exactly (ΔH2 0.050 = ΔH3 0.013 + ΔHeterogeneity 0.037)
+  ΔH2: mean 0.050, SD 0.028, median 0.050, Q1 0.030, Q3 0.068
+  ΔH3: mean 0.013, SD 0.016, median 0.014, Q1 0.005, Q3 0.020
+  ΔHeterogeneity: mean 0.037, SD 0.020, median 0.035, Q1 0.026, Q3 0.052
+OC: identity of the means holds exactly (ΔH2 0.001 = ΔH3 0.000 + ΔHeterogeneity 0.001)
+  ΔH2: mean 0.001, SD 0.002, median 0.000, Q1 0.000, Q3 0.001
+  ΔH3: mean 0.000, SD 0.001, median 0.000, Q1 0.000, Q3 0.001
+  ΔHeterogeneity: mean 0.001, SD 0.001, median 0.000, Q1 0.000, Q3 0.001
+OR: identity of the means holds exactly (ΔH2 0.121 = ΔH3 0.036 + ΔHeterogeneity 0.085)
+  ΔH2: mean 0.121, SD 0.083, median 0.126, Q1 0.071, Q3 0.170
+  ΔH3: mean 0.036, SD 0.044, median 0.041, Q1 0.017, Q3 0.065
+  ΔHeterogeneity: mean 0.085, SD 0.060, median 0.078, Q1 0.048, Q3 0.131
+D: identity of the means holds exactly (ΔH2 0.027 = ΔH3 0.001 + ΔHeterogeneity 0.026)
+  ΔH2: mean 0.027, SD 0.013, median 0.029, Q1 0.016, Q3 0.037
+  ΔH3: mean 0.001, SD 0.006, median 0.001, Q1 -0.003, Q3 0.005
+  ΔHeterogeneity: mean 0.026, SD 0.013, median 0.024, Q1 0.016, Q3 0.037
+Two-sided 95% percentile bootstrap intervals, world level (descriptive; none for ΔH3, none per component):
+ΔH2 [0.039, 0.059]
+ΔHeterogeneity [0.030, 0.044]
+
+HB
+Plasmode run 3, H1 boundary (π = 1): 111 of 2,000 rejections at N = 30 (0.0555); 6,005 of 110,000 over the N grid (0.0546); the 55 grid points share the same power bank and are not independent experiments. No criterion was prespecified for HB. These results are reported descriptively and do not alter the H1 threshold or sample size.
+
+Limitations
+These results come from synthetic worlds generated by code written by the same model family that designed and coded the system. The decoder was given the true rules. The class evidence, on which OC and part of D rest, starts from the generator's true class prototypes and uses its true noise level; it is not learned from the sources. The results say nothing about natural-language input or about calibration.
+The 5% level of the H1 test is nominal. It assumes that the t distribution describes the mean of 30 world values, and no study shows this for the system's own scores; the plasmode's boundary rate (0.0555 at N = 30) comes from synthetic scores.
+The estimator's conflict handling, like the decoder's, is supplied with the true rules. Neither H1 nor H3 identifies the contribution of rule-mediated conflict relative to direct disagreement in estimating source degrees. There is one world generator (D4); the worlds and the system come from one model family. Unseen sources are not tested (D3), and no open-world generalization is evaluated. Class evidence is a shared context: OC is not held out and is scored in every evaluation pass. Cross-fold logical dependence is limited, not removed; the safety wall addresses only the direct training-closure overlap. The estimand depends on the eligibility rule (D2.4), the four-fold atom-cluster design (F = 4), and the generation settings (m = 4, ω = 1). H1 is within-component: it does not test cross-component ordering or isolate the contribution of the learned source degrees. H3 is descriptive and is reported independently of H1. In Run 3's simulated plasmode experiments, the historical sequential rejection rule (R1 ∩ R3), requiring a rejection by the H1 test followed by one by the H3 test, was met in 763 of 2,000 opportunity-conditional (κ = 0) K0 experiments (38.15%) at N = 30. This is a diagnostic of that historical sequential rule under K0; it is neither the full H3 null nor an estimate of the nominal type-I error, and it is not an inferential result for the current descriptive H3 analysis. It is not subtracted from or used to correct the H3 contrast. It indicates that opportunity and coverage information can produce an apparent matched within-pair L–S difference even at κ = 0 under this diagnostic setup. T-2-L is in-sample and provides no evidence about unseen data; the cross-fitted T-2 is descriptive. Neither provides evidence about unseen sources or worlds from another generator.
+
+Further descriptive analyses (§3.3)
+Number of eligible worlds: 30.
+
+Sensitivity arms E_min and E_max (T5; descriptive; no ordering of the arms is assumed)
+Number of evaluable worlds: 30
+E_min: world value M_w mean 0.641, SD 0.027, median 0.640, Q1 0.618, Q3 0.657
+E_min: ΔH2 = M_w(L) − M_w(E_min) mean 0.045, SD 0.028, median 0.045, Q1 0.029, Q3 0.061
+E_min: ΔHeterogeneity = M_w(S) − M_w(E_min) mean 0.032, SD 0.020, median 0.031, Q1 0.020, Q3 0.047
+E_max: world value M_w mean 0.631, SD 0.030, median 0.630, Q1 0.607, Q3 0.651
+E_max: ΔH2 = M_w(L) − M_w(E_max) mean 0.055, SD 0.027, median 0.057, Q1 0.040, Q3 0.073
+E_max: ΔHeterogeneity = M_w(S) − M_w(E_max) mean 0.043, SD 0.019, median 0.044, Q1 0.031, Q3 0.057
+
+Other arms (world value and component AUCs, summarized over worlds)
+in-sample learned arm: 30 world(s)
+  world value: mean 0.693, SD 0.037, median 0.693, Q1 0.670, Q3 0.721
+  OC: mean 0.881, SD 0.032, median 0.877, Q1 0.865, Q3 0.903
+  OR: mean 0.644, SD 0.049, median 0.645, Q1 0.605, Q3 0.681
+  D: mean 0.553, SD 0.078, median 0.558, Q1 0.504, Q3 0.610
+true-reliability reference arm: 30 world(s)
+  world value: mean 0.725, SD 0.030, median 0.719, Q1 0.702, Q3 0.736
+  OC: mean 0.885, SD 0.031, median 0.879, Q1 0.870, Q3 0.904
+  OR: mean 0.710, SD 0.052, median 0.711, Q1 0.670, Q3 0.743
+  D: mean 0.579, SD 0.071, median 0.579, Q1 0.531, Q3 0.639
+
+Pooled AUC of the L arm only (all claims of a fold in one set; mean of the four folds per world; no confirmatory evidence of cross-component ordering)
+pooled AUC: mean 0.726, SD 0.048, median 0.735, Q1 0.696, Q3 0.762
+
+Source-path-sensitive subset (s_all1 differs from s_class; the same mask in every arm; arms L, S, E, IN, TRUE)
+Worlds: 30; kept claims by component OC 715, OR 9198, D 7865; claims removed 8827 in 30 world(s).
+arm L, world value: mean 0.584, SD 0.043, median 0.577, Q1 0.551, Q3 0.610; undefined in 20 world(s)
+arm L, OC: mean 0.679, SD 0.086, median 0.672, Q1 0.639, Q3 0.754; undefined in 20 world(s)
+arm L, OR: mean 0.621, SD 0.083, median 0.626, Q1 0.571, Q3 0.670
+arm L, D: mean 0.516, SD 0.115, median 0.477, Q1 0.453, Q3 0.606
+arm S, world value: mean 0.572, SD 0.055, median 0.575, Q1 0.540, Q3 0.613; undefined in 20 world(s)
+arm S, OC: mean 0.662, SD 0.111, median 0.666, Q1 0.584, Q3 0.762; undefined in 20 world(s)
+arm S, OR: mean 0.585, SD 0.060, median 0.578, Q1 0.548, Q3 0.631
+arm S, D: mean 0.515, SD 0.116, median 0.482, Q1 0.439, Q3 0.603
+arm E, world value: mean 0.519, SD 0.063, median 0.547, Q1 0.451, Q3 0.562; undefined in 20 world(s)
+arm E, OC: mean 0.623, SD 0.120, median 0.642, Q1 0.584, Q3 0.687; undefined in 20 world(s)
+arm E, OR: mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500
+arm E, D: mean 0.463, SD 0.121, median 0.445, Q1 0.363, Q3 0.577
+arm IN, world value: mean 0.588, SD 0.051, median 0.588, Q1 0.538, Q3 0.639; undefined in 20 world(s)
+arm IN, OC: mean 0.663, SD 0.096, median 0.661, Q1 0.619, Q3 0.729; undefined in 20 world(s)
+arm IN, OR: mean 0.644, SD 0.049, median 0.645, Q1 0.605, Q3 0.681
+arm IN, D: mean 0.516, SD 0.121, median 0.491, Q1 0.429, Q3 0.616
+arm TRUE, world value: mean 0.632, SD 0.038, median 0.631, Q1 0.602, Q3 0.659; undefined in 20 world(s)
+arm TRUE, OC: mean 0.676, SD 0.084, median 0.665, Q1 0.605, Q3 0.754; undefined in 20 world(s)
+arm TRUE, OR: mean 0.710, SD 0.052, median 0.711, Q1 0.670, Q3 0.743
+arm TRUE, D: mean 0.541, SD 0.119, median 0.513, Q1 0.473, Q3 0.645
+L − S, world value: mean 0.012, SD 0.033, median 0.007, Q1 -0.009, Q3 0.018; undefined in 20 world(s)
+L − S, OC: mean 0.017, SD 0.043, median 0.003, Q1 0.000, Q3 0.007; undefined in 20 world(s)
+L − S, OR: mean 0.036, SD 0.044, median 0.041, Q1 0.017, Q3 0.065
+L − S, D: mean 0.001, SD 0.010, median 0.001, Q1 -0.004, Q3 0.007
+
+Assignment-sensitive subset (max over the 16 permutations of L's degrees exceeds the min; ε = 0; one mask per world-fold, the same in every arm; arms L, S, E, IN, TRUE)
+Worlds: 30; kept claims by component OC 201, OR 8364, D 2794; claims removed 15246 in 30 world(s).
+arm L, world value: mean 0.525, SD undefined, median 0.525, Q1 0.525, Q3 0.525; undefined in 29 world(s)
+arm L, OC: mean 0.562, SD undefined, median 0.562, Q1 0.562, Q3 0.562; undefined in 29 world(s)
+arm L, OR: mean 0.604, SD 0.083, median 0.617, Q1 0.552, Q3 0.660
+arm L, D: mean 0.705, SD 0.125, median 0.702, Q1 0.629, Q3 0.800; undefined in 2 world(s)
+arm S, world value: mean 0.541, SD undefined, median 0.541, Q1 0.541, Q3 0.541; undefined in 29 world(s)
+arm S, OC: mean 0.539, SD undefined, median 0.539, Q1 0.539, Q3 0.539; undefined in 29 world(s)
+arm S, OR: mean 0.563, SD 0.055, median 0.564, Q1 0.534, Q3 0.609
+arm S, D: mean 0.677, SD 0.105, median 0.687, Q1 0.599, Q3 0.757; undefined in 2 world(s)
+arm E, world value: mean 0.531, SD undefined, median 0.531, Q1 0.531, Q3 0.531; undefined in 29 world(s)
+arm E, OC: mean 0.625, SD undefined, median 0.625, Q1 0.625, Q3 0.625; undefined in 29 world(s)
+arm E, OR: mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500
+arm E, D: mean 0.490, SD 0.029, median 0.500, Q1 0.477, Q3 0.500; undefined in 2 world(s)
+arm IN, world value: mean 0.572, SD undefined, median 0.572, Q1 0.572, Q3 0.572; undefined in 29 world(s)
+arm IN, OC: mean 0.625, SD undefined, median 0.625, Q1 0.625, Q3 0.625; undefined in 29 world(s)
+arm IN, OR: mean 0.628, SD 0.049, median 0.633, Q1 0.594, Q3 0.664
+arm IN, D: mean 0.686, SD 0.125, median 0.696, Q1 0.615, Q3 0.752; undefined in 2 world(s)
+arm TRUE, world value: mean 0.532, SD undefined, median 0.532, Q1 0.532, Q3 0.532; undefined in 29 world(s)
+arm TRUE, OC: mean 0.375, SD undefined, median 0.375, Q1 0.375, Q3 0.375; undefined in 29 world(s)
+arm TRUE, OR: mean 0.694, SD 0.052, median 0.688, Q1 0.647, Q3 0.732
+arm TRUE, D: mean 0.737, SD 0.120, median 0.713, Q1 0.645, Q3 0.836; undefined in 2 world(s)
+L − S, world value: mean -0.016, SD undefined, median -0.016, Q1 -0.016, Q3 -0.016; undefined in 29 world(s)
+L − S, OC: mean 0.023, SD undefined, median 0.023, Q1 0.023, Q3 0.023; undefined in 29 world(s)
+L − S, OR: mean 0.041, SD 0.048, median 0.044, Q1 0.017, Q3 0.072
+L − S, D: mean 0.027, SD 0.053, median 0.033, Q1 -0.018, Q3 0.078; undefined in 2 world(s)
+
+Contested atoms, L arm only (R1-15)
+D|OC: number of evaluable worlds 30; mean 0.758, SD 0.087, median 0.750, Q1 0.700, Q3 0.825
+D|OC: eligible contested atom-passes per world (four folds pooled): 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80
+D|OR: number of evaluable worlds 27; mean 0.761, SD 0.275, median 0.875, Q1 0.637, Q3 1.000
+D|OR: eligible contested atom-passes per world (four folds pooled): 5, 2, 10, 8, 0, 6, 11, 4, 3, 20, 2, 5, 10, 2, 3, 1, 1, 14, 0, 4, 9, 0, 18, 2, 3, 6, 4, 12, 2, 10
+Contested atom-passes with no correct side (not eligible, left out of every denominator), per world: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+
+≥ 5/≥ 5 sensitivity (a descriptive size; no p-value, no critical value, no decision, no bootstrap interval)
+Worlds remaining: 30 of 30; removed 0.
+Removals by component and fold (worlds failing the condition in that cell): D fold 0 0, D fold 1 0, D fold 2 0, D fold 3 0, OC fold 0 0, OC fold 1 0, OC fold 2 0, OC fold 3 0, OR fold 0 0, OR fold 1 0, OR fold 2 0, OR fold 3 0
+N = 30: M = 0.686, s_M = 0.040, t = 25.69
+Zero-variance case: did not occur.
+The descriptive analyses on the subset (mean, SD, median, Q1–Q3 and the H2 decomposition only):
+  component AUC OC: mean 0.882, SD 0.031, median 0.879, Q1 0.867, Q3 0.904
+  component AUC OR: mean 0.621, SD 0.083, median 0.626, Q1 0.571, Q3 0.670
+  component AUC D: mean 0.555, SD 0.073, median 0.548, Q1 0.504, Q3 0.606
+  Δ_H3,w on the subset: mean 0.013, SD 0.016, median 0.014, Q1 0.005, Q3 0.020
+  ΔH2 on the subset: mean 0.050, SD 0.028, median 0.050, Q1 0.030, Q3 0.068
+  ΔH3 on the subset: mean 0.013, SD 0.016, median 0.014, Q1 0.005, Q3 0.020
+  ΔHeterogeneity on the subset: mean 0.037, SD 0.020, median 0.035, Q1 0.026, Q3 0.052
+
+Safety-wall sensitivity (both polarities of every target atom of the training S-12 closure removed; the same mask in every arm; arms L, S, E, IN, TRUE)
+Worlds: 30; kept claims by component OC 4098, OR 7551, D 5615; claims removed 9341 in 30 world(s).
+arm L, world value: mean 0.595, SD 0.060, median 0.600, Q1 0.547, Q3 0.628
+arm L, OC: mean 0.703, SD 0.109, median 0.697, Q1 0.650, Q3 0.758
+arm L, OR: mean 0.622, SD 0.079, median 0.631, Q1 0.576, Q3 0.676
+arm L, D: mean 0.460, SD 0.105, median 0.449, Q1 0.402, Q3 0.523
+arm S, world value: mean 0.581, SD 0.054, median 0.584, Q1 0.546, Q3 0.612
+arm S, OC: mean 0.703, SD 0.109, median 0.697, Q1 0.650, Q3 0.758
+arm S, OR: mean 0.583, SD 0.056, median 0.580, Q1 0.544, Q3 0.631
+arm S, D: mean 0.459, SD 0.106, median 0.456, Q1 0.393, Q3 0.514
+arm E, world value: mean 0.545, SD 0.051, median 0.542, Q1 0.507, Q3 0.583
+arm E, OC: mean 0.702, SD 0.109, median 0.697, Q1 0.650, Q3 0.758
+arm E, OR: mean 0.500, SD 0.000, median 0.500, Q1 0.500, Q3 0.500
+arm E, D: mean 0.434, SD 0.110, median 0.418, Q1 0.364, Q3 0.501
+arm IN, world value: mean 0.601, SD 0.059, median 0.604, Q1 0.559, Q3 0.634
+arm IN, OC: mean 0.703, SD 0.109, median 0.697, Q1 0.650, Q3 0.758
+arm IN, OR: mean 0.640, SD 0.058, median 0.640, Q1 0.599, Q3 0.685
+arm IN, D: mean 0.461, SD 0.108, median 0.468, Q1 0.395, Q3 0.531
+arm TRUE, world value: mean 0.629, SD 0.056, median 0.618, Q1 0.585, Q3 0.661
+arm TRUE, OC: mean 0.703, SD 0.109, median 0.699, Q1 0.650, Q3 0.761
+arm TRUE, OR: mean 0.708, SD 0.053, median 0.713, Q1 0.677, Q3 0.742
+arm TRUE, D: mean 0.477, SD 0.103, median 0.466, Q1 0.411, Q3 0.551
+L − S, world value: mean 0.013, SD 0.015, median 0.015, Q1 0.004, Q3 0.021
+L − S, OC: mean 0.000, SD 0.000, median 0.000, Q1 0.000, Q3 0.000
+L − S, OR: mean 0.039, SD 0.045, median 0.047, Q1 0.009, Q3 0.060
+L − S, D: mean 0.001, SD 0.005, median 0.001, Q1 -0.003, Q3 0.003
+
+T-2 (secondary, descriptive; never merged with H1)
+T-2-L (degrees learned in-sample on the whole D_derive, floor 0.50, three bands, at least 20 statements per band, tolerance 1/20):
+Planned worlds: 30
+Defined worlds: 30
+Undefined worlds: 0
+HOLDS among defined worlds: 26
+Wilson lower bound by v0.5's rule, L(H_d, N_d): 0.7340
+Conservative lower bound over all 30 worlds, L(H_d, N): 0.7340
+Main T-2 decision (v0.5's rule): not HOLDS
+H_min(N_d) = 28 HOLDS needed among 30 defined worlds
+T-2-Flat (v0.5's flat-profile benchmark, no common degree): over 30 defined worlds, sum of P_w 20.617, q_95 25, probability of at least 26 HOLDS 0.0209; statements 17293, wrong 7794
+T-2-S (the learned degrees shuffled among the sources, 20 permutations per world; the seeds of the perm role): over 30 worlds with a defined T-2-L, HOLDS in 26; sum of h_w = H_w / 20 18.80; undefined permutations 0; one-sided Poisson-binomial probability of at least 26 HOLDS (corrected probabilities (H_w + 1) / 21) 0.0044
+This probability is a descriptive summary, not a randomization test: it treats each world's corrected share as exact, and the correction counts the observed assignment as a success in every world.
+The cross-fitted T-2 (per evaluation fold, the fold's own atoms; four rows, never pooled):
+  fold 0: HOLDS 11, FAILS 7, undefined 12, evaluable 18; Wilson lower bound of the HOLDS proportion over the defined results 0.4198; descriptive; not a T-2 decision; not compared with v0.5
+  fold 1: HOLDS 8, FAILS 9, undefined 13, evaluable 17; Wilson lower bound of the HOLDS proportion over the defined results 0.2896; descriptive; not a T-2 decision; not compared with v0.5
+  fold 2: HOLDS 12, FAILS 6, undefined 12, evaluable 18; Wilson lower bound of the HOLDS proportion over the defined results 0.4731; descriptive; not a T-2 decision; not compared with v0.5
+  fold 3: HOLDS 10, FAILS 7, undefined 13, evaluable 17; Wilson lower bound of the HOLDS proportion over the defined results 0.3934; descriptive; not a T-2 decision; not compared with v0.5
+
+Structural reports (counts only; per world-fold min, median and max over worlds and folds)
+Claims in the universe: min 161, median 209.5, max 430
+OC: claims min 60, median 60.0, max 60; source-independent claims min 44, median 55.0, max 60; training-closure overlap min 15, median 25.0, max 38
+OR: claims min 54, median 77.0, max 100; source-independent claims min 0, median 0.0, max 0; training-closure overlap min 0, median 11.0, max 55
+D: claims min 34, median 68.5, max 299; source-independent claims min 13, median 20.0, max 20; training-closure overlap min 10, median 31.0, max 166
+D by deriving rule (a claim derived by several rules counts under each): R2 min 4, median 10.0, max 134; R3 min 2, median 10.0, max 139; R4 min 0, median 7.5, max 139; R5 min 3, median 11.0, max 78; R6 min 20, median 20.0, max 20
+D by polarity: NEG min 23, median 31.0, max 98; POS min 9, median 34.0, max 273
+Contested atoms: D|OC min 20, median 20.0, max 20, D|OR min 0, median 1.0, max 9
+R4 ground instances: min 0, median 13.5, max 1488
+OC: correct claims per world-fold min 20, median 22.0, max 32; wrong claims min 28, median 38.0, max 40
+OR: correct claims per world-fold min 36, median 54.0, max 68; wrong claims min 11, median 23.0, max 37
+D: correct claims per world-fold min 15, median 36.0, max 141; wrong claims min 7, median 30.0, max 164
+Selection: 30 of 30 valid worlds eligible, 30 attempts.
+
+Interpretation
+T-2 cannot change any result of H1 or H3, or its reading.
+| H1 | T-2-L (in-sample) | Reading |
+|---|---|---|
+| supported | holds | Ordinal discrimination on average over the components and non-deterioration by the band criterion are both observed. |
+=> | supported | fails | Ordinal discrimination on average over the components is observed, but the band behaviour at the 0.50 floor did not meet the T-2 condition. |
+| not supported | holds | Non-deterioration by the band criterion is observed, but ordinal discrimination on average over the components is not confirmed. |
+| not supported | fails | Neither measurement met its own success condition. |
+Applicable row: H1 supported, T-2 fails: Ordinal discrimination on average over the components is observed, but the band behaviour at the 0.50 floor did not meet the T-2 condition.
