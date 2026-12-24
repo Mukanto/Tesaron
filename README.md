@@ -54,6 +54,9 @@ These parts are in the code and covered by unit tests. This says what the code d
 - **v0.5 additions** (in [`audit/v05/`](audit/v05/)):
   - source degrees learned from conflicts, with the rules and directly between sources;
   - a degree for every statement: the highest α at which the unchanged decoder still makes it.
+- **v0.6 additions** (in [`audit/v06/`](audit/v06/)):
+  - cross-fitting: source degrees learned on three folds of the relation atoms, used on the fourth;
+  - a score without a threshold for every claim, and the AUC of each component (OC, OR, D).
 - **Audit layer:**
   - pre-registration tooling and SHA-256 freeze manifests;
   - blind recomputation from independently written code;
@@ -118,10 +121,10 @@ blind.
 The library and the research versions are numbered separately.
 
 - **Library:** the package `tesaron` (version `0.1.0.dev0` in `pyproject.toml`) is the core pipeline. It has not changed
-  since the v0.2 freeze (`8b09a6f`). The freeze manifests of v0.2, v0.3 and v0.5 hash it together with
+  since the v0.2 freeze (`8b09a6f`). The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash it together with
   `pyproject.toml` and `tests/`, so these files stay unchanged.
 - **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) and its outputs
-  under [`run/`](run/).
+  under [`run/`](run/). Guides: [`prereg/README.md`](prereg/README.md), [`run/README.md`](run/README.md).
 
 | Version | What | Documents |
 |---|---|---|
@@ -135,6 +138,7 @@ The library and the research versions are numbered separately.
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
 - No pilot was run on v0.3, v0.5 or v0.6 worlds before their freeze.
+- Each result was repeated byte for byte in a fresh clone, on the machine of the run.
 - In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. In v0.6 the digest of the salt was public before the run.
 
 The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 was frozen, run and audited in December 2026.
@@ -168,12 +172,22 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
   - An editable install of Tesaron would write `tesaron.egg-info/` into the repository, and one of the tests reports
     that file on Windows.
 - **Versions:**
-  - The runners need exactly the environment of the v0.5 run: Python 3.14.2 and NumPy 2.4.1.
+  - The runners need exactly the environment of the v0.5 and v0.6 runs: Python 3.14.2 and NumPy 2.4.1.
     [`requirements-lock.txt`](requirements-lock.txt) pins NumPy.
   - The core library alone needs Python ≥ 3.12 and NumPy.
   - On Windows, `py -m` works in place of `python -m`.
 - **CI:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the unit tests and the freeze checks in
-  this layout, on Windows and Linux.
+  this layout, on Windows and Linux. With other Python versions and the newest NumPy it leaves out the tests that need the pinned environment
+  ([`.github/portability.py`](.github/portability.py) lists them).
+- **Checking v0.6 without repeating the run:**
+  - `python -m audit.v06.freeze verify` verifies the freeze;
+  - `python -m audit.v06.confirm.run_v06 report` prints the run's own report from the published package;
+  - `python -m audit.v06.highest_scored run/v06/run-5cfa967cd6d57d6c` computes all component AUCs again from the published inputs;
+  - `F3_INPUTS/` in the run's folder, with [`INSTRUCTIONS_F3.md`](audit/v06/f3/INSTRUCTIONS_F3.md), is enough to recompute every number behind the verdict with
+    your own code.
+- **`run_v06 reproduce`** repeats the whole run, but it is no command for other machines: it refuses a platform other than that of the run. It
+  also needs the commit of the results (`git checkout 861591b`) in a clone of `https://github.com/Mukanto/Tesaron.git`, since later commits hold files that
+  its check of the tree does not admit.
 - **v0.5 commands:**
   - `python -m audit.v05.runner.freeze verify` verifies the freeze. With `--coverage` it also refuses files that the manifest does
     not list. v0.6 has added such files, so use that option at the tag `v0.5-result`;

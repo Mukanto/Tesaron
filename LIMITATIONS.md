@@ -48,7 +48,7 @@ review (2026-11-30). They describe the design and change no verdict.
 - Possibilistic c-means starts from the world's true class prototypes.
 - η = 2σ² uses the world's true feature noise σ.
 - The decoder receives the world's true rules. v0.2 also ran a faulty twin with altered rules, as a diagnostic.
-- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 the system
+- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 and v0.6 the system
   learns degrees from conflicts instead; they do not estimate the true reliabilities (§5.3).
 
 With correct rules, a derivation from correct premises is correct. New false conclusions therefore mainly measure how
@@ -65,9 +65,9 @@ The support of a relation atom is the largest support among its reports, separat
   not been tested. A probabilistic aggregation would also need a new meaning for the degrees, which are memberships,
   not probabilities.
 
-### 5.3 Conflict as the only learning signal (v0.5)
+### 5.3 Conflict as the only learning signal (v0.5 and v0.6)
 
-The v0.5 estimator lowers a source's degree only through reports that are the only report supplying their fact and
+The estimator of v0.5, unchanged in v0.6, lowers a source's degree only through reports that are the only report supplying their fact and
 whose removal changes the set of conflicts (`SPEC_v0.5.md`, implicated report). A wrong report that never meets a conflict is not seen.
 
 Conflicts include direct contradictions between sources, which need no rule, and a report confirmed by another source is
@@ -129,13 +129,16 @@ from the true prototypes (§5.1). A supported H1 is therefore weak evidence abou
 
 ### 5.9 Reproducibility scope
 
-- Byte-for-byte reproduction was verified on Windows 11 with Python 3.14.2 and NumPy 2.4.1. The v0.5 runner refuses
+- Byte-for-byte reproduction was verified on Windows 11 with Python 3.14.2 and NumPy 2.4.1. The runners of v0.5 and v0.6 refuse
   other versions.
+- For v0.6 it was verified on the machine of the run only. Its `reproduce` command refuses any other platform, so nobody else can run it; others can check the
+  published numbers from the published inputs ([`REPORT_v0.6.md`](REPORT_v0.6.md) §9). A rerun of v0.6 on Linux has not been made.
 - A rerun of the v0.5 test step on Linux (Ubuntu 24.04, the same Python and NumPy) gave the same verdicts, counts and
   per-world outcomes, but not the same bytes ([`run/v05_linux/COMPARE.json`](run/v05_linux/COMPARE.json)):
   - the class typicalities, and the statement degrees that come from them, differ by at most 21 units in the last place;
   - the hashes of 2 of the 50 worlds differ.
-- NumPy does not guarantee identical results across versions and platforms. Other platforms and versions are untested.
+- NumPy does not guarantee identical results across versions and platforms. On other versions the CI runs the unit tests only; no result has been
+  repeated there.
 - G2 and G4 claim determinism only on the same machine and NumPy build.
 
 ### 5.10 Provenance

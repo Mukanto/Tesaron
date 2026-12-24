@@ -101,7 +101,25 @@ v0.3 is a new pre-registration; the frozen files of v0.2 are not touched.
 - **Principle:** "Implementation is not evidence. Consistency is not truth. Synthetic validation is not real-world
   validation."
 
-## v0.6 (in preparation)
+## v0.6 (2026-11-30 to 2026-12-24)
 
-The decisions on v0.6 stand in [`PREREG_v0.6.md`](../prereg/PREREG_v0.6.md), §2 and §10, with their dates. They are summarized here after
-the freeze.
+A summary of the decisions that shaped v0.6. The full texts, with dates and later revisions, stand in
+[`PLAN_v0.6_A7b.md`](../prereg/v06/PLAN_v0.6_A7b.md), §6, and [`PREREG_v0.6.md`](../prereg/PREREG_v0.6.md), §2 and §10.
+
+| Id | Question | Decision |
+|---|---|---|
+| D1 | primary claim | superiority: the AUC of the learned system's final scores is above 0.50 within components. v0.5's band criterion (T-2) stays, secondary and descriptive |
+| D2 | measure and unit | the world is the unit; three components (OC, OR, D) with equal weights; one common set of claims for all arms; a world counts only if each component has a correct and a wrong claim |
+| D3 | learning and scoring | cross-fitting by relation atoms: within a pass no report is used both to learn a source's degree and as evidence in the scoring; four folds, the smallest number that met a training rule written beforehand |
+| D4 | worlds | the present generator with new seeds and v0.5's report density (m = 4); an independent generator is left to v0.7 |
+| D5 | number of worlds | from a simulation that shows no real performance: 30 worlds, planned for a mean AUC of 0.556 |
+| D6 | what counts as support | first a sequence H1 → H3; after a diagnostic simulation (2026-12-01) had shown that H3's difference can arise without source-specific information, H1 alone is confirmatory and H3 descriptive |
+
+- **Scope of H1 (2026-12-01):** a supported H1 is not evidence that the ordering comes from the learned source degrees. The sentence was fixed before the freeze and is
+  printed with the verdict.
+- **No real performance before the freeze:** nobody computed or read a real AUC of v0.6 worlds before the freeze.
+- **After the run:** the numbers are recomputed by a separate agent (PRR, §6.1); a verified disagreement withdraws the affected blocks.
+- **End of the reviews (2026-12-23):** after the final blind review, its repairs and a narrow check of them the code was left unchanged; the remaining known gaps
+  are named in PREREG §9.
+- **After the result (2026-12-24):** the final report says that the same test is passed with equal and with inverted degrees. Which test can separate the learned degrees from the
+  architecture is the question of v0.7.
