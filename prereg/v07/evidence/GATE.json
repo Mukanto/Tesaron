@@ -1,0 +1,446 @@
+{
+ "N": 1000,
+ "code_sha256": {
+  "araclar/kapi.py": "dc729b3a999119007d837141a5290db5d887cee32710480ae9e6cfa5ce0d2e9d",
+  "evaluation/__init__.py": "785d6f4a9e9c4a51db3a67e15737eb275dcde36160ce1cfcc76b03452c5983b4",
+  "evaluation/arms.py": "df2f73e0d6b7456f80f41722143414c4d86cf72cdff1b8fd4f300ba7c0e02ec2",
+  "evaluation/critical.py": "db02ef6f00c6a0ceff077a224ca53ab63598de51573b431a75a58b4432e14352",
+  "evaluation/degrees.py": "bd4222930a4aafe9d5ea69514913b4c614fae527856b495b6dfc3c93729ac608",
+  "evaluation/forms.py": "26bd5dc50658905225121adbc8d9d57ec2886435b1f3f8939f8977632fee0a02",
+  "evaluation/gate.py": "1bc6fb04f1efee984b0635b2f96ad20ca64b133c676f3c328c18bdb3960f7fc1",
+  "evaluation/learn_process.py": "91776d7cd32efc322b4e4f3b5afabf51285fe865e4af1c59b89d76d633514091",
+  "evaluation/pair.py": "250e0e5e6a11d8c4d6b7d3011ef0205922b64aa83f459714862a8bfe2490478e",
+  "evaluation/ranking.py": "3a54094aef3783af71d9a46e705a855cf34e6f7ba35a8acd50db97f57a6740ae",
+  "evaluation/scoring.py": "81247e5534838eee59be8fee2dff6ab6a3fe9733bb30a521ec14704ddbf43a27",
+  "evaluation/seal.py": "7666e38c5df4774bf01bb2b41353b04e113660b8368ad815916be454289753ed",
+  "evaluation/study.py": "5a123f5ad798dc87dc0babc0f4a35ad190e0fc7d9e8c95a1cc6768589fbca1fe",
+  "evaluation/tables.py": "1692271e7f81a63dd34175c5f60e742e48ecb9ef8368f4df8b1086b67683b8d4",
+  "evaluation/texts.json": "ed0186996e27a4f5a83b2abe8fa7797f26437d3a3a54fd936ffd03a20c882c5e",
+  "evaluation/truth.py": "46d9c77a723f953a41ac8ed1fe6a7d2bb6cfb9ac9f3f6a7558538cf95340aa35",
+  "evaluation/verdict.py": "5d339c393add8e58699aab0c0ddef5e179bc37e46cf6781862188fe394635a42",
+  "worldgen/__init__.py": "1ee085a6deb1bd3735f891a92a39fc5beb49654ca5b662383f58db71d5d6cd41",
+  "worldgen/adapter.py": "7aef77e3af4ad7e8372c5bf2d34567e646aae5394d3fe9c77ccd16fa025ec568",
+  "worldgen/eligibility.py": "953b96ef9d0b19e65f98666793bc0e8d27f03e4cc350a352667a4b1dfc3d39f1",
+  "worldgen/gates.py": "015da58db56d4c0ada52d4e729ed1f6792b1501723cfb533fab6eb7e35c2f50b",
+  "worldgen/measures.py": "354bf465f3762d5a4d81ce0f61d8e498c9a1ebaff6b8bf5110609a0335c2e938",
+  "worldgen/serialize.py": "9b1aafc17b28aa74cd606644210bcf65631d4bd8cfe42601bb7c0159bc9bd683",
+  "worldgen/spec1.py": "bce5a0ee4d6ecffa5bc60078085e057514fa73c6032623734b3d63d1b5828469",
+  "worldgen/spec2.py": "b9d048bcac3f55e74a0685b956d7b4ba8d421a77ab635b3480706529d9dba60c",
+  "worldgen/streams.py": "9ad83eb1e8f08a00f20546041a5a85f05d7a2b6464f54ef17101799db85e25d9",
+  "worldgen/verify.py": "dd4be179646ac8b699e000baf50dabb5d1214978b7bb2854e0fd4a0279f13a76"
+ },
+ "deneme": false,
+ "lines": [
+  {
+   "condition": "N2",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 21,
+   "what": "G",
+   "wilson_ucb": 0.059385551619902145
+  },
+  {
+   "condition": "N2",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 18,
+   "what": "Delta",
+   "wilson_ucb": 0.052390102642113516
+  },
+  {
+   "condition": "N2",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "G",
+   "z": -0.19393211121271786
+  },
+  {
+   "condition": "N2",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "Delta",
+   "z": -0.23115134644192697
+  },
+  {
+   "condition": "N3",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 27,
+   "what": "G",
+   "wilson_ucb": 0.0731542808742956
+  },
+  {
+   "condition": "N3",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 22,
+   "what": "Delta",
+   "wilson_ucb": 0.0616991730636147
+  },
+  {
+   "condition": "N3",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "G",
+   "z": 1.1368650744384925
+  },
+  {
+   "condition": "N3",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "Delta",
+   "z": 1.1461452793362021
+  },
+  {
+   "condition": "N7",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 18,
+   "what": "C2",
+   "wilson_ucb": 0.052390102642113516
+  },
+  {
+   "condition": "N7",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 18,
+   "what": "C4",
+   "wilson_ucb": 0.052390102642113516
+  },
+  {
+   "condition": "N7",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 14,
+   "what": "main",
+   "wilson_ucb": 0.042906718033639164
+  },
+  {
+   "condition": "N7",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C2",
+   "z": 0.20449777587085446
+  },
+  {
+   "condition": "N7",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C4",
+   "z": 0.2474871050406777
+  },
+  {
+   "broken_experiments": 0,
+   "condition": "T",
+   "experiments": 500,
+   "kind": "identity",
+   "ok": true,
+   "what": "identity"
+  },
+  {
+   "condition": "T",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C2"
+  },
+  {
+   "condition": "T",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C4"
+  },
+  {
+   "broken_experiments": 0,
+   "condition": "N6",
+   "experiments": 500,
+   "kind": "identity",
+   "ok": true,
+   "what": "identity"
+  },
+  {
+   "condition": "N6",
+   "found": false,
+   "kind": "required",
+   "ok": true,
+   "wanted": false,
+   "what": "C2"
+  },
+  {
+   "condition": "N6",
+   "found": false,
+   "kind": "required",
+   "ok": true,
+   "wanted": false,
+   "what": "C4"
+  },
+  {
+   "condition": "N6",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C4_mean_negative"
+  },
+  {
+   "condition": "normal",
+   "kind": "slow_way",
+   "ok": true,
+   "what": "slow_way"
+  },
+  {
+   "condition": "N1",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 15,
+   "what": "C2",
+   "wilson_ucb": 0.04529720363667842
+  },
+  {
+   "condition": "N1",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 19,
+   "what": "C4",
+   "wilson_ucb": 0.0547316640573414
+  },
+  {
+   "condition": "N1",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 6,
+   "what": "K",
+   "wilson_ucb": 0.023035117012056565
+  },
+  {
+   "condition": "N1",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 12,
+   "what": "main_or_K",
+   "wilson_ucb": 0.03807832663312209
+  },
+  {
+   "condition": "N1",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C2",
+   "z": -0.8579535595826479
+  },
+  {
+   "condition": "N1",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C4",
+   "z": -0.05360490256898471
+  },
+  {
+   "condition": "N1",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "K",
+   "z": -1.1408988540530711
+  },
+  {
+   "condition": "n1",
+   "kind": "slow_way",
+   "ok": true,
+   "what": "slow_way"
+  },
+  {
+   "condition": "N5",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 21,
+   "what": "K",
+   "wilson_ucb": 0.059385551619902145
+  },
+  {
+   "condition": "N5",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "K",
+   "z": 0.11828360870006141
+  },
+  {
+   "broken_experiments": 0,
+   "condition": "N5",
+   "experiments": 500,
+   "kind": "identity",
+   "ok": true,
+   "what": "identity"
+  },
+  {
+   "condition": "n5",
+   "kind": "slow_way",
+   "ok": true,
+   "what": "slow_way"
+  },
+  {
+   "broken_experiments": 0,
+   "condition": "B1",
+   "experiments": 1,
+   "kind": "identity",
+   "ok": true,
+   "what": "identity"
+  },
+  {
+   "condition": "B1",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C2"
+  },
+  {
+   "condition": "B1",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C4"
+  },
+  {
+   "condition": "b1",
+   "kind": "slow_way",
+   "ok": true,
+   "what": "slow_way"
+  },
+  {
+   "condition": "P1",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "G"
+  },
+  {
+   "condition": "P1",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "K"
+  },
+  {
+   "condition": "p1",
+   "kind": "slow_way",
+   "ok": true,
+   "what": "slow_way"
+  }
+ ],
+ "passed": true,
+ "pools": {
+  "b1": {
+   "dropped": 0,
+   "eligible": 1000,
+   "experiments": 1,
+   "seconds": 46.633
+  },
+  "n1": {
+   "dropped": 0,
+   "eligible": 500000,
+   "experiments": 500,
+   "seconds": 16632.691
+  },
+  "n5": {
+   "dropped": 0,
+   "eligible": 500000,
+   "experiments": 500,
+   "seconds": 14431.022
+  },
+  "normal": {
+   "dropped": 0,
+   "eligible": 500000,
+   "experiments": 500,
+   "seconds": 16729.076
+  },
+  "p1": {
+   "dropped": 0,
+   "eligible": 1000,
+   "experiments": 1,
+   "seconds": 195.586
+  }
+ },
+ "r_sums": {
+  "Delta_r": "34419003476670877748427883611942371341182201433832149564841622970959787182136927699546375808655342130164548873278808001275761296172091335972860701127439175979817116684279475509546167606196362888299874388314318560951/572996327842513516239652926214120278040439720095549076881987317346002631909231411144012017113531118341236272054800613456062345551065125199033008476953960388728380917543546482732992520647441770586509635840000000",
+  "G_r": "12456988668165441343/166123040543460",
+  "pairs": 500000
+ },
+ "setting": {
+  "J": 40,
+  "g": 2,
+  "namespace": "gate",
+  "p1_J": 3,
+  "p1_L": 12,
+  "root": ""
+ },
+ "tur": "kapi",
+ "versions": {
+  "eval_streams": "TESARON-V07-EVAL",
+  "numpy": "2.4.1",
+  "python": "3.14.2",
+  "record": 1,
+  "world_spec_1": "WORLD-SPEC-1",
+  "world_spec_2": "WORLD-SPEC-2"
+ }
+}

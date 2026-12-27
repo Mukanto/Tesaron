@@ -123,3 +123,16 @@ A summary of the decisions that shaped v0.6. The full texts, with dates and late
   are named in PREREG §9.
 - **After the result (2026-12-24):** the final report says that the same test is passed with equal and with inverted degrees. Which test can separate the learned degrees from the
   architecture is the question of v0.7.
+
+## v0.7 (2026-12-22 to 2026-12-27, before its run)
+
+A summary; the full texts stand in [`prereg/v07/background/`](../prereg/v07/background/) and [`PREREG_v0.7.md`](../prereg/PREREG_v0.7.md), §10.
+
+- **Question:** do source degrees learned in one world predict how accurate the same sources are in another, and do they help there? This changes decision 4 of v0.5: consistency
+  with the rules is no longer taken as the principle, its use is tested.
+- **Worlds:** a new generator, specified by a model that did not see the earlier one. The first draft was not used for the study, because its result followed from the design.
+- **Criterion:** at least half of what the true reliabilities give, in both measures. The threshold was chosen before the rough ratio of v0.6 (0.43) was known, and kept afterwards,
+  also with the sensitivity table in view.
+- **Printed sentence:** it names what the system is given (class prototypes, scale of the noise) and says that the direction of the effect was expected from the design.
+- **Blindness:** no value of learned degrees against truth is looked at on normal worlds before the freeze.
+- **1,000 pairs,** fixed. A failed test is published like a passed one.

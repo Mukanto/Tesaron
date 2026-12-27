@@ -109,6 +109,7 @@ earlier versions describe their own checks.
   - v0.6 (secondary, descriptive): the band rule again did not hold, 26 of 30 worlds (28 were needed).
 - **What learned source degrees add** (the open part of reading (b)): v0.6 has no test of it. The learned degrees were 0.013 above the same degrees swapped inside matched pairs of
   sources. A diagnostic before the run showed that reporting opportunities alone can produce an apparent advantage of this kind; how much of the 0.013 they explain is not known.
+  v0.7 tests this question; its pre-registration is frozen and its run has not taken place yet.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
@@ -124,8 +125,8 @@ The library and the research versions are numbered separately.
 
 - **Library:** the package `tesaron` (version `0.1.0.dev0` in `pyproject.toml`) is the core pipeline. It has not changed
   since the v0.2 freeze (`8b09a6f`). The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash it together with
-  `pyproject.toml` and `tests/`, so these files stay unchanged.
-- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) and its outputs
+  `pyproject.toml` and `tests/`, so these files stay unchanged. That of v0.7 hashes the Python files of `tesaron/` and `audit/`.
+- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) (v0.7: [`v07/`](v07/)) and its outputs
   under [`run/`](run/). Guides: [`prereg/README.md`](prereg/README.md), [`run/README.md`](run/README.md).
 
 | Version | What | Documents |
@@ -136,6 +137,7 @@ The library and the research versions are numbered separately.
 | v0.4 | two descriptive design studies on why T-1 fails; plans committed before code | [`prereg/v04/`](prereg/v04/), [`REPORT_v0.4`](REPORT_v0.4.md) |
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
+| v0.7 | **frozen, not yet run:** do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
@@ -226,7 +228,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6 and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
 
 ## Related work
 
