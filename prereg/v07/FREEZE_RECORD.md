@@ -27,3 +27,12 @@ A commit cannot hold its own id; the id comes with the section on the digests.
 | Freeze manifests of v0.2, v0.3, v0.5 and v0.6 | `FREEZE OK` for all four |
 | Rehearsal of the whole run with the final code, invented seeds and worlds of equally reliable sources, 1,000 pairs, then repeated | the same byte for byte |
 | World of the name space `study` | none but those of the two excluded development seeds, for which nothing was learned or evaluated |
+
+## Digests of the salt and of the plan (addendum)
+
+| Item | Value |
+|---|---|
+| Freeze commit | `0d02cbd90889276618511b00526cf147f4ba1bd5`, public on 2026-12-27; all ten jobs of the public tests ended green (GitHub run 52126451017; the manual job for v0.5 is skipped as always) |
+| SHA-256 of the salt, taken over its 64 hexadecimal characters as ASCII, without a line end | `06098a5f6d746743cb6fbc64e1f987129aa758fd63dac0fc78067b331497d2f5` |
+
+The Independent session drew the salt once, after the public tests had ended and after it had read their result itself (step 2). The designer has received only this digest so far. The digest of `PLAN.json` follows here in a commit of its own, before the first pair is computed (step 4).
