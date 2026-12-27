@@ -9,6 +9,7 @@ The published outputs of the pre-registered runs. They are kept as the runners a
 | [`v05/`](v05/) | v0.5 | `v05/VERDICTS.json`, [`REPORT_v0.5.md`](../REPORT_v0.5.md) |
 | [`v05_linux/`](v05_linux/) | v0.5 | [`v05_linux/COMPARE.json`](v05_linux/COMPARE.json): a rerun of the test step on Linux, compared with the original |
 | [`v06/`](v06/) | v0.6 | [`REPORT.txt`](v06/run-5cfa967cd6d57d6c/REPORT.txt) of the run, [`REPORT_v0.6.md`](../REPORT_v0.6.md) |
+| [`v07/`](v07/) | v0.7 | [`v07/README.md`](v07/README.md), [`RAPOR.txt`](v07/run-f1a76a10/RAPOR.txt) of the run (Turkish), [`REPORT_v0.7.md`](../REPORT_v0.7.md) |
 
 v0.4 had no run; its outputs are in [`prereg/v04/`](../prereg/v04/).
 

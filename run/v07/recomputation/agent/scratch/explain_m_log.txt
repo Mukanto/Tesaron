@@ -1,0 +1,22 @@
+pair 0 | order in PAIRS.json: above | order in the record: equal | M differs
+pair 50 | order in PAIRS.json: above | order in the record: above 
+pair 100 | order in PAIRS.json: below | order in the record: below 
+pair 150 | order in PAIRS.json: below | order in the record: below 
+pair 200 | order in PAIRS.json: above | order in the record: equal | M differs
+pair 250 | order in PAIRS.json: above | order in the record: above 
+pair 300 | order in PAIRS.json: above | order in the record: above 
+pair 350 | order in PAIRS.json: above | order in the record: above 
+pair 400 | order in PAIRS.json: equal | order in the record: above | M differs
+pair 450 | order in PAIRS.json: equal | order in the record: above | M differs
+pair 500 | order in PAIRS.json: above | order in the record: above 
+pair 550 | order in PAIRS.json: above | order in the record: above 
+pair 600 | order in PAIRS.json: equal | order in the record: equal 
+pair 650 | order in PAIRS.json: above | order in the record: below | M differs
+pair 700 | order in PAIRS.json: below | order in the record: below 
+pair 750 | order in PAIRS.json: below | order in the record: below 
+pair 800 | order in PAIRS.json: below | order in the record: equal | M differs
+pair 850 | order in PAIRS.json: above | order in the record: above 
+pair 900 | order in PAIRS.json: equal | order in the record: above | M differs
+pair 950 | order in PAIRS.json: above | order in the record: below | M differs
+pairs with a difference in M: 8 | pairs whose record is one of the three orders: 20 of 20
+pairs in which another way of summing gives the order of the record: {'matmul/axis': 20, 'axis/axis': 12, 'loop dot/sum': 5, 'matmul/T axis': 20}

@@ -124,7 +124,7 @@ A summary of the decisions that shaped v0.6. The full texts, with dates and late
 - **After the result (2026-12-24):** the final report says that the same test is passed with equal and with inverted degrees. Which test can separate the learned degrees from the
   architecture is the question of v0.7.
 
-## v0.7 (2026-12-22 to 2026-12-27, before its run)
+## v0.7 (2026-12-22 to 2026-12-27)
 
 A summary; the full texts stand in [`prereg/v07/background/`](../prereg/v07/background/) and [`PREREG_v0.7.md`](../prereg/PREREG_v0.7.md), §10.
 
@@ -136,3 +136,4 @@ A summary; the full texts stand in [`prereg/v07/background/`](../prereg/v07/back
 - **Printed sentence:** it names what the system is given (class prototypes, scale of the noise) and says that the direction of the effect was expected from the design.
 - **Blindness:** no value of learned degrees against truth is looked at on normal worlds before the freeze.
 - **1,000 pairs,** fixed. A failed test is published like a passed one.
+- **After the run (2026-12-27):** the main claim is not supported, K is supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.7.md`](../REPORT_v0.7.md)).

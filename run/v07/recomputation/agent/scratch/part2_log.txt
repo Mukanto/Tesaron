@@ -1,0 +1,28 @@
+records: 1000 indices 0..999 each once: yes
+eligible: 1000 dropped: 0 []
+distinct values of kosu: 1
+distinct values of code_sha256: 1
+distinct values of mod: 1
+distinct values of tur: 1
+distinct seeds: 1000
+eligible records in which a recomputed value differs: none
+tests recomputed from power sums, p by a second series: same
+SHA-256 of PAIRS.json now: 6da5ce97f60c5c59a4f65155da44c7db8ef59707387255231e9f8084a294649a
+DIFFERENCE pair 0 M_L PAIRS.json 2047663/3312960 record 340093/552160
+DIFFERENCE pair 0 M_r PAIRS.json 3794923/5066880 record 21442987/28712320
+DIFFERENCE pair 200 M_L PAIRS.json 95737/161809 record 575345/970854
+DIFFERENCE pair 200 M_r PAIRS.json 222689/328176 record 223001/328176
+DIFFERENCE pair 400 M_L PAIRS.json 148226863/225080064 record 147907147/225080064
+DIFFERENCE pair 400 M_r PAIRS.json 162648407/225080064 record 162328691/225080064
+DIFFERENCE pair 450 M_L PAIRS.json 70240523/116282880 record 70530571/116282880
+DIFFERENCE pair 450 M_r PAIRS.json 224717039/348848640 record 225587183/348848640
+DIFFERENCE pair 650 M_L PAIRS.json 1187491397/1602817800 record 47321825/64112712
+DIFFERENCE pair 650 M_r PAIRS.json 604706653/801408900 record 602483767/801408900
+DIFFERENCE pair 800 M_L PAIRS.json 147449987/261213768 record 735651169/1306068840
+DIFFERENCE pair 800 M_r PAIRS.json 4121239/6340140 record 2056739/3170070
+DIFFERENCE pair 900 M_L PAIRS.json 2403153737/3502459848 record 799519111/1167486616
+DIFFERENCE pair 900 M_r PAIRS.json 872414701/1167486616 record 2612647699/3502459848
+DIFFERENCE pair 950 M_L PAIRS.json 15801157/23536128 record 268435793/400114176
+DIFFERENCE pair 950 M_r PAIRS.json 278945803/400114176 record 278761927/400114176
+fields equal in how many of the twenty pairs: {'table hash True': 160, 'C2': 20, 'C4': 20, 'Delta_L': 20, 'Delta_r': 20, 'G_0': 20, 'G_L': 20, 'G_r': 20, 'K': 20, 'L': 20, 'accuracy': 20, 'eligible': 20, 'no_rules': 20, 'counts OR, D True': 20, 'M_L': 12, 'M_r': 12}
+pairs whose M_L and M_r in the record equal those of a way of summing: {'sequential/last': 12, 'sequential/before_last': 10, 'numpy/last': 3, 'numpy/before_last': 6, 'fsum/last': 4, 'fsum/before_last': 4}

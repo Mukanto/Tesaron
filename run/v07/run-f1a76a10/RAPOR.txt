@@ -1,0 +1,78 @@
+Ana iddia desteklenmedi: öğrenilen derecelerin, gerçek güvenilirliklerin sağladığının ortalamada en az yarısını iki ölçüde birden sağladığı bu koşuda gösterilemedi. Bu sonuç, etkinin olmadığını göstermez.
+Geçmeyen ana test: C2 ve C4.
+C4 ortalamasına katkılar: OR -0,002120, D -0,001075. Her katkı, o bileşende öğrenilen derecelerin iyileştirmesi ile gerçek güvenilirliklerin iyileştirmesinin yarısı arasındaki farkın yarısıdır.
+Bileşen AUC'sinin, aynı derecelerin bütün dağıtımlarındaki ortalamasından farkı (uygun çiftler üzerinden ortalama): öğrenilen derecelerde OR 0,089512, D 0,024332; gerçek güvenilirliklerde OR 0,187505, D 0,052962.
+Öğrenilen derecelerle, AUC'nin tanımlı olduğu uygun çiftler üzerinden ortalama AUC: OR'un olumlu ifadeleri 0,608172 (1000 çift), OR'un olumsuz ifadeleri 0,607603 (1000 çift), D 0,638803. Rastgele sıralamada beklenen AUC 0,50'dir.
+Bu kestiricide, öğrenme sırasında kuralların ve onlarla birlikte sınıf kanıtının devreye alınması, kaynakların ikinci dünyadaki doğruluk oranlarını sıralama başarısını ortalamada artırdı.
+Ham p değerleri (tek yönlü): C2 0,9605, C4 0,9913, K 1,244e-100.
+Test düzeyleri (toplam nominal 0,05): C2 ve C4 için 0,04, K için 0,01.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+G, öğrenilen dereceler: ortalama 0,072450, iki yönlü %95 güven aralığı [0,069260; 0,075640].
+G, gerçek güvenilirlikler: ortalama 0,150532, iki yönlü %95 güven aralığı [0,149404; 0,151660].
+G, kuralsız öğrenilen dereceler: ortalama 0,019363, iki yönlü %95 güven aralığı [0,015917; 0,022808].
+Δ, öğrenilen dereceler: ortalama 0,056922, iki yönlü %95 güven aralığı [0,054243; 0,059601].
+Δ, gerçek güvenilirlikler: ortalama 0,120234, iki yönlü %95 güven aralığı [0,118923; 0,121544].
+C2 çift değeri: ortalama -0,002816, iki yönlü %95 güven aralığı [-0,005960; 0,000327].
+C4 çift değeri: ortalama -0,003195, iki yönlü %95 güven aralığı [-0,005829; -0,000561].
+K çift değeri: ortalama 0,053087, iki yönlü %95 güven aralığı [0,048732; 0,057443].
+G için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,4626.
+Δ için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,4538.
+
+BETİMSEL TABLOLAR: buradaki hiçbir sayı hüküm taşımaz.
+Tam özel denetçi ayrı bir kol değildir: derecelerin ikinci hesap yoludur ve kestiriciyle aynı dereceleri verir.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+
+G ve Δ
+  G, öğrenilen: ortalama 0,072450, %95 aralık [0,069260; 0,075640]; tanımlı çift 1000 / 1000
+  G, gerçek güvenilirlikler: ortalama 0,150532, %95 aralık [0,149404; 0,151660]; tanımlı çift 1000 / 1000
+  Δ, öğrenilen: ortalama 0,056922, %95 aralık [0,054243; 0,059601]; tanımlı çift 1000 / 1000
+  Δ, gerçek güvenilirlikler: ortalama 0,120234, %95 aralık [0,118923; 0,121544]; tanımlı çift 1000 / 1000
+
+M
+  M, öğrenilen: ortalama 0,623336, %95 aralık [0,618459; 0,628212]; tanımlı çift 1000 / 1000
+  M, öğrenilen - 0,50: ortalama 0,123336, %95 aralık [0,118459; 0,128212]; tanımlı çift 1000 / 1000
+  M, eşit: ortalama 0,557673, %95 aralık [0,554522; 0,560824]; tanımlı çift 1000 / 1000
+  M, öğrenilen - eşit: ortalama 0,065663, %95 aralık [0,062820; 0,068505]; tanımlı çift 1000 / 1000
+  M, yalnız rapor sayısına dayalı dereceler: ortalama 0,569892, %95 aralık [0,565024; 0,574760]; tanımlı çift 1000 / 1000
+  M, kuralsız: ortalama 0,581509, %95 aralık [0,576736; 0,586281]; tanımlı çift 1000 / 1000
+  M, sınıf olgusuz: ortalama 0,619922, %95 aralık [0,615090; 0,624754]; tanımlı çift 1000 / 1000
+
+G: kuralsız, sınıf olgusuz ve rapor sayısı
+  G, sınıf olgusuz: ortalama 0,067939, %95 aralık [0,064877; 0,071000]; tanımlı çift 1000 / 1000
+  G, kuralsız: ortalama 0,019363, %95 aralık [0,015917; 0,022808]; tanımlı çift 1000 / 1000
+  G(öğrenilen) - G(sınıf olgusuz): ortalama 0,004511, %95 aralık [0,002129; 0,006894]; tanımlı çift 1000 / 1000
+  G(sınıf olgusuz) - G(kuralsız): ortalama 0,048576, %95 aralık [0,044637; 0,052515]; tanımlı çift 1000 / 1000
+  G, yalnız rapor sayısına dayalı dereceler: ortalama 0,004823, %95 aralık [0,001154; 0,008492]; tanımlı çift 1000 / 1000
+
+AUC (şans 0,50)
+  OC, öğrenilen: ortalama 0,740750, %95 aralık [0,727767; 0,753733]; tanımlı çift 1000 / 1000
+  OR, öğrenilen: ortalama 0,607868, %95 aralık [0,603781; 0,611955]; tanımlı çift 1000 / 1000
+  D, öğrenilen: ortalama 0,638803, %95 aralık [0,631011; 0,646596]; tanımlı çift 1000 / 1000
+  OR olumlu, öğrenilen: ortalama 0,608172, %95 aralık [0,603850; 0,612494]; tanımlı çift 1000 / 1000
+  OR olumsuz, öğrenilen: ortalama 0,607603, %95 aralık [0,603268; 0,611937]; tanımlı çift 1000 / 1000
+  OR, aynı işaretle yalnız bir kaynağın bildirdiği ifadeler, öğrenilen: ortalama 0,603855, %95 aralık [0,599776; 0,607933]; tanımlı çift 1000 / 1000
+  D, her türetiminde en az bir zayıf sınıf olgusu kullanılan ifadeler, öğrenilen: ortalama 0,499863, aralık yok; tanımlı çift 997 / 1000
+  D, zayıf sınıf olgusu kullanılmadan da türetilebilen ifadeler, öğrenilen: ortalama 0,552773, %95 aralık [0,547740; 0,557805]; tanımlı çift 1000 / 1000
+  OC, OR ve D birlikte, her çift içinde toplu AUC, öğrenilen: ortalama 0,684649, %95 aralık [0,680956; 0,688342]; tanımlı çift 1000 / 1000
+  OC, eşit: ortalama 0,740750, %95 aralık [0,727767; 0,753733]; tanımlı çift 1000 / 1000
+  OR, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  D, eşit: ortalama 0,615346, %95 aralık [0,609045; 0,621647]; tanımlı çift 1000 / 1000
+  OR olumlu, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  OR olumsuz, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  OR, aynı işaretle yalnız bir kaynağın bildirdiği ifadeler, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  D, her türetiminde en az bir zayıf sınıf olgusu kullanılan ifadeler, eşit: ortalama 0,499863, aralık yok; tanımlı çift 997 / 1000
+  D, zayıf sınıf olgusu kullanılmadan da türetilebilen ifadeler, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  OC, OR ve D birlikte, her çift içinde toplu AUC, eşit: ortalama 0,590740, %95 aralık [0,588524; 0,592955]; tanımlı çift 1000 / 1000
+  OC, gerçek güvenilirlikler: ortalama 0,740750, %95 aralık [0,727767; 0,753733]; tanımlı çift 1000 / 1000
+  OR, gerçek güvenilirlikler: ortalama 0,705861, %95 aralık [0,704198; 0,707525]; tanımlı çift 1000 / 1000
+  D, gerçek güvenilirlikler: ortalama 0,667434, %95 aralık [0,659206; 0,675661]; tanımlı çift 1000 / 1000
+  OR olumlu, gerçek güvenilirlikler: ortalama 0,705690, %95 aralık [0,703563; 0,707816]; tanımlı çift 1000 / 1000
+  OR olumsuz, gerçek güvenilirlikler: ortalama 0,705904, %95 aralık [0,703798; 0,708010]; tanımlı çift 1000 / 1000
+  OR, aynı işaretle yalnız bir kaynağın bildirdiği ifadeler, gerçek güvenilirlikler: ortalama 0,701886, %95 aralık [0,700192; 0,703581]; tanımlı çift 1000 / 1000
+  D, her türetiminde en az bir zayıf sınıf olgusu kullanılan ifadeler, gerçek güvenilirlikler: ortalama 0,499863, aralık yok; tanımlı çift 997 / 1000
+  D, zayıf sınıf olgusu kullanılmadan da türetilebilen ifadeler, gerçek güvenilirlikler: ortalama 0,615024, %95 aralık [0,609628; 0,620421]; tanımlı çift 1000 / 1000
+  OC, OR ve D birlikte, her çift içinde toplu AUC, gerçek güvenilirlikler: ortalama 0,748069, %95 aralık [0,745038; 0,751100]; tanımlı çift 1000 / 1000
+
+Oranlar (çift çift oran hesaplanmaz)
+  G: ortalamaların oranı (öğrenilen / gerçek): 0,481292
+  Δ: ortalamaların oranı (öğrenilen / gerçek): 0,473428

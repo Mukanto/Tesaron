@@ -80,9 +80,14 @@ t(29) = 25.69). This is a weak claim, and it says little about the learned sourc
 the learned degrees inverted it would have been passed (0.623; post hoc). The degrees are cross-fitted, but only 41% of the scored claims are on held-out atoms; the others are
 class claims or concern relation atoms of the other folds. See [`REPORT_v0.6`](REPORT_v0.6.md), §1 and §7.
 
+**K (v0.7), rules during learning:** in this estimator and these synthetic worlds, switching on the rules and the class evidence together while the system learns its source degrees
+improves how well these degrees order the same sources by their accuracy in an independent second world (mean gain 0.053 on a measure where the true reliabilities reach 0.151;
+1,000 pairs of worlds, t(999) = 23.9, tested at 0.01). It concerns the ordering of sources, not of claims. See [`REPORT_v0.7`](REPORT_v0.7.md).
+
 For v0.6, the run was reproduced byte for byte on its own machine, the numbers behind the verdict were recomputed
 independently from blind inputs, and a separate audit examined the further analyses and the records. The reports of the
-earlier versions describe their own checks.
+earlier versions describe their own checks. The run of v0.7 was repeated byte for byte on its own machine, and a blind agent recomputed its three tests with its own
+program.
 
 ### Open research questions
 
@@ -107,9 +112,12 @@ earlier versions describe their own checks.
   - The observed share, 0.80, equals the threshold; the verdict uses its lower bound. The post-run audit found that, on development worlds, the pre-registered rule is
     met with two bands instead of three, or at the next report density (m = 5).
   - v0.6 (secondary, descriptive): the band rule again did not hold, 26 of 30 worlds (28 were needed).
-- **What learned source degrees add** (the open part of reading (b)): v0.6 has no test of it. The learned degrees were 0.013 above the same degrees swapped inside matched pairs of
-  sources. A diagnostic before the run showed that reporting opportunities alone can produce an apparent advantage of this kind; how much of the 0.013 they explain is not known.
-  v0.7 tests this question; its pre-registration is frozen and its run has not taken place yet.
+- **What learned source degrees add** (the open part of reading (b)):
+  - v0.6 had no test of it. The learned degrees were 0.013 above the same degrees swapped inside matched pairs of sources. A diagnostic before the run showed that reporting
+    opportunities alone can produce an apparent advantage of this kind; how much of the 0.013 they explain is not known.
+  - v0.7: not supported. The claim was that degrees learned in one world give, in an independent second world, at least half of what the true reliabilities give, in ordering the
+    sources and in the gain in ordering relation claims over reassignment of the degrees. The observed ratios of means were 0.481 and 0.473. Both gains were positive, as expected
+    from the design of the worlds (descriptive). See [`REPORT_v0.7`](REPORT_v0.7.md).
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
@@ -137,15 +145,16 @@ The library and the research versions are numbered separately.
 | v0.4 | two descriptive design studies on why T-1 fails; plans committed before code | [`prereg/v04/`](prereg/v04/), [`REPORT_v0.4`](REPORT_v0.4.md) |
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
-| v0.7 | **frozen, not yet run:** do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md) |
+| v0.7 | do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md), [`REPORT_v0.7`](REPORT_v0.7.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
 - No pilot was run on v0.3, v0.5 or v0.6 worlds before their freeze.
-- Each result was repeated byte for byte in a fresh clone, on the machine of the run.
-- In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. In v0.6 the digest of the salt was public before the run.
+- Each result was repeated byte for byte on the machine of the run: up to v0.6 in a fresh clone, in v0.7 from the same plan into a second folder.
+- In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. In v0.6 and v0.7 the digest of the salt was public before the run, in v0.7 also
+  that of the plan with all seeds.
 
-The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 was frozen, run and audited in December 2026.
+The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 and v0.7 were frozen and run in December 2026.
 
 ## Installation and use
 
@@ -176,7 +185,7 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
   - An editable install of Tesaron would write `tesaron.egg-info/` into the repository, and one of the tests reports
     that file on Windows.
 - **Versions:**
-  - The runners need exactly the environment of the v0.5 and v0.6 runs: Python 3.14.2 and NumPy 2.4.1.
+  - The runners need exactly the environment of the v0.5, v0.6 and v0.7 runs: Python 3.14.2 and NumPy 2.4.1.
     [`requirements-lock.txt`](requirements-lock.txt) pins NumPy.
   - The core library alone needs Python ≥ 3.12 and NumPy.
   - On Windows, `py -m` works in place of `python -m`.
@@ -192,6 +201,7 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 - **`run_v06 reproduce`** repeats the whole run, but it is no command for other machines: it refuses a platform other than that of the run. It
   also needs the commit of the results (`git checkout 861591b`) in a clone of `https://github.com/Mukanto/Tesaron.git`, since later commits hold files that
   its check of the tree does not admit.
+- **Checking v0.7:** [`REPORT_v0.7`](REPORT_v0.7.md) §10 says how to compare the digests and compute pairs again; [`run/v07/`](run/v07/README.md) holds everything needed.
 - **v0.5 commands:**
   - `python -m audit.v05.runner.freeze verify` verifies the freeze. With `--coverage` it also refuses files that the manifest does
     not list. v0.6 has added such files, so use that option at the tag `v0.5-result`;
@@ -228,7 +238,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
 
 ## Related work
 

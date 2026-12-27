@@ -1,0 +1,16 @@
+pcm_fit (points: 'np.ndarray', init_centers: 'np.ndarray', eta: 'np.ndarray', m: 'float', max_iter: 'int', tol: 'float') -> 'PCMFit'
+0 record: weak AUC 1/2 | the agent's value corresponds to 167/264 | same shift for L and r True
+200 record: weak AUC 1/2 | the agent's value corresponds to 167/360 | same shift for L and r True
+400 record: weak AUC 17/36 | the agent's value corresponds to 1/2 | same shift for L and r True
+450 record: weak AUC 25/44 | the agent's value corresponds to 1/2 | same shift for L and r True
+650 record: weak AUC 73/165 | the agent's value corresponds to 92/165 | same shift for L and r True
+800 record: weak AUC 1/2 | the agent's value corresponds to 385/731 | same shift for L and r True
+900 record: weak AUC 121/280 | the agent's value corresponds to 1/2 | same shift for L and r True
+950 record: weak AUC 63/128 | the agent's value corresponds to 65/128 | same shift for L and r True
+tabled pairs with a difference 8 | explained by the order of two far memberships 20 of 20
+far memberships: min 0.0077532833348800713 max 0.0077532833348800748, largest gap inside a world 3.47e-18
+smallest learned degree in 1,000 pairs 0.3861; true reliabilities are at least 0.58
+pairs whose weak claims are not tied in the record: 674 | M with exact ties minus printed M: mean -0.000041, largest 0.0120
+mean M rules printed 0.623336, with exact ties 0.623295
+mean M equal printed 0.557673, with exact ties 0.557632
+mean M r printed 0.686648, with exact ties 0.686607
