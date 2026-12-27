@@ -36,3 +36,10 @@ A commit cannot hold its own id; the id comes with the section on the digests.
 | SHA-256 of the salt, taken over its 64 hexadecimal characters as ASCII, without a line end | `06098a5f6d746743cb6fbc64e1f987129aa758fd63dac0fc78067b331497d2f5` |
 
 The Independent session drew the salt once, after the public tests had ended and after it had read their result itself (step 2). The designer has received only this digest so far. The digest of `PLAN.json` follows here in a commit of its own, before the first pair is computed (step 4).
+
+| Item | Value |
+|---|---|
+| Commit that published the digest of the salt | `b72e5e18da5c5c7d741bad7e0f3971578038478c` |
+| SHA-256 of `PLAN.json` | `f1a76a10e46e9601ee60398631606f677fa53d5977ed30a36cc4875e6762eda4` |
+
+After that commit the Independent session compared the public digest with its salt and released the record to the designer. `araclar/kosu.py hazirla` then made `PLAN.json`: the salt, the 1,000 pair seeds and the hashes of the code. No pair has been computed at the time of this commit. The salt itself is published with the results.
