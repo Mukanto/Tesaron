@@ -1,7 +1,7 @@
 # Tesaron v0.6: report
 
 **Status: final, approved by the author on 2026-12-24 ("Nihai raporu onaylıyorum": I approve the final report), after the post-run recomputation and the blind post-run audit. The verdict and the numbers are those of the run. The post-run recomputation found no disagreement, `reproduce` was byte-identical, and the blind post-run audit changed none of them. It led to
-corrections of a draft of this report and to the post hoc comparisons in §7, marked as such.**
+corrections of a draft of this report and to the post hoc comparisons in §7, marked as such. Some sentences were corrected after publication (§11); no number changed.**
 
 - **Author:** Hazar Şimşek (theory and decisions). Design, verification and this report: Claude (main session). Code: `kodlayici` (Sonnet 5.5, from
   2026-12-22 on Sonnet 5.6). The salt, the receipt, the post-run recomputation and the post-run audit: the separate "Independent" session and fresh
@@ -170,8 +170,8 @@ Two-sided 95% percentile bootstrap intervals, world level (descriptive; none for
 
 The identity was checked on the unrounded values; the rounded numbers need not add up. (This sentence is the one of PREREG §9, "Sentences of the run's own report", 2.)
 
-**How to read S.** Arm S swaps the learned degrees only inside four matched pairs of sources. The order that the system learned between the pairs stays in S. So ΔH3 is not the
-difference between the learned and a random assignment, and ΔHeterogeneity is not free of learned information (§7).
+**How to read S.** Arm S keeps the two learned degrees of each of four matched pairs of sources and exchanges them only inside the pair. It can therefore keep useful learned information
+about the differences between the pairs. So ΔH3 does not compare the learned with an unrestricted random assignment, and ΔHeterogeneity need not be free of learned information (§7).
 
 ### HB
 
@@ -198,7 +198,7 @@ ties. Summaries over the 30 worlds (each world is the mean of its four folds):
 | D | difference | -0.249 | 0.082 | -0.222 | -0.320 | -0.190 |
 | D | share of the claims in the set | 0.135 | 0.017 | 0.131 | 0.122 | 0.143 |
 
-A mean over worlds can hide a single world: in OR the set was not better than the component in 3 of the 30 worlds, in OC and D in none. In OR nearly every score is one of the eight source degrees, so the set is in effect the claims of the source with the highest degree. The analysis has no
+A mean over worlds can hide a single world: in OR the set was not better than the component in 3 of the 30 worlds, in OC and D in none. In OR nearly every score is one of the eight source degrees, so ties are frequent and the set holds 21.5% of the claims on average, not 10%. The analysis has no
 test and no success criterion, and it cannot change H1 or its reading.
 
 ## 6. The further descriptive analyses and the reading
@@ -382,7 +382,7 @@ Applicable row: H1 supported, T-2 fails: Ordinal discrimination on average over 
 ## 7. What the results show and what they do not
 
 - **H1 is supported.** All 30 worlds have a macro-AUC above 0.50 (lowest 0.581, highest 0.759). The pre-registration expected this from v0.5 and from the architecture.
-- **The verdict says little about the learned degrees.** The size of t (25.69) measures how regular the result is over the worlds, not how good the system is.
+- **The verdict says little about the learned degrees.** The size of t (25.69) is the mean excess over 0.50 in standard errors; a larger t need not mean a higher AUC.
   The post-run audit asked which other degrees would have passed the same test on the same worlds, and the designer recomputed the answer. These comparisons were chosen after
   the results were known; they are no result of the study and have no verdict:
 
@@ -393,21 +393,23 @@ Applicable row: H1 supported, T-2 fails: Ordinal discrimination on average over 
   | the learned degrees permuted at random over all eight sources | 0.656 | 30.2 | 30 | 0.882 | 0.536 | 0.550 |
   | the learned degrees inverted (the best source gets the lowest) | 0.623 | 18.4 | 30 | 0.882 | 0.439 | 0.547 |
 
-  A system that ranks its sources backwards would have been reported with the same sentence, "H1 is supported". The reason is OC: it is one third of the macro-AUC, it
-  is about 0.88 whatever the degrees are, and it rests on class evidence that starts from the generator's true prototypes. The scope text of H1 (§3) says that the
+  A system that ranks its sources backwards would have been reported with the same sentence, "H1 is supported". The main reason is OC: it is one third of the macro-AUC, it
+  stayed near 0.88 in every assignment examined here, and it rests on class evidence that starts from the generator's true prototypes. The scope text of H1 (§3) says that the
   verdict does not show where the discrimination comes from; these numbers show how far that goes.
 - **The three components.** OC (0.882) carries 68% of the distance from 0.50. OR is at 0.621, with 2 of 30 worlds at or below 0.50; D is at 0.555, with 7 of 30.
-- **OR is a mixture** (post hoc, found by the audit). For the 2,982 positive claims the AUC is 0.886, for the 6,216 negative ones (68%) it is 0.495: among the negative
-  claims that sources report, the scores order nothing. In these worlds a true base atom is reported 25 times as often as a false one (rates 0.75 and 0.03), and the score takes the
-  highest degree among the reporters, so the positive claims are partly ordered by the number of their reporters.
+- **OR is a mixture** (post hoc, found by the audit). For the 2,982 positive claims the AUC is 0.886, for the 6,216 negative ones (68%) it is 0.495, close to
+  chance. In these worlds a true base atom is reported 25 times as often as a false one (rates 0.75 and 0.03), and the score takes the
+  highest degree among the reporters, so a claim with more reporters has more chances of a high score. This may account for part of the 0.886; how much was not measured.
 - **What the learned degrees add is not established.** Against equal degrees the macro-AUC is higher by 0.050, against the degrees swapped inside matched pairs by 0.013, and
-  against the degrees permuted over all eight sources by 0.030 (post hoc; positive in 25 of 30 worlds). None of these has a test. A plasmode diagnostic had shown before the run that the
-  matched difference can arise without source-specific accuracy information. The open part of A-7 (b) stays open.
+  against the degrees permuted over all eight sources by 0.030 (post hoc; positive in 25 of 30 worlds). The last difference comes from OR (0.621 against 0.536) far more than from D (0.555 against 0.550).
+  None of these has a test. In the K0 diagnostic before the run, opportunity and coverage information alone could produce an apparent matched advantage; it does not say how much of the observed one
+  this explains. The open part of A-7 (b) stays open.
 - **The band criterion did not hold.** T-2-L, with degrees learned on the same reports, held in 26 of 30 worlds, and 28 were needed. In the cross-fitted version it held in 11 of 18, 8 of
   17, 12 of 18 and 10 of 17 evaluable worlds of the four folds; 12 or 13 worlds per fold are undefined. v0.5's T-2 was not demonstrated either (40 of 50).
 - **Under the safety-wall mask D falls below 0.50** (0.460). The mask removes the claims exposed to the training closure and changes the make-up of every component, so
-  this is no estimate of the primary D value. It does say that the 0.555 of D is not robust to that choice. In the subset of claims whose score depends on the sources, the
+  this is no estimate of the primary D value. It does say that the 0.555 of D is not robust to that choice; under the mask even the true reliabilities give 0.477. In the source-path-sensitive subset (§6) the
   macro-AUC is 0.584, defined in only 10 worlds.
+- **D is mostly not held out.** Of its 10,207 scored claims, 2,400 are class claims; of the 7,807 relation claims, 6,015 (77%) are on atoms of the other folds.
 - **The highest scores had fewer errors** than their component, on average over the worlds, in all three components (§5). H1 alone does not guarantee this.
 - What follows from this for A-7, and which test could separate the learned degrees from the architecture, is the author's decision; this report does not make it.
 
@@ -423,7 +425,7 @@ The author's block. PREREG §9 ("Sentences of the run's own report", 1) replaces
 
 From the post-run audit, not part of the author's block:
 
-- No test here can fail because the learned degrees are wrong (§7).
+- H1 does not test whether the learned degrees are assigned correctly; even the inverted assignment passed it (§7).
 - The class degrees behind OC are taken as given by F1 to F8 and by the PRR. The audit recomputed all 1,800 with its own code (agreement within 3 · 10⁻¹⁵).
 - The ≥ 5/≥ 5 sensitivity analysis keeps all 30 worlds, so it repeats the main numbers and tests nothing. Eligibility rejected no world.
 - The validity rule for a world uses the size of its set of derivable true atoms, so the truth takes part in it before the labels are read. No world was rejected.
@@ -448,7 +450,7 @@ A reader cannot run `reproduce`: it refuses another platform, and a system updat
 
 - **The salt in a local transcript.** The program in which the designer's session runs stores a diff of the files that a command changes. When the salt commit
   was made (17:00:04Z), the raw salt entered that session's local transcript in this way. It stood in no message, and the transcript was given to nobody. The same
-  machine already held `SALT.json`, so nobody gained access through it. The run was started in the background, where no such diff is stored.
+  machine already held `SALT.json`. Nothing shows that anyone else obtained the salt through the transcript. The run was started in the background, where no such diff is stored.
 - **A process argument.** From 17:00:13Z to 17:03:34Z, before the run, the designer's search for stray copies of the salt ran with the salt as a command-line argument of a process on
   this machine. It was stopped and repeated without it. Nothing shows that another program read the arguments; no record excludes it.
 
@@ -492,3 +494,24 @@ B3 give 0.656 there and 0.654 in the audit. The numbers of §7 are the designer'
 | B11 | low | The band criterion was summarized from the in-sample version only | §7 names the cross-fitted rows |
 
 **Further records** in `run/v06/records/`: the release check of the salt, the notes to the receipt, the final hash of the run log and the log of `reproduce`.
+
+## 11. Corrections after publication (2026-12-27)
+
+After the publication GPT-6.3 Astra (OpenAI) read the result in two separate sessions: first only the pre-registered definitions and the numbers, then this report, the README and LIMITATIONS. The designer
+chose what it was given, so this is no independent audit. It found no error in the verdict or in a number. It made ten findings about sentences that said more than the numbers show, and all ten led to a correction:
+
+| Place | What was wrong |
+|---|---|
+| §7 and §8, H1 and the degrees | "whatever the degrees are" and "no test can fail": shown only for the assignments examined |
+| §7, the size of t | t also grows with the size of the effect |
+| §7, negative claims in OR | 0.495 is close to chance; it does not show that the scores hold no information |
+| §7, the number of reporters | a possible reason, stated as a fact |
+| §7 and README, the K0 diagnostic | it shows that opportunity can produce an advantage, not how much of the observed one |
+| §5, arm S | it keeps the degrees of each pair, not a complete order between the pairs |
+| §5, the highest-scored set in OR | described as the claims of one source, which was not checked |
+| §7, the subset with 0.584 | it is the source-path-sensitive subset, not every claim that depends on the assignment |
+| §10, the salt in the transcript | "nobody gained access" was stronger than the evidence |
+| README, checks and held-out claims | the independent recomputation covers the numbers behind the verdict only, and most scored claims are not held out |
+
+Added at the same time, from numbers already published: the OR part of the advantage over random assignment, the 0.477 of D with true reliabilities under the mask, and the share of D that is not held out
+(all in §7). LIMITATIONS §5.2 and §5.8 were corrected in the same way. The text of the first publication is in commit `1dbdfaa`.

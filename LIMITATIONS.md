@@ -59,7 +59,9 @@ wrong evidence propagates through correct rules.
 The support of a relation atom is the largest support among its reports, separately for each polarity
 (`tesaron/encoder/core.py`).
 
-- Repeated or dependent reports cannot inflate support. This was the reason for the choice.
+- Repeated reports of one source, and copies at the same degree, cannot inflate support. This was the reason for the choice.
+  A further reporter with another degree can still raise the largest one, so claims with more reporters have more chances
+  of a high degree.
 - Independent agreement is not rewarded either: four reports at 0.65 give 0.65, below a single report at 0.90.
 - Other aggregations (for example the probabilistic sum, the Łukasiewicz t-conorm, or models of source dependence) have
   not been tested. A probabilistic aggregation would also need a new meaning for the degrees, which are memberships,
@@ -123,8 +125,8 @@ lower bound of 0.80). If the true per-world rate is 0.95, 0.90, 0.85 or 0.80, th
 or 0.048 (`prereg/PREREG_v0.5.md` §7). At this size, a NOT DEMONSTRATED verdict is weak evidence that the property is
 absent.
 
-The opposite happened in v0.6. H1 (a mean macro-AUC above 0.50) was planned for a mean of 0.556, but in these worlds a system with equal source degrees reaches 0.636, and one with
-the learned degrees inverted 0.623 (post hoc). One third of the statistic is the class component, about 0.88 whatever the source degrees are, because its evidence starts
+In v0.6 the problem was not power but the hypothesis. H1 (a mean macro-AUC above 0.50) was planned for a mean of 0.556, but in these worlds a system with equal source degrees reaches 0.636, and one with
+the learned degrees inverted 0.623 (post hoc). One third of the statistic is the class component, which stayed near 0.88 in every assignment examined; its evidence starts
 from the true prototypes (§5.1). A supported H1 is therefore weak evidence about the learned degrees ([`REPORT_v0.6.md`](REPORT_v0.6.md) §7).
 
 ### 5.9 Reproducibility scope

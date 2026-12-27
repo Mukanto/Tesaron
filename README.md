@@ -77,10 +77,12 @@ The implementation and criterion checks G1–G7a held on 30 of 30 test worlds in
 
 **H1 (v0.6), ordering within components:** the mean macro-AUC of the learned system's final scores exceeds 0.50 (0.686 over 30 of 30 worlds,
 t(29) = 25.69). This is a weak claim, and it says little about the learned source degrees: with equal degrees the same test gives 0.636, and even with
-the learned degrees inverted it would have been passed (0.623; post hoc). See [`REPORT_v0.6`](REPORT_v0.6.md), §7.
+the learned degrees inverted it would have been passed (0.623; post hoc). The degrees are cross-fitted, but only 41% of the scored claims are on held-out atoms; the others are
+class claims or concern relation atoms of the other folds. See [`REPORT_v0.6`](REPORT_v0.6.md), §1 and §7.
 
-Every pre-registered result was reproduced byte for byte, recomputed independently from blind inputs, and audited
-blind.
+For v0.6, the run was reproduced byte for byte on its own machine, the numbers behind the verdict were recomputed
+independently from blind inputs, and a separate audit examined the further analyses and the records. The reports of the
+earlier versions describe their own checks.
 
 ### Open research questions
 
@@ -106,7 +108,7 @@ blind.
     met with two bands instead of three, or at the next report density (m = 5).
   - v0.6 (secondary, descriptive): the band rule again did not hold, 26 of 30 worlds (28 were needed).
 - **What learned source degrees add** (the open part of reading (b)): v0.6 has no test of it. The learned degrees were 0.013 above the same degrees swapped inside matched pairs of
-  sources; such a difference can arise without source-specific accuracy information.
+  sources. A diagnostic before the run showed that reporting opportunities alone can produce an apparent advantage of this kind; how much of the 0.013 they explain is not known.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
