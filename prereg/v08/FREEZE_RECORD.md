@@ -42,3 +42,10 @@ A commit cannot hold its own id; the id comes with the section on the digests.
 The Independent session drew the salt once, after the public tests had ended and after it had read their result itself (step 2). The designer has received only this digest so far. The digest of `PLAN.json` follows here in a commit of its own, before the first pair is computed.
 
 **The time on the freeze commit is three hours early.** The clock of the machine was three hours slow from its start on that day. The commit carries 12:17:24 UTC; GitHub shows the run of its public tests as created at 15:17:30 UTC and its last job as ended at 16:36:29 UTC. The Independent session noticed this before the draw. The author then set the clock right, it was compared with several servers, and only after that the salt was drawn. The commit itself stays as it is.
+
+| Item | Value |
+|---|---|
+| Commit that published the digest of the salt | `15b74b51c7aacab83e4058bef6ec0fad7774936a` |
+| SHA-256 of `PLAN.json` | `7aa48276c50e2dab4ebfcebdd294e9773121b07371e8aaf30ee0f3141156f0f4` |
+
+After that commit the Independent session compared the public digest with its salt and released the record to the designer. `run_study.py prepare` then made `PLAN.json`: the salt, the 1,000 pair seeds and the hashes of the code. No pair has been computed at the time of this commit. The salt itself is published with the results.
