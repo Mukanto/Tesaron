@@ -31,3 +31,14 @@ A commit cannot hold its own id; the id comes with the section on the digests.
 | The instruction for repeating the run, from another copy, on Windows and Ubuntu | the same `PLAN.json` for an invented salt, the same records for seven rehearsal pairs |
 | Rehearsal of the draw of the salt by the Independent session, with a made-up repository | as expected; a second call was refused |
 | Worlds of the name space `study` | none but those of the two excluded development seeds |
+
+## Digests of the salt and of the plan (addendum)
+
+| Item | Value |
+|---|---|
+| Freeze commit | `744daae011d7645c86392ffe1bb7fa30f6dbcd4d`, public on 2026-12-28; all twelve jobs of the public tests ended green (GitHub run 52324154428; the manual job for v0.5 is skipped as always) |
+| SHA-256 of the salt, taken over its 64 hexadecimal characters as ASCII, without a line end | `425fc945ec25860c37afc442658a9c08ddfddcff7d633bea6039479341840ee2` |
+
+The Independent session drew the salt once, after the public tests had ended and after it had read their result itself (step 2). The designer has received only this digest so far. The digest of `PLAN.json` follows here in a commit of its own, before the first pair is computed.
+
+**The time on the freeze commit is three hours early.** The clock of the machine was three hours slow from its start on that day. The commit carries 12:17:24 UTC; GitHub shows the run of its public tests as created at 15:17:30 UTC and its last job as ended at 16:36:29 UTC. The Independent session noticed this before the draw. The author then set the clock right, it was compared with several servers, and only after that the salt was drawn. The commit itself stays as it is.
