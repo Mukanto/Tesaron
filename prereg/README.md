@@ -11,6 +11,7 @@ happened afterwards stands in the freeze record and in the report of the version
 | v0.5 | [`PREREG_v0.5.md`](PREREG_v0.5.md), plan [`v05/PLAN.md`](v05/PLAN.md) | [`v05/FREEZE_v0.5.json`](v05/FREEZE_v0.5.json), [`v05/FREEZE_RECORD.md`](v05/FREEZE_RECORD.md) | [`v05/`](v05/): two blind reviews, the density study |
 | v0.6 | [`PREREG_v0.6.md`](PREREG_v0.6.md), plan [`v06/PLAN_v0.6_A7b.md`](v06/PLAN_v0.6_A7b.md) | [`v06/FREEZE_v0.6.json`](v06/FREEZE_v0.6.json), [`v06/FREEZE_RECORD.md`](v06/FREEZE_RECORD.md) | [`v06/`](v06/): development studies; [`v06/reviews/EVIDENCE_v0.6.md`](v06/reviews/EVIDENCE_v0.6.md) lists the evidence of the reviews with hashes |
 | v0.7 | [`PREREG_v0.7.md`](PREREG_v0.7.md), world specification [`v07/WORLD_SPEC.md`](v07/WORLD_SPEC.md) | [`v07/FREEZE_v0.7.json`](v07/FREEZE_v0.7.json), [`v07/FREEZE_RECORD.md`](v07/FREEZE_RECORD.md) | [`v07/`](v07/README.md): plan, design, four external reviews with their answers, gate and sensitivity table |
+| v0.8 | [`PREREG_v0.8.md`](PREREG_v0.8.md), estimators [`v08/ESTIMATORS.md`](v08/ESTIMATORS.md) | [`v08/FREEZE_v0.8.json`](v08/FREEZE_v0.8.json), [`v08/FREEZE_RECORD.md`](v08/FREEZE_RECORD.md) | [`v08/`](v08/README.md): roadmap, exploration, design, two external readings, gate |
 
 **Reading a freeze record.** It is written at the freeze and later sections are appended, never changed. "Not yet drawn" in its first part is therefore followed further down by the
 section on the salt.

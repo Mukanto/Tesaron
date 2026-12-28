@@ -1,0 +1,43 @@
+records 1000, eligible 1000, dropped 0
+prefix v08-explore/
+kesif.py e457e6c82cd043451180444d94711b7835b5688768c77deb53f8973b0401ad74
+kestiriciler.py d5fe9b4d332a635f8347b23a449d14734df1c3cdd6f4b38807cb8237f3827689
+
+s12
+  G: mean 0.072517  se 0.001604  t 45.209484
+  Delta: mean 0.057349  se 0.001349  t 42.527257
+  C2: mean -0.002736  se 0.001580  t -1.731020
+  C4: mean -0.002917  se 0.001316  t -2.216340
+  ratio of means to r: G 0.481823  Delta 0.475800
+
+s13
+  G: mean 0.081609  se 0.001540  t 52.988710
+  Delta: mean 0.065080  se 0.001304  t 49.903849
+  C2: mean 0.006357  se 0.001508  t 4.214031
+  C4: mean 0.004815  se 0.001256  t 3.833568
+  ratio of means to r: G 0.542235  Delta 0.539945
+
+s14
+  G: mean 0.089314  se 0.001535  t 58.167516
+  Delta: mean 0.071378  se 0.001294  t 55.157219
+  C2: mean 0.014062  se 0.001507  t 9.330724
+  C4: mean 0.011112  se 0.001239  t 8.969839
+  ratio of means to r: G 0.593428  Delta 0.592196
+
+r
+  G: mean 0.150506  se 0.000573  t 262.539169
+  Delta: mean 0.120531  se 0.000642  t 187.628237
+  C2: mean 0.075253  se 0.000287  t 262.539169
+  C4: mean 0.060265  se 0.000321  t 187.628237
+  ratio of means to r: G 1.000000  Delta 1.000000
+
+s13-s12
+  G: mean 0.009092  se 0.001009  t 9.008350
+  Delta: mean 0.007731  se 0.000844  t 9.159852
+
+s14-s13
+  G: mean 0.007705  se 0.001539  t 5.007948
+  Delta: mean 0.006298  se 0.001243  t 5.068543
+
+main_claim: enter
+second_claim: enter

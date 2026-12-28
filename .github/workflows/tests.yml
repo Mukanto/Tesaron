@@ -126,6 +126,39 @@ jobs:
         working-directory: tesaron/v07
         run: python -B araclar/dondur.py dogrula
 
+  v08:
+    # The v0.8 code in v08/, on the pinned environment, with audit/, tesaron/ and v07/ of this checkout (TESARON_FROZEN).
+    # It does not need Truth_Gate. The unit tests (the slow ones too) and the freeze check are separate steps, so a red
+    # job says which failed; the freeze check also runs after failed tests.
+    name: v0.8 code, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    env:
+      TESARON_FROZEN: ${{ github.workspace }}/tesaron
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tesaron
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14.2"
+      - name: Install the pinned environment
+        run: python -m pip install -r requirements-lock.txt
+      - name: Unit tests of v0.8
+        id: tests
+        working-directory: tesaron/v08
+        env:
+          V08_SLOW: "1"
+        run: python -B -m unittest discover -t . -s tests
+      - name: Verify the v0.8 freeze manifest
+        if: success() || steps.tests.conclusion == 'failure'
+        working-directory: tesaron/v08
+        run: python -B freeze.py verify
+
   reproduce-v05:
     # Manual only. Reruns the v0.5 test step at the result commit on Linux; the original run was on Windows.
     if: github.event_name == 'workflow_dispatch' && inputs.reproduce_v05

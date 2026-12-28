@@ -118,6 +118,8 @@ program.
   - v0.7: not supported. The claim was that degrees learned in one world give, in an independent second world, at least half of what the true reliabilities give, in ordering the
     sources and in the gain in ordering relation claims over reassignment of the degrees. The observed ratios of means were 0.481 and 0.473. Both gains were positive, as expected
     from the design of the worlds (descriptive). See [`REPORT_v0.7`](REPORT_v0.7.md).
+  - v0.8 asks the same with an estimator that counts only checked reports, and whether weighting the checks does better than counting them; its pre-registration is frozen and its run
+    has not taken place yet.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
@@ -133,8 +135,8 @@ The library and the research versions are numbered separately.
 
 - **Library:** the package `tesaron` (version `0.1.0.dev0` in `pyproject.toml`) is the core pipeline. It has not changed
   since the v0.2 freeze (`8b09a6f`). The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash it together with
-  `pyproject.toml` and `tests/`, so these files stay unchanged. That of v0.7 hashes the Python files of `tesaron/` and `audit/`.
-- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) (v0.7: [`v07/`](v07/)) and its outputs
+  `pyproject.toml` and `tests/`, so these files stay unchanged. Those of v0.7 and v0.8 hash the Python files of `tesaron/` and `audit/`.
+- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) (v0.7: [`v07/`](v07/), v0.8: [`v08/`](v08/)) and its outputs
   under [`run/`](run/). Guides: [`prereg/README.md`](prereg/README.md), [`run/README.md`](run/README.md).
 
 | Version | What | Documents |
@@ -146,6 +148,7 @@ The library and the research versions are numbered separately.
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
 | v0.7 | do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md), [`REPORT_v0.7`](REPORT_v0.7.md) |
+| v0.8 | **frozen, not yet run:** v0.7's question with the plain count of checks that hold, expected to pass from an exploration; second claim: a weighted count does better. The worlds of v0.7, 1,000 new pairs | [`PREREG_v0.8`](prereg/PREREG_v0.8.md), [estimators](prereg/v08/ESTIMATORS.md), [freeze record](prereg/v08/FREEZE_RECORD.md), [code](v08/README.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
@@ -238,7 +241,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
 
 ## Related work
 
