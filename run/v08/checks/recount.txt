@@ -1,0 +1,13 @@
+eligible 1000
+C2 mean 0.007248 t 4.799 p 9.18e-07 passes True | equal to the run: mean True variance True t True p True
+C4 mean 0.005460 t 4.385 p 6.4e-06 passes True | equal to the run: mean True variance True t True p True
+D2 mean 0.007614 t 5.208 p 1.16e-07 passes True | equal to the run: mean True variance True t True p True
+D4 mean 0.006101 t 5.130 p 1.74e-07 passes True | equal to the run: mean True variance True t True p True
+main True second True
+G {'s13': 0.08217, 's14': 0.089784, 'r': 0.149844} ratios 0.5484 0.5992
+Delta {'s13': 0.065644, 's14': 0.071745, 'r': 0.120368} ratios 0.5454 0.596
+degrees s13 0.3402 0.781 pairs with one below 1/2: 466
+degrees s14 0.0837 0.9687 pairs with one below 1/2: 396
+degrees r 0.58 0.97 pairs with one below 1/2: 0
+at_limit 0 steps max 6323 | fields of delta: ['Delta', 'M', 'auc_d', 'auc_or', 'delta_d', 'delta_or', 'mean_d', 'mean_m', 'mean_or', 'method'] | counts: ['ALL', 'D', 'D_REST', 'D_WEAK', 'OC', 'OR', 'OR_NEG', 'OR_POS', 'OR_SINGLE']
+sd of a pair value: {'C2': 0.0477, 'C4': 0.0394, 'D2': 0.0462, 'D4': 0.0376}

@@ -84,10 +84,12 @@ class claims or concern relation atoms of the other folds. See [`REPORT_v0.6`](R
 improves how well these degrees order the same sources by their accuracy in an independent second world (mean gain 0.053 on a measure where the true reliabilities reach 0.151;
 1,000 pairs of worlds, t(999) = 23.9, tested at 0.01). It concerns the ordering of sources, not of claims. See [`REPORT_v0.7`](REPORT_v0.7.md).
 
+**Learned source degrees against half of the reference (v0.8):** without truth labels or true reliabilities, the estimator S-13 learns a degree for every source in one synthetic world: the smoothed share of its checks that hold. In an independent second world these degrees exceed, on average over 1,000 pairs, half of what the true reliabilities give, on two measures (one-sided tests at 0.04). The observed ratios are 0.548 for ordering the sources by accuracy and 0.545 for the gain in the mean AUC of relation claims over all reassignments of the degrees. A weighted count, S-14, does better than S-13 on both (tests at 0.05; 0.599 and 0.596); whether it exceeds the half was not tested. The rules, the class prototypes and the scale of the noise are given, and report errors are independent. S-13 was selected from the results of v0.7, and only claims favoured by an exploration were registered; the new pairs confirm them within the same generator. See [`REPORT_v0.8`](REPORT_v0.8.md).
+
 For v0.6, the run was reproduced byte for byte on its own machine, the numbers behind the verdict were recomputed
 independently from blind inputs, and a separate audit examined the further analyses and the records. The reports of the
-earlier versions describe their own checks. The run of v0.7 was repeated byte for byte on its own machine, and a blind agent recomputed its three tests with its own
-program.
+earlier versions describe their own checks. The runs of v0.7 and v0.8 were repeated byte for byte on their own machine, and for each a blind agent recomputed the tests
+with its own program.
 
 ### Open research questions
 
@@ -118,13 +120,12 @@ program.
   - v0.7: not supported. The claim was that degrees learned in one world give, in an independent second world, at least half of what the true reliabilities give, in ordering the
     sources and in the gain in ordering relation claims over reassignment of the degrees. The observed ratios of means were 0.481 and 0.473. Both gains were positive, as expected
     from the design of the worlds (descriptive). See [`REPORT_v0.7`](REPORT_v0.7.md).
-  - v0.8 asks the same with an estimator that counts only checked reports, and whether weighting the checks does better than counting them; its pre-registration is frozen and its run
-    has not taken place yet.
+  - v0.8 asked the same with an estimator that counts only checked reports, and there the claim is supported (see above). The verdict of v0.7 stands for its estimator, which stays below half on the new pairs too (0.487 and 0.485, descriptive).
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
 - aggregation of evidence other than max, and models of source dependence;
-- error signals other than conflicts (with the rules or between sources);
+- error signals other than the checks by the rules and between sources;
 - reference worlds that are themselves incomplete (open world);
 - learning or validating rules instead of receiving them;
 - natural-language input, real knowledge graphs, and language models as sources.
@@ -148,16 +149,15 @@ The library and the research versions are numbered separately.
 | v0.5 | T-2 with learned source degrees; 50 test worlds; two blind reviews | [`SPEC_v0.5`](SPEC_v0.5.md), [`PREREG_v0.5`](prereg/PREREG_v0.5.md), [freeze record](prereg/v05/FREEZE_RECORD.md), [`REPORT_v0.5`](REPORT_v0.5.md) |
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
 | v0.7 | do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md), [`REPORT_v0.7`](REPORT_v0.7.md) |
-| v0.8 | **frozen, not yet run:** v0.7's question with the plain count of checks that hold, expected to pass from an exploration; second claim: a weighted count does better. The worlds of v0.7, 1,000 new pairs | [`PREREG_v0.8`](prereg/PREREG_v0.8.md), [estimators](prereg/v08/ESTIMATORS.md), [freeze record](prereg/v08/FREEZE_RECORD.md), [code](v08/README.md) |
+| v0.8 | v0.7's question with the plain count of checks that hold, expected to pass from an exploration; second claim: a weighted count does better. The worlds of v0.7, 1,000 new pairs | [`PREREG_v0.8`](prereg/PREREG_v0.8.md), [estimators](prereg/v08/ESTIMATORS.md), [freeze record](prereg/v08/FREEZE_RECORD.md), [code](v08/README.md), [`REPORT_v0.8`](REPORT_v0.8.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
 - No pilot was run on v0.3, v0.5 or v0.6 worlds before their freeze.
-- Each result was repeated byte for byte on the machine of the run: up to v0.6 in a fresh clone, in v0.7 from the same plan into a second folder.
-- In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. In v0.6 and v0.7 the digest of the salt was public before the run, in v0.7 also
-  that of the plan with all seeds.
+- Each result was repeated byte for byte on the machine of the run: up to v0.6 in a fresh clone, from v0.7 on from the same plan into a second folder.
+- In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. From v0.6 on the digest of the salt was public before the run, from v0.7 on also that of the plan with all seeds.
 
-The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 and v0.7 were frozen and run in December 2026.
+The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6, v0.7 and v0.8 were frozen and run in December 2026.
 
 ## Installation and use
 
@@ -188,13 +188,14 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
   - An editable install of Tesaron would write `tesaron.egg-info/` into the repository, and one of the tests reports
     that file on Windows.
 - **Versions:**
-  - The runners need exactly the environment of the v0.5, v0.6 and v0.7 runs: Python 3.14.2 and NumPy 2.4.1.
+  - The runners need exactly the environment of the runs from v0.5 on: Python 3.14.2 and NumPy 2.4.1.
     [`requirements-lock.txt`](requirements-lock.txt) pins NumPy.
   - The core library alone needs Python ≥ 3.12 and NumPy.
   - On Windows, `py -m` works in place of `python -m`.
 - **CI:** [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the unit tests and the freeze checks in
   this layout, on Windows and Linux. With other Python versions and the newest NumPy it leaves out the tests that need the pinned environment
-  ([`.github/portability.py`](.github/portability.py) lists them).
+  ([`.github/portability.py`](.github/portability.py) lists them). In the v0.8 job one test may differ on processors without AVX-512, in a descriptive value only
+  ([`.github/scripts/v08_unit_tests.py`](.github/scripts/v08_unit_tests.py)).
 - **Checking v0.6 without repeating the run:**
   - `python -m audit.v06.freeze verify` verifies the freeze;
   - `python -m audit.v06.confirm.run_v06 report` prints the run's own report from the published package;
@@ -204,7 +205,8 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
 - **`run_v06 reproduce`** repeats the whole run, but it is no command for other machines: it refuses a platform other than that of the run. It
   also needs the commit of the results (`git checkout 861591b`) in a clone of `https://github.com/Mukanto/Tesaron.git`, since later commits hold files that
   its check of the tree does not admit.
-- **Checking v0.7:** [`REPORT_v0.7`](REPORT_v0.7.md) §10 says how to compare the digests and compute pairs again; [`run/v07/`](run/v07/README.md) holds everything needed.
+- **Checking v0.7:** [`REPORT_v0.7`](REPORT_v0.7.md) §10 says how to compare the digests and compute pairs again; [`run/v07/`](run/v07/README.md) holds everything needed. For v0.8 the same is in [`REPORT_v0.8`](REPORT_v0.8.md) §10 and
+  [`run/v08/`](run/v08/README.md).
 - **v0.5 commands:**
   - `python -m audit.v05.runner.freeze verify` verifies the freeze. With `--coverage` it also refuses files that the manifest does
     not list. v0.6 has added such files, so use that option at the tag `v0.5-result`;
@@ -241,7 +243,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze and of its report before publication, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
 
 ## Related work
 

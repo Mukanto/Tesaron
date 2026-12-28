@@ -138,7 +138,7 @@ A summary; the full texts stand in [`prereg/v07/background/`](../prereg/v07/back
 - **1,000 pairs,** fixed. A failed test is published like a passed one.
 - **After the run (2026-12-27):** the main claim is not supported, K is supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.7.md`](../REPORT_v0.7.md)).
 
-## v0.8 (2026-12-28, before its run)
+## v0.8 (2026-12-28)
 
 A summary; the full texts stand in [`prereg/v08/background/`](../prereg/v08/background/) and [`PREREG_v0.8.md`](../prereg/PREREG_v0.8.md), §10.
 
@@ -148,3 +148,4 @@ A summary; the full texts stand in [`prereg/v08/background/`](../prereg/v08/back
 - **Two separate claims:** the plain count reaches the half; a weighted count does better than the plain count. The external reviewer had proposed one joint claim.
 - **Copying sources** are left to v0.9.
 - **Repairs:** once the salt is drawn, the frozen code cannot be changed any more. This is stricter than v0.7 and follows the external review.
+- **After the run (2026-12-28):** both claims are supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.8.md`](../REPORT_v0.8.md)).

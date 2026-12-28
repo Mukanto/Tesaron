@@ -129,7 +129,9 @@ jobs:
   v08:
     # The v0.8 code in v08/, on the pinned environment, with audit/, tesaron/ and v07/ of this checkout (TESARON_FROZEN).
     # It does not need Truth_Gate. The unit tests (the slow ones too) and the freeze check are separate steps, so a red
-    # job says which failed; the freeze check also runs after failed tests.
+    # job says which failed; the freeze check also runs after failed tests. The unit tests run through
+    # .github/scripts/v08_unit_tests.py: a recorded descriptive value (M) can depend on the processor of the machine,
+    # and the program passes then only if a second computation shows that nothing but M differs.
     name: v0.8 code, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -153,7 +155,7 @@ jobs:
         working-directory: tesaron/v08
         env:
           V08_SLOW: "1"
-        run: python -B -m unittest discover -t . -s tests
+        run: python -B ../.github/scripts/v08_unit_tests.py
       - name: Verify the v0.8 freeze manifest
         if: success() || steps.tests.conclusion == 'failure'
         working-directory: tesaron/v08

@@ -40,7 +40,7 @@ protocols.
 
 ## 5. Design limitations recorded after the results
 
-The sections below were written after the v0.2–v0.7 results. They draw on the blind post-run audits and on an external
+The sections below were written after the v0.2–v0.8 results. They draw on the blind post-run audits and on an external
 review (2026-11-30). They describe the design and change no verdict.
 
 ### 5.1 Information from the reference world inside the system
@@ -48,8 +48,8 @@ review (2026-11-30). They describe the design and change no verdict.
 - Possibilistic c-means starts from the world's true class prototypes.
 - η = 2σ² uses the world's true feature noise σ.
 - The decoder receives the world's true rules. v0.2 also ran a faulty twin with altered rules, as a diagnostic.
-- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 to v0.7 the system
-  learns degrees from conflicts instead; they do not estimate the true reliabilities (§5.3).
+- In v0.2 and v0.3 the source support degrees are the sources' true reliabilities. In v0.5 to v0.8 the system
+  learns degrees from conflicts and checks instead; they do not estimate the true reliabilities (§5.3).
 
 With correct rules, a derivation from correct premises is correct. New false conclusions therefore mainly measure how
 wrong evidence propagates through correct rules.
@@ -77,10 +77,12 @@ not blamed. The estimator therefore already uses agreement among sources in part
 the rules was not measured in v0.5. In v0.7, switching on the rules and the class evidence together raised the measure of source ordering from 0.019 to 0.072, where the
 true reliabilities reach 0.151; learned degrees did not reach the claimed half of the true reliabilities ([`REPORT_v0.7.md`](REPORT_v0.7.md)).
 
+In v0.8, leaving out the reports that nothing checked gave ratios of 0.548 and 0.545 ([`REPORT_v0.8.md`](REPORT_v0.8.md)), in the same synthetic setting: independent report errors, no copying, and the rules, class prototypes and noise scale given.
+
 - v0.4 found that only about a fifth of the wrong relation evidence ever becomes visible as a conflict.
 - In v0.5 the learned ordering was above the same degrees shuffled among the sources (descriptive), but T-2 was not
   demonstrated.
-- Other error signals have not been tested: agreement as a signal of its own, an external reference, a source's past
+- Other error signals have not been tested: agreement alone, without conflicts, an external reference, a source's past
   record, temporal consistency, richer ontological constraints. Some of them need truth labels.
 
 ### 5.4 Class evidence depends on the number of rows
@@ -141,6 +143,8 @@ degrees only; it excludes no particular share after the failed test.
   published numbers from the published inputs ([`REPORT_v0.6.md`](REPORT_v0.6.md) §9). A rerun of v0.6 on Linux has not been made.
 - v0.7 was repeated in full on the machine of the run. Seven of its 1,000 pairs, computed again under Ubuntu 24.04 on the same machine, gave the same values. Some of its
   descriptive AUCs depend on the last digit of the class fit ([`REPORT_v0.7.md`](REPORT_v0.7.md) §7).
+- v0.8 was repeated in full on the machine of the run; six pairs gave the same bytes under Ubuntu 24.04 there. On a processor without AVX-512 the descriptive M and AUC of D can
+  change; in 100 pairs tried, no quantity of a test did ([`REPORT_v0.8.md`](REPORT_v0.8.md) §7).
 - A rerun of the v0.5 test step on Linux (Ubuntu 24.04, the same Python and NumPy) gave the same verdicts, counts and
   per-world outcomes, but not the same bytes ([`run/v05_linux/COMPARE.json`](run/v05_linux/COMPARE.json)):
   - the class typicalities, and the statement degrees that come from them, differ by at most 21 units in the last place;

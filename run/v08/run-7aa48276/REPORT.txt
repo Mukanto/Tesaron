@@ -1,0 +1,82 @@
+Ana iddia desteklendi. Tanımlanan sentetik dünya çiftlerinin değerlendirmeye uygun olanlarında, sınıf prototipleri ve özellik gürültüsünün ölçeği verilmiş olarak, kaynak dereceleri birinci dünyada doğruluk etiketi ve gerçek güvenilirlik kullanılmadan, kaynağın katıldığı denetimlerden tutanların yumuşatılmış payı olarak öğrenildi. Bu dereceler, aynı kaynakların bağımsız üretilen ikinci dünyadaki doğruluk oranlarını sıralamada, gerçek güvenilirliklerin ortalama başarısının en az yarısını gösterdi. Dereceleri öğrenildikleri kaynaklara vermek, bileşen içi sıralama ölçütünü (doğrudan bildirilen ilişki ifadeleri ile aynı işaretle bildirilmemiş olanların AUC'lerinin eşit ağırlıklı ortalaması), aynı derecelerin bütün olası dağıtımlarının ortalamasına göre iyileştirdi; bu iyileşme, gerçek güvenilirliklerin kendi dağıtımlarına göre sağladığının ortalamada en az yarısıydı. Etkinin yönü bu dünyaların tasarımından, büyüklüğü önceki keşiften bekleniyordu.
+İkinci iddia desteklendi. Denetimlerdeki hata olasılıklarını, kaynaklar için kendi tahmin ettiği güvenilirliklerle hesaplayan kestirici, tutan denetimleri sayan basit kestiriciden iki ölçüde de ortalamada daha iyiydi. Bu kestiricinin yarı eşiğini aşıp aşmadığı sınanmadı.
+Ham p değerleri (tek yönlü): C2 9,18e-07, C4 6,402e-06, D2 1,156e-07, D4 1,744e-07.
+Test düzeyleri (toplam nominal 0,05): C2 ve C4 için 0,04, D2 ve D4 için 0,05.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+G, basit sayımla öğrenilen dereceler: ortalama 0,082170, iki yönlü %95 güven aralığı [0,079126; 0,085214].
+G, tartan kestiriciyle öğrenilen dereceler: ortalama 0,089784, iki yönlü %95 güven aralığı [0,086747; 0,092822].
+G, gerçek güvenilirlikler: ortalama 0,149844, iki yönlü %95 güven aralığı [0,148670; 0,151019].
+Δ, basit sayımla öğrenilen dereceler: ortalama 0,065644, iki yönlü %95 güven aralığı [0,063114; 0,068175].
+Δ, tartan kestiriciyle öğrenilen dereceler: ortalama 0,071745, iki yönlü %95 güven aralığı [0,069220; 0,074270].
+Δ, gerçek güvenilirlikler: ortalama 0,120368, iki yönlü %95 güven aralığı [0,119082; 0,121655].
+C2 çift değeri: ortalama 0,007248, iki yönlü %95 güven aralığı [0,004284; 0,010212].
+C4 çift değeri: ortalama 0,005460, iki yönlü %95 güven aralığı [0,003016; 0,007904].
+D2 çift değeri: ortalama 0,007614, iki yönlü %95 güven aralığı [0,004745; 0,010484].
+D4 çift değeri: ortalama 0,006101, iki yönlü %95 güven aralığı [0,003766; 0,008435].
+C4 ortalamasına katkılar: OR 0,004208, D 0,001253. Her katkı, o bileşende öğrenilen derecelerin iyileştirmesi ile gerçek güvenilirliklerin iyileştirmesinin yarısı arasındaki farkın yarısıdır.
+D4 ortalamasına katkılar: OR 0,004654, D 0,001447. Her katkı, o bileşende tartan kestiriciyle öğrenilen derecelerin iyileştirmesi ile basit sayımla öğrenilen derecelerin iyileştirmesi arasındaki farkın yarısıdır.
+G için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,5307.
+Δ için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,5272.
+
+BETİMSEL TABLOLAR: buradaki hiçbir sayı hüküm taşımaz.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+
+G
+  G, S-13 (basit sayım): ortalama 0,082170, %95 aralık [0,079126; 0,085214]; tanımlı çift 1000 / 1000
+  G, S-14 (tartan kestirici): ortalama 0,089784, %95 aralık [0,086747; 0,092822]; tanımlı çift 1000 / 1000
+  G, gerçek güvenilirlikler: ortalama 0,149844, %95 aralık [0,148670; 0,151019]; tanımlı çift 1000 / 1000
+  G, S-12 (v0.7 kestiricisi): ortalama 0,073018, %95 aralık [0,069859; 0,076177]; tanımlı çift 1000 / 1000
+  G, yalnız rapor sayısına dayalı dereceler: ortalama 0,001785, %95 aralık [-0,002006; 0,005576]; tanımlı çift 1000 / 1000
+  G, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+M
+  M, S-13 (basit sayım): ortalama 0,634060, %95 aralık [0,629176; 0,638944]; tanımlı çift 1000 / 1000
+  M, S-14 (tartan kestirici): ortalama 0,640171, %95 aralık [0,635296; 0,645047]; tanımlı çift 1000 / 1000
+  M, gerçek güvenilirlikler: ortalama 0,688794, %95 aralık [0,684198; 0,693391]; tanımlı çift 1000 / 1000
+  M, S-12 (v0.7 kestiricisi): ortalama 0,626841, %95 aralık [0,622030; 0,631652]; tanımlı çift 1000 / 1000
+  M, yalnız rapor sayısına dayalı dereceler: ortalama 0,570069, %95 aralık [0,565168; 0,574970]; tanımlı çift 1000 / 1000
+  M, eşit: ortalama 0,559608, %95 aralık [0,556455; 0,562761]; tanımlı çift 1000 / 1000
+
+Δ
+  Δ, S-13 (basit sayım): ortalama 0,065644, %95 aralık [0,063114; 0,068175]; tanımlı çift 1000 / 1000
+  Δ, S-14 (tartan kestirici): ortalama 0,071745, %95 aralık [0,069220; 0,074270]; tanımlı çift 1000 / 1000
+  Δ, gerçek güvenilirlikler: ortalama 0,120368, %95 aralık [0,119082; 0,121655]; tanımlı çift 1000 / 1000
+  Δ, S-12 (v0.7 kestiricisi): ortalama 0,058415, %95 aralık [0,055800; 0,061030]; tanımlı çift 1000 / 1000
+  Δ, yalnız rapor sayısına dayalı dereceler: ortalama 0,001643, %95 aralık [-0,001455; 0,004741]; tanımlı çift 1000 / 1000
+  Δ, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+AUC (şans 0,50)
+  OR, S-13 (basit sayım): ortalama 0,620836, %95 aralık [0,616968; 0,624705]; tanımlı çift 1000 / 1000
+  D, S-13 (basit sayım): ortalama 0,647284, %95 aralık [0,639380; 0,655188]; tanımlı çift 1000 / 1000
+  OR, S-14 (tartan kestirici): ortalama 0,630167, %95 aralık [0,626320; 0,634014]; tanımlı çift 1000 / 1000
+  D, S-14 (tartan kestirici): ortalama 0,650176, %95 aralık [0,642240; 0,658112]; tanımlı çift 1000 / 1000
+  OR, gerçek güvenilirlikler: ortalama 0,705981, %95 aralık [0,704351; 0,707610]; tanımlı çift 1000 / 1000
+  D, gerçek güvenilirlikler: ortalama 0,671608, %95 aralık [0,663354; 0,679861]; tanımlı çift 1000 / 1000
+  OR, S-12 (v0.7 kestiricisi): ortalama 0,609057, %95 aralık [0,605066; 0,613048]; tanımlı çift 1000 / 1000
+  D, S-12 (v0.7 kestiricisi): ortalama 0,644624, %95 aralık [0,636829; 0,652420]; tanımlı çift 1000 / 1000
+  OR, yalnız rapor sayısına dayalı dereceler: ortalama 0,521233, %95 aralık [0,516467; 0,525999]; tanımlı çift 1000 / 1000
+  D, yalnız rapor sayısına dayalı dereceler: ortalama 0,618905, %95 aralık [0,611420; 0,626390]; tanımlı çift 1000 / 1000
+  OR, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  D, eşit: ortalama 0,619215, %95 aralık [0,612910; 0,625521]; tanımlı çift 1000 / 1000
+
+S-13 - S-12
+  G(S-13) - G(S-12): ortalama 0,009152, %95 aralık [0,007139; 0,011164]; tanımlı çift 1000 / 1000
+  Δ(S-13) - Δ(S-12): ortalama 0,007230, %95 aralık [0,005542; 0,008917]; tanımlı çift 1000 / 1000
+
+S-14: adımlar
+  Adım sayısının ortancası: 400,5
+  En büyük adım sayısı: 6323
+  Adım sınırında duran çift sayısı: 0
+
+En az bir derecesi 1/2'nin altında olan çift sayısı
+  S-12 (v0.7 kestiricisi): 388
+  S-13 (basit sayım): 466
+  S-14 (tartan kestirici): 396
+
+Oranlar (çift çift oran hesaplanmaz)
+  G: ortalamaların oranı (S-12 (v0.7 kestiricisi) / gerçek): 0,487295
+  Δ: ortalamaların oranı (S-12 (v0.7 kestiricisi) / gerçek): 0,485301
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek): 0,548369
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek): 0,545363
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek): 0,599184
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek): 0,596049
