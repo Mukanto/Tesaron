@@ -1,0 +1,239 @@
+records 1000
+prefix v09-explore/
+
+=== copying on: eligible 1000, dropped 0 ===
+
+s13
+  G                      mean 0.070605  se 0.001489  t 47.421575  ratio to rho 0.489528
+  G - half rho           mean -0.001510  se 0.001459  t -1.035199
+  Delta                  mean 0.056188  se 0.001201  t 46.767751  ratio to rho 0.474173
+  Delta - half rho       mean -0.003060  se 0.001170  t -2.615909
+  Delta part OR          mean 0.086896  se 0.001792  t 48.480398
+  Delta part D           mean 0.025481  se 0.000921  t 27.659385
+
+s14
+  G                      mean 0.070739  se 0.001604  t 44.108097  ratio to rho 0.490457
+  G - half rho           mean -0.001376  se 0.001573  t -0.875170
+  Delta                  mean 0.058282  se 0.001302  t 44.779907  ratio to rho 0.491841
+  Delta - half rho       mean -0.000967  se 0.001258  t -0.768274
+  Delta part OR          mean 0.089304  se 0.001969  t 45.365423
+  Delta part D           mean 0.027260  se 0.000945  t 28.843961
+
+s14r
+  G                      mean 0.071962  se 0.001717  t 41.903645  ratio to rho 0.498935
+  G - half rho           mean -0.000154  se 0.001700  t -0.090406
+  Delta                  mean 0.059235  se 0.001459  t 40.595790  ratio to rho 0.499882
+  Delta - half rho       mean -0.000014  se 0.001426  t -0.009815
+  Delta part OR          mean 0.090777  se 0.002245  t 40.438734
+  Delta part D           mean 0.027692  se 0.000991  t 27.952375
+
+s15
+  G                      mean 0.077409  se 0.001701  t 45.507535  ratio to rho 0.536700
+  G - half rho           mean 0.005293  se 0.001675  t 3.160334
+  Delta                  mean 0.063659  se 0.001416  t 44.952181  ratio to rho 0.537221
+  Delta - half rho       mean 0.004411  se 0.001380  t 3.196113
+  Delta part OR          mean 0.097994  se 0.002175  t 45.054518
+  Delta part D           mean 0.029325  se 0.000978  t 29.974889
+
+s15c
+  G                      mean 0.076627  se 0.001644  t 46.599836  ratio to rho 0.531279
+  G - half rho           mean 0.004511  se 0.001623  t 2.779245
+  Delta                  mean 0.063033  se 0.001409  t 44.727949  ratio to rho 0.531932
+  Delta - half rho       mean 0.003784  se 0.001366  t 2.769532
+  Delta part OR          mean 0.097441  se 0.002147  t 45.374328
+  Delta part D           mean 0.028625  se 0.000982  t 29.163222
+
+s16
+  G                      mean 0.080680  se 0.001616  t 49.935840  ratio to rho 0.559384
+  G - half rho           mean 0.008565  se 0.001595  t 5.370350
+  Delta                  mean 0.066485  se 0.001346  t 49.396826  ratio to rho 0.561065
+  Delta - half rho       mean 0.007236  se 0.001313  t 5.510193
+  Delta part OR          mean 0.102461  se 0.002081  t 49.235204
+  Delta part D           mean 0.030509  se 0.000949  t 32.161743
+
+s17
+  G                      mean 0.083341  se 0.001539  t 54.138336  ratio to rho 0.577830
+  G - half rho           mean 0.011225  se 0.001494  t 7.513692
+  Delta                  mean 0.067780  se 0.001272  t 53.304579  ratio to rho 0.571997
+  Delta - half rho       mean 0.008531  se 0.001223  t 6.973801
+  Delta part OR          mean 0.104182  se 0.001940  t 53.695682
+  Delta part D           mean 0.031378  se 0.000938  t 33.460174
+
+rho
+  G                      mean 0.144231  se 0.000562  t 256.820881  ratio to rho 1.000000
+  G - half rho           mean 0.072115  se 0.000281  t 256.820881
+  Delta                  mean 0.118498  se 0.000642  t 184.507985  ratio to rho 1.000000
+  Delta - half rho       mean 0.059249  se 0.000321  t 184.507985
+  Delta part OR          mean 0.184669  se 0.000692  t 266.780835
+  Delta part D           mean 0.052326  se 0.000919  t 56.916077
+
+paired differences: mean (se, t)
+  s14-s13     G 0.000134 (0.001049, 0.127758)  Delta 0.002094 (0.000895, 2.338632)
+  s14r-s13    G 0.001357 (0.001900, 0.714219)  Delta 0.003046 (0.001581, 1.926966)
+  s15-s13     G 0.006804 (0.001792, 3.796400)  Delta 0.007471 (0.001478, 5.054433)
+  s15c-s13    G 0.006022 (0.001851, 3.253562)  Delta 0.006844 (0.001520, 4.504209)
+  s16-s13     G 0.010075 (0.001626, 6.194907)  Delta 0.010296 (0.001349, 7.629928)
+  s17-s13     G 0.012736 (0.001437, 8.860738)  Delta 0.011592 (0.001209, 9.589871)
+  s14r-s14    G 0.001223 (0.001913, 0.638997)  Delta 0.000953 (0.001562, 0.609897)
+  s15-s14     G 0.006670 (0.001843, 3.618346)  Delta 0.005377 (0.001482, 3.629203)
+  s15c-s14    G 0.005888 (0.001874, 3.141999)  Delta 0.004751 (0.001502, 3.163166)
+  s16-s14     G 0.009941 (0.001652, 6.017643)  Delta 0.008203 (0.001342, 6.112295)
+  s17-s14     G 0.012602 (0.001394, 9.039810)  Delta 0.009498 (0.001128, 8.420417)
+  s15-s14r    G 0.005447 (0.000996, 5.468228)  Delta 0.004425 (0.000823, 5.372901)
+  s15c-s14r   G 0.004665 (0.001419, 3.287427)  Delta 0.003798 (0.001169, 3.248001)
+  s16-s14r    G 0.008719 (0.000914, 9.537019)  Delta 0.007250 (0.000745, 9.725340)
+  s17-s14r    G 0.011379 (0.001335, 8.523157)  Delta 0.008545 (0.001090, 7.839649)
+  s15c-s15    G -0.000782 (0.001158, -0.675334)  Delta -0.000627 (0.000919, -0.681676)
+  s16-s15     G 0.003272 (0.000867, 3.772858)  Delta 0.002825 (0.000717, 3.938345)
+  s17-s15     G 0.005932 (0.001137, 5.216986)  Delta 0.004121 (0.000916, 4.497931)
+  s16-s15c    G 0.004054 (0.001354, 2.993273)  Delta 0.003452 (0.001083, 3.187008)
+  s17-s15c    G 0.006714 (0.001371, 4.897844)  Delta 0.004748 (0.001094, 4.337734)
+  s17-s16     G 0.002660 (0.001015, 2.621478)  Delta 0.001295 (0.000834, 1.552742)
+
+source pairs
+  active             pairs  2000  left out s15  1150  s15c  1138  weight s16 0.488195 (2000 pairs)  s17 0.670433 (2000 pairs)
+  other              pairs  2000  left out s15   239  s15c   175  weight s16 0.836792 (2000 pairs)  s17 0.908021 (2000 pairs)
+  active c [0, 1/4)  pairs   493  left out s15   100  s15c    65  weight s16 0.763188 (493 pairs)  s17 0.880383 (493 pairs)
+  active c [1/4, 1/2) pairs   502  left out s15   223  s15c   181  weight s16 0.591250 (502 pairs)  s17 0.760041 (502 pairs)
+  active c [1/2, 3/4) pairs   520  left out s15   360  s15c   410  weight s16 0.405521 (520 pairs)  s17 0.604543 (520 pairs)
+  active c [3/4, 1]  pairs   485  left out s15   467  s15c   482  weight s16 0.190640 (485 pairs)  s17 0.434917 (485 pairs)
+
+ended at the step limit: s13 0, s14 0, s14r 0, s15 0, s15c 0, s16 0, s17 0
+degrees below a low class membership of B: s13 0, s14 0, s14r 0, s15 0, s15c 0, s16 0, s17 0, rho 0
+
+=== copying off: eligible 1000, dropped 0 ===
+
+s13
+  G                      mean 0.094311  se 0.001316  t 71.686794  ratio to rho 0.628724
+  G - half rho           mean 0.019309  se 0.001273  t 15.168408
+  Delta                  mean 0.071326  se 0.001117  t 63.840981  ratio to rho 0.591029
+  Delta - half rho       mean 0.010985  se 0.001075  t 10.222992
+  Delta part OR          mean 0.110333  se 0.001630  t 67.681470
+  Delta part D           mean 0.032318  se 0.000936  t 34.516307
+
+s14
+  G                      mean 0.102135  se 0.001352  t 75.529703  ratio to rho 0.680885
+  G - half rho           mean 0.027133  se 0.001306  t 20.781659
+  Delta                  mean 0.080792  se 0.001147  t 70.412969  ratio to rho 0.669468
+  Delta - half rho       mean 0.020452  se 0.001081  t 18.915508
+  Delta part OR          mean 0.124966  se 0.001732  t 72.153716
+  Delta part D           mean 0.036617  se 0.000937  t 39.095686
+
+s14r
+  G                      mean 0.075171  se 0.001770  t 42.463817  ratio to rho 0.501126
+  G - half rho           mean 0.000169  se 0.001753  t 0.096357
+  Delta                  mean 0.060300  se 0.001475  t 40.892838  ratio to rho 0.499664
+  Delta - half rho       mean -0.000041  se 0.001441  t -0.028146
+  Delta part OR          mean 0.092907  se 0.002275  t 40.846724
+  Delta part D           mean 0.027692  se 0.000991  t 27.952375
+
+s15
+  G                      mean 0.089592  se 0.001665  t 53.808036  ratio to rho 0.597266
+  G - half rho           mean 0.014590  se 0.001639  t 8.901938
+  Delta                  mean 0.071793  se 0.001382  t 51.947087  ratio to rho 0.594904
+  Delta - half rho       mean 0.011453  se 0.001333  t 8.592108
+  Delta part OR          mean 0.111407  se 0.002122  t 52.497428
+  Delta part D           mean 0.032180  se 0.000986  t 32.650274
+
+s15c
+  G                      mean 0.092690  se 0.001546  t 59.956312  ratio to rho 0.617918
+  G - half rho           mean 0.017688  se 0.001511  t 11.704216
+  Delta                  mean 0.074071  se 0.001311  t 56.496735  ratio to rho 0.613775
+  Delta - half rho       mean 0.013730  se 0.001254  t 10.948760
+  Delta part OR          mean 0.114808  se 0.001990  t 57.678839
+  Delta part D           mean 0.033333  se 0.000972  t 34.294978
+
+s16
+  G                      mean 0.087574  se 0.001675  t 52.277795  ratio to rho 0.583813
+  G - half rho           mean 0.012572  se 0.001658  t 7.584462
+  Delta                  mean 0.070414  se 0.001397  t 50.411868  ratio to rho 0.583475
+  Delta - half rho       mean 0.010074  se 0.001357  t 7.420907
+  Delta part OR          mean 0.109077  se 0.002157  t 50.566848
+  Delta part D           mean 0.031752  se 0.000980  t 32.396003
+
+s17
+  G                      mean 0.096583  se 0.001504  t 64.236608  ratio to rho 0.643873
+  G - half rho           mean 0.021582  se 0.001466  t 14.724572
+  Delta                  mean 0.076582  se 0.001256  t 60.977626  ratio to rho 0.634587
+  Delta - half rho       mean 0.016242  se 0.001205  t 13.481106
+  Delta part OR          mean 0.118522  se 0.001930  t 61.421643
+  Delta part D           mean 0.034642  se 0.000934  t 37.084049
+
+rho
+  G                      mean 0.150004  se 0.000526  t 284.993212  ratio to rho 1.000000
+  G - half rho           mean 0.075002  se 0.000263  t 284.993212
+  Delta                  mean 0.120681  se 0.000646  t 186.763555  ratio to rho 1.000000
+  Delta - half rho       mean 0.060340  se 0.000323  t 186.763555
+  Delta part OR          mean 0.188818  se 0.000692  t 272.897561
+  Delta part D           mean 0.052543  se 0.000924  t 56.883230
+
+paired differences: mean (se, t)
+  s14-s13     G 0.007824 (0.001181, 6.623290)  Delta 0.009466 (0.001005, 9.416120)
+  s14r-s13    G -0.019140 (0.001739, -11.003974)  Delta -0.011026 (0.001461, -7.547388)
+  s15-s13     G -0.004719 (0.001558, -3.029138)  Delta 0.000468 (0.001314, 0.356039)
+  s15c-s13    G -0.001621 (0.001472, -1.101454)  Delta 0.002745 (0.001238, 2.216817)
+  s16-s13     G -0.006737 (0.001579, -4.267408)  Delta -0.000912 (0.001332, -0.684446)
+  s17-s13     G 0.002272 (0.001340, 1.696317)  Delta 0.005257 (0.001147, 4.581196)
+  s14r-s14    G -0.026964 (0.001508, -17.878790)  Delta -0.020492 (0.001218, -16.826035)
+  s15-s14     G -0.012543 (0.001126, -11.143009)  Delta -0.008998 (0.000895, -10.048727)
+  s15c-s14    G -0.009445 (0.000874, -10.808333)  Delta -0.006721 (0.000698, -9.629518)
+  s16-s14     G -0.014561 (0.001211, -12.024906)  Delta -0.010378 (0.000994, -10.445467)
+  s17-s14     G -0.005552 (0.000741, -7.494424)  Delta -0.004210 (0.000619, -6.796542)
+  s15-s14r    G 0.014421 (0.001087, 13.272173)  Delta 0.011494 (0.000899, 12.785997)
+  s15c-s14r   G 0.017519 (0.001383, 12.664211)  Delta 0.013771 (0.001136, 12.123305)
+  s16-s14r    G 0.012403 (0.000959, 12.931766)  Delta 0.010114 (0.000774, 13.061251)
+  s17-s14r    G 0.021413 (0.001360, 15.742162)  Delta 0.016283 (0.001078, 15.104973)
+  s15c-s15    G 0.003098 (0.001025, 3.021859)  Delta 0.002277 (0.000822, 2.770836)
+  s16-s15     G -0.002018 (0.000822, -2.456255)  Delta -0.001379 (0.000685, -2.014830)
+  s17-s15     G 0.006991 (0.000963, 7.257357)  Delta 0.004789 (0.000767, 6.240303)
+  s16-s15c    G -0.005116 (0.001199, -4.267674)  Delta -0.003657 (0.000977, -3.741713)
+  s17-s15c    G 0.003893 (0.001000, 3.893920)  Delta 0.002512 (0.000797, 3.152232)
+  s17-s16     G 0.009009 (0.001051, 8.575786)  Delta 0.006168 (0.000866, 7.121386)
+
+source pairs
+  active             pairs  2000  left out s15   250  s15c   188  weight s16 0.835104 (2000 pairs)  s17 0.934873 (2000 pairs)
+  other              pairs  2000  left out s15   239  s15c   175  weight s16 0.836792 (2000 pairs)  s17 0.929685 (2000 pairs)
+  active c [0, 1/4)  pairs   493  left out s15    65  s15c    43  weight s16 0.826993 (493 pairs)  s17 0.937964 (493 pairs)
+  active c [1/4, 1/2) pairs   502  left out s15    70  s15c    54  weight s16 0.819941 (502 pairs)  s17 0.930500 (502 pairs)
+  active c [1/2, 3/4) pairs   520  left out s15    57  s15c    46  weight s16 0.855305 (520 pairs)  s17 0.934381 (520 pairs)
+  active c [3/4, 1]  pairs   485  left out s15    58  s15c    45  weight s16 0.837386 (485 pairs)  s17 0.936785 (485 pairs)
+
+ended at the step limit: s13 0, s14 0, s14r 0, s15 1, s15c 0, s16 0, s17 0
+degrees below a low class membership of B: s13 0, s14 0, s14r 0, s15 0, s15c 0, s16 0, s17 0, rho 0
+
+=== choice of the candidate (pairs with copying on) ===
+step 1: s15 holds the place
+step 2: s16 against s15 -> holder s16
+  G      n 1000  mean 0.001830  t 2.109037  critical 1.646380  passes
+  Delta  n 1000  mean 0.001640  t 2.285915  critical 1.646380  passes
+step 3: s17 against s16 -> holder s16
+  G      n 1000  mean 0.001218  t 1.201097  critical 1.646380  does not pass
+  Delta  n 1000  mean 0.000110  t 0.132436  critical 1.646380  does not pass
+
+chosen: s16
+main_claim: enter
+  G - half rho           mean 0.008565  se 0.001595  t 5.370350
+  Delta - half rho       mean 0.007236  se 0.001313  t 5.510193
+second_claim: drop
+  s16-s14 G              mean 0.009941  se 0.001652  t 6.017643
+  s16-s14 Delta          mean 0.008203  se 0.001342  t 6.112295
+  s16-s14r G             mean 0.008719  se 0.000914  t 9.537019
+  s16-s14r Delta         mean 0.007250  se 0.000745  t 9.725340
+  s16-s15c G             mean 0.004054  se 0.001354  t 2.993273
+  s16-s15c Delta         mean 0.003452  se 0.001083  t 3.187008
+
+code of the records
+  4064d6eb4856e81ea3bd6b7e7af60e4b23fe02c15141c7641bfb060a66fbdd2e  explore/__init__.py
+  1f13126d260535d55afdc6108b598f284b5c0bd0d603332c5b6ba1adc13b4ea3  explore/records.py
+  c4c2541cdc4b93f10581411a353d26df9272c100260ce0ccacbb08143f333a4f  explore/run.py
+  db68a3aa4afae16ad431c3762b8e053e9a9f4cb580ece58f07dfa5595abe7eec  explore/summary.py
+  bccfbbd19417dcfc4390ef976a21da1b4741d86d4f79aee1f73492a42c8338e0  locate.py
+  136d770965c81865aa3d620f75769dd13fcf3804ae1bdd3141169669374bc02c  sharing/__init__.py
+  a69524755ad6f7756a32e0c6280b580ee7fb29722717dee21856d23d82f23283  sharing/common.py
+  25b02ecc413462ac7ebdadd0f8a88d666d62bcee20279279948f68e3bf2cb4e6  sharing/first.py
+  c86e8e565c7b1590f76ed6abe862773bc4d0ffeb6f6a8814210491ceb7792b04  sharing/learn.py
+  6227b144dd31e6076f06436a937c8c095b9ce0d24fa08e440a19c6abe65a7951  sharing/second.py
+  b06eedc6cf071785d07bc00dc2fa9210cb6b3f687f72f1add3235ea6e265ba75  worlds/__init__.py
+  e641a51ad8255f1fd2ec0c7717cda41230c2613fa054893a88c45ad7fcd1e592  worlds/check.py
+  cc5c952aa9f6111446f3a80bc4af647d60a313290dcc487f7bacb07fee439433  worlds/private.py
+  f6cb296480e2f94f163e9d5e7b82cb319219511c4284749e75f2535b878fd847  worlds/spec3.py

@@ -1,0 +1,14 @@
+{
+ "supported": {
+  "status": "approved",
+  "text": "İddia desteklendi. Tanımlanan sentetik dünyalarda sekiz kaynak dört çift oluşturuyordu; iki çiftte bir kaynak, ötekiyle ortak bildirdiği her ifadede, kendine özgü sabit bir olasılıkla onun bildirimini kopyalıyordu. Kopyalar kural denetimlerine girmiyordu; çiftler ve kopyalama alışkanlıkları iki dünyada da aynıydı. Kaynak dereceleri birinci dünyada, sınıf prototipleri ve özellik gürültüsünün ölçeği verilmiş olarak, doğruluk etiketi ve gerçek güvenilirlik kullanılmadan S-16F ile öğrenildi. Yöntem bu kopyalama biçimi düşünülerek tasarlandı; kimin, hangi yönde ve ne sıklıkla kopyaladığı ona verilmedi. İki kaynağın küçük örnek için düzeltilmiş uyuşma oranı, kural denetimlerinden kestirilen beklentiyi aştığında uyuşmaları daha az, uyuşmazlıkları tam sayıldı; bir sınıf olgusu, girdiği bütün kural denetimlerinde birlikte doğru ya da yanlış kabul edildi. Değerlendirmeye uygun çiftlerde iki ölçünün de beklenen değerinin, gerçek güvenilirliklerle (kopyalar dahil bütün raporların beklenen doğruluk payıyla) elde edilenin yarısını aştığı desteklendi. Birinci ölçü, derecelerin aynı kaynakları ikinci dünyadaki doğruluk oranlarına göre sıralama başarısıdır: 28 kaynak ikilisinde, yüksek dereceli kaynağın doğruluk oranından düşük dereceli olanınkinin farkının ortalaması. İkinci ölçü, dereceleri öğrenildikleri kaynaklara vermenin ikinci dünyadaki ifade sıralamasına katkısıdır: doğrudan bildirilen ve yalnız çıkarımla elde edilen ilişki ifadelerinin AUC ortalamasının, aynı derecelerin kaynaklara bütün olası dağıtımlarındaki ortalamasından farkı. Bu sonuç önceki geliştirme çiftlerinden bekleniyordu. Yalnız kural denetimlerini kullanan S-14RF de o çiftlerde iki ölçüde yarıyı aşmıştı; bu hüküm, ortak bildirilen ifadeleri karşılaştırmanın ya da uyuşmaları hafifletmenin ayrıca katkı sağladığını göstermez."
+ },
+ "not_supported": {
+  "status": "approved",
+  "text": "İddia desteklenmedi: bir bölümü ötekini kopyalayan kaynaklarla kurulan bu dünyalarda, S-16F ile öğrenilen derecelerin beklenen başarısının iki ölçüde birden gerçek güvenilirliklerle elde edilenin yarısını aştığı bu koşuda gösterilemedi. Ölçüler, kaynakları ikinci dünyadaki doğruluk oranlarına göre sıralama başarısı ile oradaki ifade sıralamasına katkıdır. Bu sonuç, etkinin olmadığını ya da ölçülerden herhangi birinde yarının altında kalındığını göstermez."
+ },
+ "no_verdict": {
+  "status": "approved",
+  "text": "Doğrulayıcı hüküm verilmedi: ön kayıtta yazılı hüküm koşullarından en az biri sağlanmadı. Nedeni ve tamamlanan hesaplar aşağıdadır. Bu durum, iddianın desteklenmemesinden ayrıdır."
+ }
+}

@@ -149,3 +149,14 @@ A summary; the full texts stand in [`prereg/v08/background/`](../prereg/v08/back
 - **Copying sources** are left to v0.9.
 - **Repairs:** once the salt is drawn, the frozen code cannot be changed any more. This is stricter than v0.7 and follows the external review.
 - **After the run (2026-12-28):** both claims are supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.8.md`](../REPORT_v0.8.md)).
+
+## v0.9 (2026-12-28 to 2026-12-29, before its run)
+
+A summary; the full texts stand in [`prereg/v09/background/`](../prereg/v09/background/) and [`PREREG_v0.9.md`](../prereg/PREREG_v0.9.md), §10.
+
+- **Agreement as evidence:** that two sources say the same is evidence, but the part of it that copying can explain does not count.
+- **Reliability of a source that copies:** the share of correct reports among all its reports, copies included.
+- **One claim:** at least half of the reference, as in v0.7 and v0.8. A second claim, better than three simpler ways, was dropped by the rule written before the exploration (one t of 2.993, limit 3).
+- **Last candidate:** after a search for remedies S-16F took the place of S-16, by one selection run with a rule written before it. No further candidate for v0.9.
+- **Threshold, level and number of pairs** are unchanged. The pre-registration says that a pass is expected.
+- **Copies inside the rule checks** are left to v0.10.

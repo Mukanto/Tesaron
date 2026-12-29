@@ -121,10 +121,12 @@ with its own program.
     sources and in the gain in ordering relation claims over reassignment of the degrees. The observed ratios of means were 0.481 and 0.473. Both gains were positive, as expected
     from the design of the worlds (descriptive). See [`REPORT_v0.7`](REPORT_v0.7.md).
   - v0.8 asked the same with an estimator that counts only checked reports, and there the claim is supported (see above). The verdict of v0.7 stands for its estimator, which stays below half on the new pairs too (0.487 and 0.485, descriptive).
+  - v0.9 asks whether the half is still exceeded when some sources copy others and nobody says who copies. Its pre-registration is frozen and its run has not taken place yet. The copies stay outside
+    the rule checks, and the estimator was designed with this way of copying in mind.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
-- aggregation of evidence other than max, and models of source dependence;
+- aggregation of evidence other than max, and models of source dependence (one way of copying is the subject of v0.9, frozen and not yet run);
 - error signals other than the checks by the rules and between sources;
 - reference worlds that are themselves incomplete (open world);
 - learning or validating rules instead of receiving them;
@@ -136,8 +138,8 @@ The library and the research versions are numbered separately.
 
 - **Library:** the package `tesaron` (version `0.1.0.dev0` in `pyproject.toml`) is the core pipeline. It has not changed
   since the v0.2 freeze (`8b09a6f`). The freeze manifests of v0.2, v0.3, v0.5 and v0.6 hash it together with
-  `pyproject.toml` and `tests/`, so these files stay unchanged. Those of v0.7 and v0.8 hash the Python files of `tesaron/` and `audit/`.
-- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) (v0.7: [`v07/`](v07/), v0.8: [`v08/`](v08/)) and its outputs
+  `pyproject.toml` and `tests/`, so these files stay unchanged. Those of v0.7, v0.8 and v0.9 hash the Python files of `tesaron/` and `audit/`.
+- **Research versions:** each is a pre-registration or a study, with its code under [`audit/`](audit/) (v0.7: [`v07/`](v07/), v0.8: [`v08/`](v08/), v0.9: [`v09/`](v09/)) and its outputs
   under [`run/`](run/). Guides: [`prereg/README.md`](prereg/README.md), [`run/README.md`](run/README.md).
 
 | Version | What | Documents |
@@ -150,6 +152,7 @@ The library and the research versions are numbered separately.
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
 | v0.7 | do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md), [`REPORT_v0.7`](REPORT_v0.7.md) |
 | v0.8 | v0.7's question with the plain count of checks that hold, expected to pass from an exploration; second claim: a weighted count does better. The worlds of v0.7, 1,000 new pairs | [`PREREG_v0.8`](prereg/PREREG_v0.8.md), [estimators](prereg/v08/ESTIMATORS.md), [freeze record](prereg/v08/FREEZE_RECORD.md), [code](v08/README.md), [`REPORT_v0.8`](REPORT_v0.8.md) |
+| v0.9 | **frozen, not yet run:** the half again, in worlds where in two of four matched source pairs one source copies the other; one estimator that counts agreement less where the rule checks do not explain it, expected to pass from development pairs. 1,000 new pairs | [`PREREG_v0.9`](prereg/PREREG_v0.9.md), [estimator](prereg/v09/ESTIMATOR_S16F.md), [worlds](prereg/v09/WORLD_SUPPLEMENT.md), [freeze record](prereg/v09/FREEZE_RECORD.md), [code](v09/README.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
@@ -243,7 +246,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze and of its report before publication, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze and of its report before publication, of v0.9 before its freeze, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 and its supplement for v0.9 |
 
 ## Related work
 

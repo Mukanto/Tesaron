@@ -1,0 +1,572 @@
+{
+ "N": 1000,
+ "code_sha256": {
+  "audit/__init__.py": "dfbbfd01835ef72f6b54a3f880fe7151d59dd50ff5b5ee329e4c726a4960fed8",
+  "audit/aggregate.py": "3147d3b930cee214ea4f4fafaa249bf212d37d9dc227f896221f78654e8dcdd5",
+  "audit/cache.py": "22bf12e06e189f3e9c998582635a783ba5325d14cb8ac9f2f7cb21624aeba0f1",
+  "audit/checks.py": "003288fd2ca613198b93373f10f75a7c87ffead62bd0af34ef491e33b6918969",
+  "audit/descriptive.py": "5861278611451cee4bfa7f1c61255be657ec33f974b0c3c8a8365bf9368c9ecb",
+  "audit/design/__init__.py": "18dc6fb6f048c3a46f38f50d52b0197f314fe6c0454233fd239b6193bdf38116",
+  "audit/design/draw_study.py": "f97fbeabf014c419f2f3368c99182180c3515d7bc7388ab41684258f6874dd48",
+  "audit/design/v03_tau_rule_study.py": "59217afc4828836091bb6041dc37d3fc6c89d606af676836c18ca551f497d421",
+  "audit/exact.py": "6bbbf5c16ef1f06422e7efab49d2008049cf447c4126e2979a68c988aa47fbbc",
+  "audit/fidelity.py": "593e7aea8f5311b8c430a90713b5d083342322c8798b1d74941e1411cd9ed573",
+  "audit/freeze.py": "956966e37afa629473d43665716a9c0b4c54c56925419e2cc3e7775bc70ec807",
+  "audit/hashing.py": "7d2c94fee39e1829abe2fe20ae724a21f5c9e0359a6fa0a4e56cd31ff618b766",
+  "audit/indep/__init__.py": "c518b4d3398d4b9a7e8ba5c7fd0ce8bc2b2f7ee056efb0ebc0f8ec53f26b2fcc",
+  "audit/indep/abduction.py": "27ce4b2480846e4dff61f4ee49e957ecd68305ee16df614b03854a66ee6f1ebc",
+  "audit/indep/h_closure.py": "c99c38b3d31d880cdcc4e78cfa166e69c8eb41176beb3664b5b2266f1d9da1c3",
+  "audit/indep/pcm_loop.py": "e263c34018564d44755287e47d6135fb16f5eab048877202157e2e099d4aa8ff",
+  "audit/indep/units.py": "763ed9c8aa4c715950d90f12b14ab167a853303105fd4c0b9ce52df3ea4bc69d",
+  "audit/oracle.py": "63c195a5b2e311d2efd85c64ac751505e7d90033a88b78a140d426bdb007304a",
+  "audit/per_world.py": "0bea32512706c34612139b8155930dbd5e6d34f127b496eaa18625edc632c16c",
+  "audit/prefreeze_check.py": "dda46f6349a53a2f9375ab03f4fb02abc6b8674513e34705ab7e8819cc98a576",
+  "audit/run_v02.py": "0ff2722022de13697e2df7f0b65ef5c8903e82e464e7f24c984ca1b99d715316",
+  "audit/seeds.py": "d7fc38ad2433617c4ac809b507807ca134d1636b9925a3bc76c27ef57e47cded",
+  "audit/subproc.py": "d118b2cb0a27ae20ff1d39e8db8d40f6f9a2b59155be2ba457a8f10ed3e74878",
+  "audit/system.py": "f421347b838f74f972a09551b7c24fba98fe7d45f883c86a1b3faa10ddf7820a",
+  "audit/tau.py": "c603e9bc19b7ffa2702f4bf859224c05374793ce932fa12c8d94e534336a735e",
+  "audit/twins/__init__.py": "dcda05cb45761c7a551b99c3313e5910aaffd2864c4886570f5685d7f946f8d6",
+  "audit/twins/_decode_variant.py": "c4507f9e42d65032e4fb7b3f0b91e583280bb127c3ffc9e68907375bb405e510",
+  "audit/twins/_source.py": "4bb934c27a537b8c6c0c9011f5f9a4612dcd3aff2d82c50bfbdce8c4dc24f537",
+  "audit/twins/n1.py": "33131773e04bca961bb350950bd623c6e5e418c4f9bc781f69becf06c4075e06",
+  "audit/twins/n2.py": "e777de247a1d154c438cb29eb4ddea4ff9b65f4a34adbb12689640cc67d2e862",
+  "audit/twins/n3.py": "8033c58f6efe827c4b8f8b5ee996ed780b02288ff274d3e7d38db6f7c5858c66",
+  "audit/twins/n4.py": "70a2a7942ecdf810a4b70c63f22e0e5f12daab7760ab94969a157fd3e7774281",
+  "audit/twins/n5.py": "f19149981964dc3899c95068bbf56b641334400597126a68837a0b5ae188b9df",
+  "audit/twins/n6.py": "3210698c7b72841cb543439cca85eef6e679d2b1200ae285083b94f15df873a3",
+  "audit/twins/n7.py": "f0546ce366d28e0d8f604216bc6f0b555e97cdbcae76026253d114a93ae15329",
+  "audit/twins/n8.py": "8ecf06e21adc7977ac9651017cc3bf96b20fff7529cb32ca6f35a9c53959d172",
+  "audit/twins/nt.py": "45395cadfd2e91db402da2612b7368b7a73cecf47e1f780b4fce0efc84ad2f4f",
+  "audit/v03/__init__.py": "d8935c5a02ef658922051e8f9e4d97bf09acbef9ed34f171b077794282988e3a",
+  "audit/v03/aggregate.py": "8fe1704e4b4ead3e13981aabf0767828219670cd96fddb7f1a8bcd24c533b9a7",
+  "audit/v03/checks.py": "ddad58805056528488d06bbdeda7f1f8f4ba24b5fd3edd2fa61105bff863a9fd",
+  "audit/v03/controls.py": "62feb488516ca45021e05d834c7161325ba806d24ddaac957ccef4c500ae9f81",
+  "audit/v03/per_world.py": "b2870705bd122aee4102160a05472e991824b989e1c74636db8a8928a3fe2b43",
+  "audit/v03/redact.py": "1b6aeaa38f8be17366345cf6867fa28a5c48f9831b00b8f1d0501750be6548cc",
+  "audit/v03/run_v03.py": "572cc77cb7f2859b312be71d7fb97936dd5d641226d1fd4d0832b3e60136027a",
+  "audit/v03/seeds.py": "f118a76fb1edc6a971068300a1afcd7e038c7940b4c04c89f99a7be87888149f",
+  "audit/v03/subproc.py": "09587c91ef864f9c3cac7f5058373d576d4de78490cf6d510f80e5fd41660321",
+  "audit/v03/tau.py": "0d2ce998a043915db4637d6a04153ff839ae955cd41fcaff63a7fe04d61b9cd6",
+  "audit/v03/worlds.py": "cae93b67aa0cb1dc0776263af5c34888283b310e081d2eebd3e9b0550e0952b1",
+  "audit/v03/worldset.py": "73f60a657e86973e9c112c965aaac3805e4b33e273864d355397a65272a5aebe",
+  "audit/v04/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "audit/v04/diagnosis.py": "e05ce5208b45821ca3fbf786961921342c12b91237dcec6b9c04131a167b17b7",
+  "audit/v04/prestudy.py": "1cef2fee7d937e2aa49d31493fce84076b6f0e546daf297bc2f52d5407a4e3df",
+  "audit/v05/__init__.py": "079c099cef6de7306802a8010720eadd2ebf457643065006da6bc864ff53fe7b",
+  "audit/v05/estimator.py": "639515e6a6ef28b6895dd1c225ec8decf15cdce059190b31a6b2a3252b47f123",
+  "audit/v05/statements.py": "e339ce8a79d6e78ead359e3aea50f9e3846f11c9bed50a0738f7e4145762c979",
+  "audit/v06/__init__.py": "5bcfb1d00993a46fca9710b6710af84332eb0a35203ce39e3e9e6a5a019af6dc",
+  "audit/v06/auc.py": "29e08da5769827346a929970712db5e40b465c981e57c07f22835fef68b86709",
+  "audit/v06/estimate.py": "8b2e3f277a400c9c62e082bcb5a85227bb6259b174d7671bb8a663a0bc773bcf",
+  "audit/v06/groups.py": "60e1709304efd198f9dd3962c9d0852d707303f999724603a34bd721daa0a6f1",
+  "audit/v06/scores.py": "50802330fde6d8df17a14b84dad7261108eb88ae9a69fd0ee2611c3a985aba45",
+  "audit/v06/ttest.py": "00ac2471f17df4382590ab4c7d2075b85dcf0f02f5aaa8f0543bbe6e6dd37e04",
+  "audit/v06/units.py": "89cea535dd5f849a692d4100214d8731d249f6ed3c88fa047e7229b1d3a2a09e",
+  "audit/worldset.py": "bb773d40341f2d08200725aaac73826bbbdd8fc429bebbc8c133c8172917429b",
+  "tesaron/__init__.py": "6df65c6a2c5b9c1018b1c233953ed487a5bcc517385c25c7d2752207b744df73",
+  "tesaron/atoms.py": "f6a52615b5d89135e323a375ecbda28a7f1d55abff4dff0a7b043c6dcdbbb96e",
+  "tesaron/belnap/__init__.py": "724b7cc35b5826d6324d7857bbb6b7e64ba02a139b6580ee8bcd6ebe575afe24",
+  "tesaron/belnap/interface.py": "edf27aa21bf66824be8815163c8ecf30e46d04e318c2479b22c1ee248c4968ab",
+  "tesaron/criterion/__init__.py": "3541aa22e6b58e86dffc3142ce94a943ebcba554f8d2315994b00c9ba2fd9cb6",
+  "tesaron/criterion/baselines.py": "15402c83f0ebac5a3dbd315490fa891d2cd3cdc3c86b195fb736f84caf6ff0e4",
+  "tesaron/criterion/metrics.py": "8f43d3fbc173d5fbca8a237286159474edb45686116e857e902c05e88a5f4769",
+  "tesaron/criterion/wisdom.py": "33dca3e0c5cb4751716d1a1e00f31e7317439da9a99cf6c4d6d8661fc4ed309b",
+  "tesaron/decoder/__init__.py": "5be659e1159d1595f773133b0a06fa79b077211c6dc954e7f369a314c780fc7c",
+  "tesaron/decoder/abduction.py": "ad3358ce1ad108a7e37994f1a71e5308d2e5e1a245e3b745bcea185739ca7685",
+  "tesaron/decoder/connectives.py": "a22fab105fcb318e9b2eb4aeb4259e3352e20a5e6e3fee974d37f981eda911fa",
+  "tesaron/decoder/datalog.py": "3a33712250db7b9d836f27dc146615511933a281bf9337b9959f6fb791ac2bd7",
+  "tesaron/decoder/decode.py": "2f71611860ce3611e7c502570fba580218ebbdd508b9cde1d0ea6b98336f3094",
+  "tesaron/degrees.py": "a7463f4437761130914635d8d1924d462daf71453f43dcbbe05cb6194f7aca8d",
+  "tesaron/encoder/__init__.py": "4b02349d02747853ccbbd546c97ed97521aa03b58de0a2441d6f77a4989f95d2",
+  "tesaron/encoder/context.py": "bc61d2efcf9ef60d27d3bcf65652853e600c1f3cc55a3e661b295425f3d236ad",
+  "tesaron/encoder/core.py": "7378ccbae356b210afca1c0f6d77709b5ebf5a0769ce8a43262f73d6cbb17506",
+  "tesaron/encoder/pcm.py": "b23fabf56609947e14411a09dfc264d4b6d6e97aef9c21c76d4ab2b04effaf90",
+  "tesaron/enums.py": "b048c06d90253473ac027e3fadda09792b7350b6664d99f8723693b6b9f79a1a",
+  "tesaron/meaning/__init__.py": "c9dbda996b5d0cd3924bdeab754f3ed137e1d6b11250792f6401eea379ec305f",
+  "tesaron/meaning/unit.py": "f4c635a99989b0d6470617c4e54eeea2ed1ed243fd7466ae1d840b65ce115433",
+  "tesaron/serialize.py": "f1adff4c854440e00f473bca717012387323b470615ad9fed9a9120de0ad3e65",
+  "tesaron/worlds/__init__.py": "bac0c9d8174598b1ce28d94879afbf72024b59188314d1e2d7ba8e943dfba902",
+  "tesaron/worlds/generator.py": "0a0e383de16e709ba87b00ba6067f2b3365f168bcb3be124a6a94acbef018612",
+  "v07/araclar/kapi.py": "dc729b3a999119007d837141a5290db5d887cee32710480ae9e6cfa5ce0d2e9d",
+  "v07/evaluation/__init__.py": "785d6f4a9e9c4a51db3a67e15737eb275dcde36160ce1cfcc76b03452c5983b4",
+  "v07/evaluation/arms.py": "df2f73e0d6b7456f80f41722143414c4d86cf72cdff1b8fd4f300ba7c0e02ec2",
+  "v07/evaluation/critical.py": "db02ef6f00c6a0ceff077a224ca53ab63598de51573b431a75a58b4432e14352",
+  "v07/evaluation/degrees.py": "bd4222930a4aafe9d5ea69514913b4c614fae527856b495b6dfc3c93729ac608",
+  "v07/evaluation/forms.py": "26bd5dc50658905225121adbc8d9d57ec2886435b1f3f8939f8977632fee0a02",
+  "v07/evaluation/gate.py": "1bc6fb04f1efee984b0635b2f96ad20ca64b133c676f3c328c18bdb3960f7fc1",
+  "v07/evaluation/pair.py": "250e0e5e6a11d8c4d6b7d3011ef0205922b64aa83f459714862a8bfe2490478e",
+  "v07/evaluation/ranking.py": "3a54094aef3783af71d9a46e705a855cf34e6f7ba35a8acd50db97f57a6740ae",
+  "v07/evaluation/scoring.py": "81247e5534838eee59be8fee2dff6ab6a3fe9733bb30a521ec14704ddbf43a27",
+  "v07/evaluation/seal.py": "7666e38c5df4774bf01bb2b41353b04e113660b8368ad815916be454289753ed",
+  "v07/evaluation/truth.py": "46d9c77a723f953a41ac8ed1fe6a7d2bb6cfb9ac9f3f6a7558538cf95340aa35",
+  "v07/evaluation/verdict.py": "5d339c393add8e58699aab0c0ddef5e179bc37e46cf6781862188fe394635a42",
+  "v07/worldgen/__init__.py": "1ee085a6deb1bd3735f891a92a39fc5beb49654ca5b662383f58db71d5d6cd41",
+  "v07/worldgen/adapter.py": "7aef77e3af4ad7e8372c5bf2d34567e646aae5394d3fe9c77ccd16fa025ec568",
+  "v07/worldgen/gates.py": "015da58db56d4c0ada52d4e729ed1f6792b1501723cfb533fab6eb7e35c2f50b",
+  "v07/worldgen/measures.py": "354bf465f3762d5a4d81ce0f61d8e498c9a1ebaff6b8bf5110609a0335c2e938",
+  "v07/worldgen/serialize.py": "9b1aafc17b28aa74cd606644210bcf65631d4bd8cfe42601bb7c0159bc9bd683",
+  "v07/worldgen/spec1.py": "bce5a0ee4d6ecffa5bc60078085e057514fa73c6032623734b3d63d1b5828469",
+  "v07/worldgen/spec2.py": "b9d048bcac3f55e74a0685b956d7b4ba8d421a77ab635b3480706529d9dba60c",
+  "v07/worldgen/streams.py": "9ad83eb1e8f08a00f20546041a5a85f05d7a2b6464f54ef17101799db85e25d9",
+  "v07/worldgen/verify.py": "dd4be179646ac8b699e000baf50dabb5d1214978b7bb2854e0fd4a0279f13a76",
+  "v08/claims/__init__.py": "824f13c2cb81c87d4ce08a363332e9efa1cdc02338ec7db6b7545b64af6fed2c",
+  "v08/claims/values.py": "77d2a37e5dfe1ba31d9bf44a88c5d8dcae7e99f58df1372d39b74728cc4a2c77",
+  "v08/counting/__init__.py": "d90a2cd2113c65718d0221f7a889f53003075ecfff209bd61280ceb3cb69906a",
+  "v08/counting/checks.py": "c0ad92372e8a9a1e48d59fbf9008f7640fac684568d9a3a2de1ba41cf21e956a",
+  "v08/counting/learn.py": "6d8366a95d6e1c575d7a1efc5e11fc441620fc2ebd58f4decc0eec5b9ded0f36",
+  "v08/counting/plain.py": "c9d0940be6e436dc0b6a80cf32f9c768b87f98fff9cfcf764cc9309156211ece",
+  "v08/counting/weighted.py": "a96f0a01d800529cc91112a9e8010e7a2adf43e5899c67b9001b68cd4a7ee7db",
+  "v08/paths.py": "4119a207cc84480257e7e64c150bb7a1a1557fa542bd07d9638e78106c3878b3",
+  "v09/facts/__init__.py": "259d22229a0d9d1120077028ddb157ac8ac49b7da171513e0c22e006129decbc",
+  "v09/facts/common.py": "cac362000540b7c4042be79ebdd2a87ef4ffcede891ca337ce3442ab7f7465dd",
+  "v09/facts/first.py": "b7fd7a97ea8fca631062a8856362d188af2794e5ab06bf5c527c5d87f45dfd8f",
+  "v09/facts/learn.py": "3d60de681d4aa99d166c8b79bcbabe08d886d8e921e6e933efcca73f9751e76a",
+  "v09/facts/second.py": "fa31a7bfefbfeb0b58613b31cdbe24d401aa197f7490d0ded3fa8fb1ef7cf8a5",
+  "v09/finding/__init__.py": "63379701529ebd00fe8407c9a05f32d1d58aa881128cffd19153b0c9ee7e1e08",
+  "v09/finding/values.py": "41b42a153a789088844f2f522910e9637b03619d554625cb7cd0b87683d8d85b",
+  "v09/finding/verdict.py": "9fbc7762453c7e4ee077f44374c4e01dd48b06bc9326b9e78edbeea7f563d43f",
+  "v09/gatetest/__init__.py": "8bd26188e429039fa34eba6cafaa750fe3918361f38aeed08306d7fb4a7d6dff",
+  "v09/gatetest/examples.py": "99d73b29e3bbac392c89ce28b454a2da2f44769637d7cbbda9f02a8b48f00155",
+  "v09/gatetest/experiments.py": "6cfee6e6e64d25375002136dd3923277924d3eb80305f506bef2d292ac377388",
+  "v09/gatetest/identities.py": "df407b357392887a336d0601c4261219b4de9a390638c221864fa09df7798d09",
+  "v09/gatetest/judge.py": "23dc995da17e91c6fbd22ef40700693f0f48242ad8c32d8885d77a9cc5ceb55b",
+  "v09/gatetest/learning.py": "a657a1c84aedb950670a12341748e8fee74893048a2450581c441b200777102f",
+  "v09/gatetest/pools.py": "3cfd5216ea96ab88ea25b53c973ac865b0eb5dff6e81f4f33c502aaa56b425c6",
+  "v09/gatetest/report.py": "fd798b79102a899d0ce16f8c7c7b278f1543855287dafa2133cd1fe5eb482c65",
+  "v09/locate.py": "bccfbbd19417dcfc4390ef976a21da1b4741d86d4f79aee1f73492a42c8338e0",
+  "v09/run_gate.py": "3c7dbadaf79fcf705bdd8c536ad8c72e8833ecc65c76dd48e688e067f458459e",
+  "v09/sharing/__init__.py": "136d770965c81865aa3d620f75769dd13fcf3804ae1bdd3141169669374bc02c",
+  "v09/sharing/common.py": "a69524755ad6f7756a32e0c6280b580ee7fb29722717dee21856d23d82f23283",
+  "v09/sharing/first.py": "25b02ecc413462ac7ebdadd0f8a88d666d62bcee20279279948f68e3bf2cb4e6",
+  "v09/sharing/learn.py": "c86e8e565c7b1590f76ed6abe862773bc4d0ffeb6f6a8814210491ceb7792b04",
+  "v09/sharing/second.py": "6227b144dd31e6076f06436a937c8c095b9ce0d24fa08e440a19c6abe65a7951",
+  "v09/worlds/__init__.py": "b06eedc6cf071785d07bc00dc2fa9210cb6b3f687f72f1add3235ea6e265ba75",
+  "v09/worlds/check.py": "e641a51ad8255f1fd2ec0c7717cda41230c2613fa054893a88c45ad7fcd1e592",
+  "v09/worlds/private.py": "cc5c952aa9f6111446f3a80bc4af647d60a313290dcc487f7bacb07fee439433",
+  "v09/worlds/spec3.py": "f6cb296480e2f94f163e9d5e7b82cb319219511c4284749e75f2535b878fd847"
+ },
+ "kind": "gate",
+ "large_sha256": "6556e40fd4865cf743c53c8f7ab33eea2f0c38a9c2212a34bbe677d8011c6dfd",
+ "lines": [
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "T",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "T"
+  },
+  {
+   "condition": "T",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C2"
+  },
+  {
+   "condition": "T",
+   "found": true,
+   "kind": "required",
+   "ok": true,
+   "wanted": true,
+   "what": "C4"
+  },
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "N6",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "N6"
+  },
+  {
+   "condition": "N6",
+   "found": false,
+   "kind": "required",
+   "ok": true,
+   "wanted": false,
+   "what": "C2"
+  },
+  {
+   "condition": "N6",
+   "found": false,
+   "kind": "required",
+   "ok": true,
+   "wanted": false,
+   "what": "C4"
+  },
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "identities",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "equal"
+  },
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "identities",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "copying"
+  },
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "identities",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "s14rf"
+  },
+  {
+   "broken": 0,
+   "checked": 1000,
+   "condition": "identities",
+   "kind": "identity",
+   "ok": true,
+   "wanted": 1000,
+   "what": "weights_one"
+  },
+  {
+   "condition": "examples",
+   "kind": "example",
+   "ok": true,
+   "what": "weights"
+  },
+  {
+   "condition": "examples",
+   "kind": "example",
+   "ok": true,
+   "what": "one_check"
+  },
+  {
+   "condition": "N1",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 23,
+   "what": "G",
+   "wilson_ucb": 0.06400465860582574
+  },
+  {
+   "condition": "N1",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "G",
+   "z": 0.7974658554277511
+  },
+  {
+   "condition": "N3",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 28,
+   "what": "G",
+   "wilson_ucb": 0.07542550523072299
+  },
+  {
+   "condition": "N3",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "G",
+   "z": 1.5112580053881937
+  },
+  {
+   "condition": "N7",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 18,
+   "what": "C2",
+   "wilson_ucb": 0.052390102642113516
+  },
+  {
+   "condition": "N7",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C2",
+   "z": -1.2550546083742353
+  },
+  {
+   "condition": "N7",
+   "experiments": 500,
+   "kind": "false_passes",
+   "limit": 38,
+   "no_verdict": 0,
+   "ok": true,
+   "passes": 18,
+   "what": "C4",
+   "wilson_ucb": 0.052390102642113516
+  },
+  {
+   "condition": "N7",
+   "kind": "drift",
+   "limit": 4,
+   "ok": true,
+   "pairs": 500000,
+   "what": "C4",
+   "z": -1.2442094463568285
+  },
+  {
+   "condition": "n1",
+   "kind": "two_ways",
+   "ok": true,
+   "what": "two_ways"
+  },
+  {
+   "condition": "normal",
+   "kind": "two_ways",
+   "ok": true,
+   "what": "two_ways"
+  },
+  {
+   "condition": "one",
+   "kind": "two_ways",
+   "ok": true,
+   "what": "two_ways"
+  },
+  {
+   "condition": "generator",
+   "kind": "generator",
+   "ok": true,
+   "problems": [],
+   "what": "large_tests"
+  }
+ ],
+ "passed": true,
+ "pools": {
+  "n1": {
+   "dropped": 0,
+   "eligible": 500000,
+   "experiments": 500,
+   "seconds": 90578.751,
+   "seconds_by_step": {
+    "adapt": 3327.764,
+    "both ways": 6.837,
+    "evaluate": 19653.153,
+    "generate": 11038.692,
+    "learn": 56108.479
+   }
+  },
+  "normal": {
+   "dropped": 0,
+   "eligible": 500000,
+   "experiments": 500,
+   "seconds": 30487.638,
+   "seconds_by_step": {
+    "both ways": 6.104,
+    "evaluate": 19243.715,
+    "generate": 10966.606,
+    "vectors": 189.668
+   }
+  },
+  "one": {
+   "dropped": 0,
+   "eligible": 1000,
+   "experiments": 1,
+   "seconds": 2004.536,
+   "seconds_by_step": {
+    "adapt": 13.742,
+    "both ways": 36.986,
+    "evaluate": 141.516,
+    "examples": 0.051,
+    "generate": 23.601,
+    "identities": 1063.819,
+    "learn": 291.549,
+    "starts": 431.27
+   }
+  }
+ },
+ "reported": {
+  "differences": {
+   "s14f_off-s14f:Delta": {
+    "mean": "20054032366160432332447174042164419475007011362085073812669835891699061907406772132050345935620800364994498039556091486060345166993512290914763078485434493273526787441530554081944987911893839/917295598847634058937968029417672582584740048935041511023308774294371159791070154516410005194027175496668490933625292131178744151541902676077377551945181771099844293892615211501512192000000000",
+    "mean_value": 0.021862126441414963,
+    "n": 1000,
+    "se": 0.0011325374381578191
+   },
+   "s14f_off-s14f:G": {
+    "mean": "381234146285641501/12849961249515667200",
+    "mean_value": 0.029668116415526993,
+    "n": 1000,
+    "se": 0.0014268890863373578
+   },
+   "s16f-s14f:Delta": {
+    "mean": "6326344704058525046020968738381161062922274052138176665827131296790886570068191983158705893233571032929824093362533323281217500275464936888975487260400989036754621253624706704303/494473192695922637911538850934320588028793945839189404050517973163967651517348799032076564789345042935796183583959247355642561536307678703118969557606308688302482909236244480000000",
+    "mean_value": 0.012794110575674674,
+    "n": 1000,
+    "se": 0.0011278318464451932
+   },
+   "s16f-s14f:G": {
+    "mean": "159413156269874831/10708301041263056000",
+    "mean_value": 0.014886876606811558,
+    "n": 1000,
+    "se": 0.0014070067189466383
+   },
+   "s16f-s14rf:Delta": {
+    "mean": "7819237716439665477561584736893807863001406668420605910710112432961638086213154899369346681892946423166080368178488264222308786170972790394671624618963521082736130777443667/1467836696019745969831413928087185651512661687978633444277313746015091355308348528187367701207138021604339040943114175608986271323064253404129537418846516079819103859200000000",
+    "mean_value": 0.00532704880430001,
+    "n": 1000,
+    "se": 0.000663059212523538
+   },
+   "s16f-s14rf:G": {
+    "mean": "107701682399043119/16062451561894584000",
+    "mean_value": 0.006705183326718751,
+    "n": 1000,
+    "se": 0.0007712447459839428
+   }
+  },
+  "limits": {
+   "N1": {
+    "pairs": 500000,
+    "s14rf": 3,
+    "s16f": 1
+   },
+   "one": {
+    "pairs": 1000,
+    "s14rf": 0,
+    "s16f": 0
+   }
+  },
+  "n7_joint": {
+   "experiments": 500,
+   "no_verdict": 0,
+   "passes": 16
+  },
+  "raw_delta": {
+   "N1": {
+    "mean": "3516010692611828188597994066446819346779919771822502853798049104994541939798341713352241876691884286982055525057305822565079492295295900712571134299519083916438984175212414574224843128957159562481371032397164590645529607548051501876194123482428555039/3992551753593994612156161130759301923840080658676425256137197701062732368602795231346729268477691374483922560096924615600946575231650231088999927314204975070544821731602079254466258112234187442832112315042722454611078356875020842973391473152000000000000",
+    "mean_value": 0.0008806424837065177,
+    "n": 500000,
+    "se": 2.578443402755198e-05,
+    "to_author": false
+   },
+   "N3": {
+    "mean": "2966716170211795029415144320468024798219176749963562822473531071679104184935407359986849947567419900847940069305466667148673362386594662639014323542108195670892379198303508709087371988557884567944855345961749956541884829254213179602256068704733206618144548031/7670735928277433840612330210345975199284014318240560240513343712488335951792501244327498789429513677287260584183461404413596955076875204033214779397013617787616205035528662185874787983420273483560068847558053331010889493837043235069656373333981139968000000000000",
+    "mean_value": 0.00038675769808152043,
+    "n": 500000,
+    "se": 6.811423830712132e-05,
+    "to_author": false
+   }
+  },
+  "start": {
+   "0.55": {
+    "Delta": {
+     "mean": "-1759526710297860396400463908939711786992661841007112905046274535613816947210348388941453706608131235863170331087671892804918548110350054060966783/3234258199005655679527882837355027031966449337076711751033590231445365192305746860348381015687484089056427224144682547666834473960530675048960000000",
+     "mean_value": -0.0005440279044013281,
+     "n": 1000,
+     "se": 0.0005808876985884557
+    },
+    "G": {
+     "mean": "-45549441929349317/32124903123789168000",
+     "mean_value": -0.0014178857366146888,
+     "n": 1000,
+     "se": 0.0006711297984158225
+    },
+    "at_limit": {
+     "anchor": 0,
+     "last": 0
+    },
+    "moved": 332,
+    "pairs": 1000
+   },
+   "0.95": {
+    "Delta": {
+     "mean": "-426624488486052642389646122349934556371/1137673317703224769824846230915597424000000",
+     "mean_value": -0.0003749973580705376,
+     "n": 1000,
+     "se": 0.00019955483089760593
+    },
+    "G": {
+     "mean": "-5737412509989/13302237318339200",
+     "mean_value": -0.0004313118442172946,
+     "n": 1000,
+     "se": 0.00025645968099596237
+    },
+    "at_limit": {
+     "anchor": 0,
+     "last": 0
+    },
+    "moved": 7,
+    "pairs": 1000
+   },
+   "draw1": {
+    "Delta": {
+     "mean": "-937303302327860103892699134250039079055525631963770830864385380231006026857640092175119592495238847697/861672694143018311867118520589438053086851484671924680116269964144444711287887404164911849994878980000000",
+     "mean_value": -0.0010877718520024135,
+     "n": 1000,
+     "se": 0.0005800597936208679
+    },
+    "G": {
+     "mean": "-115664466674643/85666408330104448",
+     "mean_value": -0.001350172943272524,
+     "n": 1000,
+     "se": 0.0006518736162813783
+    },
+    "at_limit": {
+     "anchor": 0,
+     "last": 0
+    },
+    "moved": 49,
+    "pairs": 1000
+   },
+   "draw2": {
+    "Delta": {
+     "mean": "-64152822074516721313696005766496080111228675767032019173272851004195834751023/47575181024729541045035743504044412335090843642102105538020053509741538595000000",
+     "mean_value": -0.0013484514549964642,
+     "n": 1000,
+     "se": 0.0004909175056745642
+    },
+    "G": {
+     "mean": "-3195532856691479/2294635937413512000",
+     "mean_value": -0.001392609958115381,
+     "n": 1000,
+     "se": 0.0005618656612066196
+    },
+    "at_limit": {
+     "anchor": 0,
+     "last": 0
+    },
+    "moved": 33,
+    "pairs": 1000
+   }
+  }
+ },
+ "setting": {
+  "J": 40,
+  "g": 2,
+  "namespace": "gate",
+  "root": ""
+ },
+ "trial": false,
+ "versions": {
+  "eval_streams": "TESARON-V07-EVAL",
+  "gate_streams": "TESARON-V09-GATE",
+  "numpy": "2.4.1",
+  "python": "3.14.2",
+  "record": 1,
+  "world_spec_1": "WORLD-SPEC-1",
+  "world_spec_2": "WORLD-SPEC-2",
+  "world_spec_3": "WORLD-SPEC-3"
+ }
+}
