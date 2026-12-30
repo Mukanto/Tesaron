@@ -36,3 +36,12 @@ A commit cannot hold its own id; the id comes with the section on the digests.
 | Rehearsal of the whole run with the final code, invented core and salt and worlds of equally reliable sources, 1,000 pairs | complete, about 2 h 20 min with five to seven processes; the claim failed, as it must there. For the trial of `repeat` 48 pairs were computed afresh and the other records copied: records and result files the same byte for byte |
 | The instruction for repeating the run, from another copy, on Windows and Ubuntu | the same `PLAN.json` for an invented salt, the same records for seven rehearsal pairs, byte for byte |
 | Worlds of the name space `study` | none but those of the two excluded development seeds |
+
+## Digests of the salt and of the plan (addendum)
+
+| Item | Value |
+|---|---|
+| Freeze commit | `962b74ae9c7fc4ed68ada62114bb7b0a7c9a5819`, public on 2026-12-29; all fourteen jobs of the public tests ended green (GitHub run 52538047870; the manual job for v0.5 is skipped as always) |
+| SHA-256 of the salt, taken over its 64 hexadecimal characters as ASCII, without a line end | `ed53f750d5dc2c027ec845b718af6ba676150887082209962023a3c365251e23` |
+
+The Independent session drew the salt once, after the public tests had ended and after it had read their result itself (step 2). The designer has received only this digest so far. The digest of `PLAN.json` follows here in a commit of its own, before the first pair is computed. The clock of the computer was compared with public servers before the draw; it was right to within a few seconds.
