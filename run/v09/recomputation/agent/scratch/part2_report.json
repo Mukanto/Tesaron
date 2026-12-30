@@ -1,0 +1,33 @@
+{
+ "files": 1000,
+ "indices_0_to_999_once": true,
+ "name_is_index": true,
+ "twenty": {
+  "counts": {
+   "compared": 1320,
+   "different": 0
+  },
+  "lines": [],
+  "largest_degree_difference": 0.0,
+  "degrees_beyond_1e-8": [],
+  "order_or_tie_changed": []
+ },
+ "eligible": 1000,
+ "ineligible": [],
+ "flag_neither": [],
+ "record_differences": [],
+ "critical_file": {
+  "decimal_equals_hex": true,
+  "largest_error_of_the_tail": 9.310722625386495e-18
+ },
+ "tests_extra": {
+  "C2": {
+   "p_second_way": 1.0822152594041142e-37,
+   "t_float_way": 13.322363008530361
+  },
+  "C4": {
+   "p_second_way": 1.28680856796108e-33,
+   "t_float_way": 12.478715517539033
+  }
+ }
+}

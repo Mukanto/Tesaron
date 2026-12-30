@@ -86,9 +86,11 @@ improves how well these degrees order the same sources by their accuracy in an i
 
 **Learned source degrees against half of the reference (v0.8):** without truth labels or true reliabilities, the estimator S-13 learns a degree for every source in one synthetic world: the smoothed share of its checks that hold. In an independent second world these degrees exceed, on average over 1,000 pairs, half of what the true reliabilities give, on two measures (one-sided tests at 0.04). The observed ratios are 0.548 for ordering the sources by accuracy and 0.545 for the gain in the mean AUC of relation claims over all reassignments of the degrees. A weighted count, S-14, does better than S-13 on both (tests at 0.05; 0.599 and 0.596); whether it exceeds the half was not tested. The rules, the class prototypes and the scale of the noise are given, and report errors are independent. S-13 was selected from the results of v0.7, and only claims favoured by an exploration were registered; the new pairs confirm them within the same generator. See [`REPORT_v0.8`](REPORT_v0.8.md).
 
+**Learned source degrees when some sources copy others (v0.9):** in synthetic worlds in which two of eight sources repeat a partner's reports with a probability of their own, the estimator S-16F passed both tests against half of the reference in 1,000 new pairs. It was designed for this way of copying and received the rules, the class prototypes and the scale of the noise, but no truth labels, no reliabilities and nothing that says who copies. Copies could never enter a rule check. In a second world both expected measures exceeded half of what the true reliabilities give (one-sided tests, nominal level 0.04); the observed ratios are 0.627 for ordering the sources by accuracy and 0.624 for the gain in the mean AUC of relation claims over all assignments of the degrees. Descriptively, the rule checks alone gave 0.587 and 0.582, agreements counted in full with the same treatment of class facts 0.538 and 0.538, and S-14 of v0.8 0.487 and 0.484. S-16F was selected on development pairs of the same generator. See [`REPORT_v0.9`](REPORT_v0.9.md).
+
 For v0.6, the run was reproduced byte for byte on its own machine, the numbers behind the verdict were recomputed
 independently from blind inputs, and a separate audit examined the further analyses and the records. The reports of the
-earlier versions describe their own checks. The runs of v0.7 and v0.8 were repeated byte for byte on their own machine, and for each a blind agent recomputed the tests
+earlier versions describe their own checks. The runs of v0.7, v0.8 and v0.9 were repeated byte for byte on their own machine, and for each a blind agent recomputed the tests
 with its own program.
 
 ### Open research questions
@@ -121,12 +123,12 @@ with its own program.
     sources and in the gain in ordering relation claims over reassignment of the degrees. The observed ratios of means were 0.481 and 0.473. Both gains were positive, as expected
     from the design of the worlds (descriptive). See [`REPORT_v0.7`](REPORT_v0.7.md).
   - v0.8 asked the same with an estimator that counts only checked reports, and there the claim is supported (see above). The verdict of v0.7 stands for its estimator, which stays below half on the new pairs too (0.487 and 0.485, descriptive).
-  - v0.9 asks whether the half is still exceeded when some sources copy others and nobody says who copies. Its pre-registration is frozen and its run has not taken place yet. The copies stay outside
-    the rule checks, and the estimator was designed with this way of copying in mind.
+  - v0.9 asked it for worlds in which some sources copy others, and there the claim is supported for its estimator (see above). Copies inside the rule checks were explored during development and are not part of this study.
 - **G8, abduction preserves meaning:** failed in v0.2 (15 of 30); reported without a verdict in v0.3 (32 of 50).
 
 **Not yet tested**
-- aggregation of evidence other than max, and models of source dependence (one way of copying is the subject of v0.9, frozen and not yet run);
+- aggregation of evidence other than max;
+- a confirmatory test with copies inside the rule checks, and other forms of source dependence: chains and groups of copiers, shared mistakes without copying;
 - error signals other than the checks by the rules and between sources;
 - reference worlds that are themselves incomplete (open world);
 - learning or validating rules instead of receiving them;
@@ -152,7 +154,7 @@ The library and the research versions are numbered separately.
 | v0.6 | H1: do the final scores of the learned system rank correct above incorrect claims within a component (macro-AUC above 0.50)? 30 test worlds; blind reviews | [`PREREG_v0.6`](prereg/PREREG_v0.6.md), [freeze record](prereg/v06/FREEZE_RECORD.md), [`REPORT_v0.6`](REPORT_v0.6.md) |
 | v0.7 | do source degrees learned in one world predict the accuracy of the same sources in another, and help there, at least half as well as the true reliabilities? 1,000 pairs of worlds; independent generator | [`PREREG_v0.7`](prereg/PREREG_v0.7.md), [freeze record](prereg/v07/FREEZE_RECORD.md), [code](v07/README.md), [`REPORT_v0.7`](REPORT_v0.7.md) |
 | v0.8 | v0.7's question with the plain count of checks that hold, expected to pass from an exploration; second claim: a weighted count does better. The worlds of v0.7, 1,000 new pairs | [`PREREG_v0.8`](prereg/PREREG_v0.8.md), [estimators](prereg/v08/ESTIMATORS.md), [freeze record](prereg/v08/FREEZE_RECORD.md), [code](v08/README.md), [`REPORT_v0.8`](REPORT_v0.8.md) |
-| v0.9 | **frozen, not yet run:** the half again, in worlds where in two of four matched source pairs one source copies the other; one estimator that counts agreement less where the rule checks do not explain it, expected to pass from development pairs. 1,000 new pairs | [`PREREG_v0.9`](prereg/PREREG_v0.9.md), [estimator](prereg/v09/ESTIMATOR_S16F.md), [worlds](prereg/v09/WORLD_SUPPLEMENT.md), [freeze record](prereg/v09/FREEZE_RECORD.md), [code](v09/README.md) |
+| v0.9 | the half again, in worlds where in two of four matched source pairs one source copies the other; one estimator that counts agreement less where the rule checks do not explain it, expected to pass from development pairs. 1,000 new pairs | [`PREREG_v0.9`](prereg/PREREG_v0.9.md), [estimator](prereg/v09/ESTIMATOR_S16F.md), [worlds](prereg/v09/WORLD_SUPPLEMENT.md), [freeze record](prereg/v09/FREEZE_RECORD.md), [code](v09/README.md), [`REPORT_v0.9`](REPORT_v0.9.md) |
 
 How the pre-registered runs were protected:
 - In every pre-registered version, the worlds were drawn only after the freeze was public.
@@ -160,7 +162,7 @@ How the pre-registered runs were protected:
 - Each result was repeated byte for byte on the machine of the run: up to v0.6 in a fresh clone, from v0.7 on from the same plan into a second folder.
 - In v0.5 and v0.6 the hash of the results was recorded independently before any result was read. From v0.6 on the digest of the salt was public before the run, from v0.7 on also that of the plan with all seeds.
 
-The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6, v0.7 and v0.8 were frozen and run in December 2026.
+The author closed the Tesaron line with v0.4 and reopened it for v0.5. v0.6 to v0.9 were frozen and run in December 2026.
 
 ## Installation and use
 
@@ -209,7 +211,7 @@ python -m tesaron.smoke --world-seed 900001 --encoder-seed 900101
   also needs the commit of the results (`git checkout 861591b`) in a clone of `https://github.com/Mukanto/Tesaron.git`, since later commits hold files that
   its check of the tree does not admit.
 - **Checking v0.7:** [`REPORT_v0.7`](REPORT_v0.7.md) §10 says how to compare the digests and compute pairs again; [`run/v07/`](run/v07/README.md) holds everything needed. For v0.8 the same is in [`REPORT_v0.8`](REPORT_v0.8.md) §10 and
-  [`run/v08/`](run/v08/README.md).
+  [`run/v08/`](run/v08/README.md), for v0.9 in [`REPORT_v0.9`](REPORT_v0.9.md) §10 and [`run/v09/`](run/v09/README.md).
 - **v0.5 commands:**
   - `python -m audit.v05.runner.freeze verify` verifies the freeze. With `--coverage` it also refuses files that the manifest does
     not list. v0.6 has added such files, so use that option at the tag `v0.5-result`;
@@ -246,7 +248,7 @@ author made the theory decisions; they are summarized in [`docs/decisions.md`](d
 |---|---|
 | Hazar Şimşek | author: theory decisions, approval of the protocols and of all major changes |
 | Claude (Anthropic) | design, code, pre-registrations and reports; in separate sessions blind reviews, recomputations and audits |
-| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze and of its report before publication, of v0.9 before its freeze, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 and its supplement for v0.9 |
+| GPT-6.3 Astra (OpenAI) | adversarial reviews of v0.6, of v0.7 before its freeze and of its report before publication, of v0.8 before its freeze and of its report before publication, of v0.9 before its freeze and of its report before publication, and of the published v0.4 and v0.5 reports; a separate recomputation program for a synthetic rehearsal of v0.6; the world specification of v0.7 and its supplement for v0.9 |
 
 ## Related work
 

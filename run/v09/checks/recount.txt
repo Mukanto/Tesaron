@@ -1,0 +1,5 @@
+records 1000 | indices 0..999 once each True | eligible 1000
+C2 as recorded True | mean 0.018218 | variance 0.001869949 | t(999) = 13.322
+   ratios of the means to rho: {'s16f': 0.6274, 's14rf': 0.5868, 's14f': 0.5384}
+C4 as recorded True | mean 0.014542 | variance 0.001358118 | t(999) = 12.479
+   ratios of the means to rho: {'s16f': 0.6242, 's14rf': 0.5824, 's14f': 0.5379}

@@ -11,6 +11,7 @@ The published outputs of the pre-registered runs. They are kept as the runners a
 | [`v06/`](v06/) | v0.6 | [`REPORT.txt`](v06/run-5cfa967cd6d57d6c/REPORT.txt) of the run, [`REPORT_v0.6.md`](../REPORT_v0.6.md) |
 | [`v07/`](v07/) | v0.7 | [`v07/README.md`](v07/README.md), [`RAPOR.txt`](v07/run-f1a76a10/RAPOR.txt) of the run (Turkish), [`REPORT_v0.7.md`](../REPORT_v0.7.md) |
 | [`v08/`](v08/) | v0.8 | [`v08/README.md`](v08/README.md), [`REPORT.txt`](v08/run-7aa48276/REPORT.txt) of the run (Turkish), [`REPORT_v0.8.md`](../REPORT_v0.8.md) |
+| [`v09/`](v09/) | v0.9 | [`v09/README.md`](v09/README.md), [`REPORT.txt`](v09/run-1fdfd358/REPORT.txt) of the run (Turkish), [`REPORT_v0.9.md`](../REPORT_v0.9.md) |
 
 v0.4 had no run; its outputs are in [`prereg/v04/`](../prereg/v04/).
 

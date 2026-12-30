@@ -150,7 +150,7 @@ A summary; the full texts stand in [`prereg/v08/background/`](../prereg/v08/back
 - **Repairs:** once the salt is drawn, the frozen code cannot be changed any more. This is stricter than v0.7 and follows the external review.
 - **After the run (2026-12-28):** both claims are supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.8.md`](../REPORT_v0.8.md)).
 
-## v0.9 (2026-12-28 to 2026-12-29, before its run)
+## v0.9 (2026-12-28 to 2026-12-30)
 
 A summary; the full texts stand in [`prereg/v09/background/`](../prereg/v09/background/) and [`PREREG_v0.9.md`](../prereg/PREREG_v0.9.md), §10.
 
@@ -160,3 +160,4 @@ A summary; the full texts stand in [`prereg/v09/background/`](../prereg/v09/back
 - **Last candidate:** after a search for remedies S-16F took the place of S-16, by one selection run with a rule written before it. No further candidate for v0.9.
 - **Threshold, level and number of pairs** are unchanged. The pre-registration says that a pass is expected.
 - **Copies inside the rule checks** are left to v0.10.
+- **After the run (2026-12-30):** the claim is supported. The threshold, the tests and the records stay as they are ([`REPORT_v0.9.md`](../REPORT_v0.9.md)).

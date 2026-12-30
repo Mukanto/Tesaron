@@ -1,0 +1,350 @@
+İddia desteklendi. Tanımlanan sentetik dünyalarda sekiz kaynak dört çift oluşturuyordu; iki çiftte bir kaynak, ötekiyle ortak bildirdiği her ifadede, kendine özgü sabit bir olasılıkla onun bildirimini kopyalıyordu. Kopyalar kural denetimlerine girmiyordu; çiftler ve kopyalama alışkanlıkları iki dünyada da aynıydı. Kaynak dereceleri birinci dünyada, sınıf prototipleri ve özellik gürültüsünün ölçeği verilmiş olarak, doğruluk etiketi ve gerçek güvenilirlik kullanılmadan S-16F ile öğrenildi. Yöntem bu kopyalama biçimi düşünülerek tasarlandı; kimin, hangi yönde ve ne sıklıkla kopyaladığı ona verilmedi. İki kaynağın küçük örnek için düzeltilmiş uyuşma oranı, kural denetimlerinden kestirilen beklentiyi aştığında uyuşmaları daha az, uyuşmazlıkları tam sayıldı; bir sınıf olgusu, girdiği bütün kural denetimlerinde birlikte doğru ya da yanlış kabul edildi. Değerlendirmeye uygun çiftlerde iki ölçünün de beklenen değerinin, gerçek güvenilirliklerle (kopyalar dahil bütün raporların beklenen doğruluk payıyla) elde edilenin yarısını aştığı desteklendi. Birinci ölçü, derecelerin aynı kaynakları ikinci dünyadaki doğruluk oranlarına göre sıralama başarısıdır: 28 kaynak ikilisinde, yüksek dereceli kaynağın doğruluk oranından düşük dereceli olanınkinin farkının ortalaması. İkinci ölçü, dereceleri öğrenildikleri kaynaklara vermenin ikinci dünyadaki ifade sıralamasına katkısıdır: doğrudan bildirilen ve yalnız çıkarımla elde edilen ilişki ifadelerinin AUC ortalamasının, aynı derecelerin kaynaklara bütün olası dağıtımlarındaki ortalamasından farkı. Bu sonuç önceki geliştirme çiftlerinden bekleniyordu. Yalnız kural denetimlerini kullanan S-14RF de o çiftlerde iki ölçüde yarıyı aşmıştı; bu hüküm, ortak bildirilen ifadeleri karşılaştırmanın ya da uyuşmaları hafifletmenin ayrıca katkı sağladığını göstermez.
+Ham p değerleri (tek yönlü): C2 1,082e-37, C4 1,287e-33.
+Test düzeyi (tek yönlü, nominal): C2 ve C4 için 0,04.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+G, S-16F ile öğrenilen dereceler: ortalama 0,089704, iki yönlü %95 güven aralığı [0,086925; 0,092482].
+G, gerçek güvenilirlikler: ortalama 0,142972, iki yönlü %95 güven aralığı [0,141910; 0,144033].
+Δ, S-16F ile öğrenilen dereceler: ortalama 0,073094, iki yönlü %95 güven aralığı [0,070682; 0,075506].
+Δ, gerçek güvenilirlikler: ortalama 0,117103, iki yönlü %95 güven aralığı [0,115871; 0,118336].
+C2 çift değeri: ortalama 0,018218, iki yönlü %95 güven aralığı [0,015534; 0,020902].
+C4 çift değeri: ortalama 0,014542, iki yönlü %95 güven aralığı [0,012255; 0,016830].
+C4 ortalamasına katkılar: OR 0,011529, D 0,003013. Her katkı, o bileşende öğrenilen derecelerin iyileştirmesi ile gerçek güvenilirliklerin iyileştirmesinin yarısı arasındaki farkın yarısıdır.
+Aşağıdaki iki karşılaştırma betimseldir ve hüküm taşımaz. S-16F - S-14RF: ortak bildirilen ifadelerin denetimlerinin (uyuşmalar hafifletilmiş, uyuşmazlıklar tam sayılarak) eklediği. S-16F - S-14F: uyuşmaları tam saymak yerine hafifletilmiş saymanın değiştirdiği.
+G(S-16F) - G(S-14RF): ortalama 0,005801, iki yönlü %95 güven aralığı [0,004509; 0,007094].
+Δ(S-16F) - Δ(S-14RF): ortalama 0,004895, iki yönlü %95 güven aralığı [0,003768; 0,006022].
+G(S-16F) - G(S-14F): ortalama 0,012723, iki yönlü %95 güven aralığı [0,009910; 0,015536].
+Δ(S-16F) - Δ(S-14F): ortalama 0,010107, iki yönlü %95 güven aralığı [0,007871; 0,012344].
+Δ_P ortalaması (8! dağıtımın yerine dört kaynak çiftini bir arada tutan 384 dağıtımla; betimsel): S-16F ile öğrenilen dereceler 0,073133, gerçek güvenilirlikler 0,117077.
+Δ_P(S-16F) - ½·Δ_P(gerçek güvenilirlikler) karşıtlığı (betimsel): ortalama 0,014595, iki yönlü %95 güven aralığı [0,012318; 0,016872].
+Kapı koşulu N1 (bütün kişisel güvenilirlikler eşit, kopyalama açık) içinde Δ ortalaması: 0,000881, standart hata 0,000026, çift sayısı 500000.
+G için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,6107.
+Δ için ortalamaların oranının betimsel alt sınırı (öğrenilen / gerçek, α = 0,04, arama aralığı −10 ile 10, adım 0,0001, aşağı yuvarlanmış): 0,6067.
+
+BETİMSEL TABLOLAR: buradaki hiçbir sayı hüküm taşımaz.
+Uygun çift sayısı: 1000. Uygun olmadığı için atılan çift sayısı: 0.
+
+G, kopyalı
+  G, S-16F: ortalama 0,089704, %95 aralık [0,086925; 0,092482]; tanımlı çift 1000 / 1000
+  G, gerçek güvenilirlikler: ortalama 0,142972, %95 aralık [0,141910; 0,144033]; tanımlı çift 1000 / 1000
+  G, S-14RF (yalnız kural denetimleri): ortalama 0,083902, %95 aralık [0,081098; 0,086707]; tanımlı çift 1000 / 1000
+  G, S-14F (uyuşmalar tam sayılır): ortalama 0,076981, %95 aralık [0,073925; 0,080037]; tanımlı çift 1000 / 1000
+  G, S-13 (basit sayım): ortalama 0,070280, %95 aralık [0,067307; 0,073253]; tanımlı çift 1000 / 1000
+  G, S-14 (tartan kestirici): ortalama 0,069603, %95 aralık [0,066389; 0,072817]; tanımlı çift 1000 / 1000
+  G, S-14R: ortalama 0,071077, %95 aralık [0,067726; 0,074427]; tanımlı çift 1000 / 1000
+  G, S-15C: ortalama 0,077319, %95 aralık [0,074106; 0,080533]; tanımlı çift 1000 / 1000
+  G, S-15: ortalama 0,076414, %95 aralık [0,073115; 0,079712]; tanımlı çift 1000 / 1000
+  G, S-16: ortalama 0,079206, %95 aralık [0,075971; 0,082442]; tanımlı çift 1000 / 1000
+  G, S-17: ortalama 0,081307, %95 aralık [0,078146; 0,084468]; tanımlı çift 1000 / 1000
+  G, kişisel güvenilirlikler: ortalama 0,142597, %95 aralık [0,141529; 0,143665]; tanımlı çift 1000 / 1000
+  G, yalnız rapor sayısına dayalı dereceler: ortalama -0,000260, %95 aralık [-0,003794; 0,003275]; tanımlı çift 1000 / 1000
+  G, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+M, kopyalı
+  M, S-16F: ortalama 0,643861, %95 aralık [0,638902; 0,648821]; tanımlı çift 1000 / 1000
+  M, gerçek güvenilirlikler: ortalama 0,687870, %95 aralık [0,683286; 0,692455]; tanımlı çift 1000 / 1000
+  M, S-14RF (yalnız kural denetimleri): ortalama 0,638966, %95 aralık [0,634060; 0,643873]; tanımlı çift 1000 / 1000
+  M, S-14F (uyuşmalar tam sayılır): ortalama 0,633754, %95 aralık [0,628780; 0,638728]; tanımlı çift 1000 / 1000
+  M, S-13 (basit sayım): ortalama 0,626443, %95 aralık [0,621535; 0,631352]; tanımlı çift 1000 / 1000
+  M, S-14 (tartan kestirici): ortalama 0,627480, %95 aralık [0,622501; 0,632458]; tanımlı çift 1000 / 1000
+  M, S-14R: ortalama 0,628601, %95 aralık [0,623571; 0,633630]; tanımlı çift 1000 / 1000
+  M, S-15C: ortalama 0,634053, %95 aralık [0,628999; 0,639106]; tanımlı çift 1000 / 1000
+  M, S-15: ortalama 0,632896, %95 aralık [0,627873; 0,637919]; tanımlı çift 1000 / 1000
+  M, S-16: ortalama 0,635507, %95 aralık [0,630442; 0,640572]; tanımlı çift 1000 / 1000
+  M, S-17: ortalama 0,636236, %95 aralık [0,631233; 0,641240]; tanımlı çift 1000 / 1000
+  M, kişisel güvenilirlikler: ortalama 0,687939, %95 aralık [0,683343; 0,692535]; tanımlı çift 1000 / 1000
+  M, yalnız rapor sayısına dayalı dereceler: ortalama 0,571265, %95 aralık [0,566373; 0,576158]; tanımlı çift 1000 / 1000
+  M, eşit: ortalama 0,558430, %95 aralık [0,555232; 0,561628]; tanımlı çift 1000 / 1000
+
+Δ, kopyalı
+  Δ, S-16F: ortalama 0,073094, %95 aralık [0,070682; 0,075506]; tanımlı çift 1000 / 1000
+  Δ, gerçek güvenilirlikler: ortalama 0,117103, %95 aralık [0,115871; 0,118336]; tanımlı çift 1000 / 1000
+  Δ, S-14RF (yalnız kural denetimleri): ortalama 0,068199, %95 aralık [0,065744; 0,070655]; tanımlı çift 1000 / 1000
+  Δ, S-14F (uyuşmalar tam sayılır): ortalama 0,062987, %95 aralık [0,060475; 0,065499]; tanımlı çift 1000 / 1000
+  Δ, S-13 (basit sayım): ortalama 0,055809, %95 aralık [0,053417; 0,058201]; tanımlı çift 1000 / 1000
+  Δ, S-14 (tartan kestirici): ortalama 0,056713, %95 aralık [0,054114; 0,059311]; tanımlı çift 1000 / 1000
+  Δ, S-14R: ortalama 0,057846, %95 aralık [0,055031; 0,060662]; tanımlı çift 1000 / 1000
+  Δ, S-15C: ortalama 0,063286, %95 aralık [0,060546; 0,066025]; tanımlı çift 1000 / 1000
+  Δ, S-15: ortalama 0,062129, %95 aralık [0,059357; 0,064901]; tanımlı çift 1000 / 1000
+  Δ, S-16: ortalama 0,064740, %95 aralık [0,062032; 0,067448]; tanımlı çift 1000 / 1000
+  Δ, S-17: ortalama 0,065469, %95 aralık [0,062855; 0,068084]; tanımlı çift 1000 / 1000
+  Δ, kişisel güvenilirlikler: ortalama 0,117172, %95 aralık [0,115936; 0,118407]; tanımlı çift 1000 / 1000
+  Δ, yalnız rapor sayısına dayalı dereceler: ortalama 0,000498, %95 aralık [-0,002421; 0,003418]; tanımlı çift 1000 / 1000
+  Δ, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+AUC (şans 0,50), kopyalı
+  OR, S-16F: ortalama 0,640254, %95 aralık [0,636581; 0,643928]; tanımlı çift 1000 / 1000
+  D, S-16F: ortalama 0,647468, %95 aralık [0,639327; 0,655609]; tanımlı çift 1000 / 1000
+  OR, gerçek güvenilirlikler: ortalama 0,708525, %95 aralık [0,706933; 0,710116]; tanımlı çift 1000 / 1000
+  D, gerçek güvenilirlikler: ortalama 0,667216, %95 aralık [0,658881; 0,675552]; tanımlı çift 1000 / 1000
+  OR, S-14RF (yalnız kural denetimleri): ortalama 0,632608, %95 aralık [0,628868; 0,636348]; tanımlı çift 1000 / 1000
+  D, S-14RF (yalnız kural denetimleri): ortalama 0,645325, %95 aralık [0,637262; 0,653387]; tanımlı çift 1000 / 1000
+  OR, S-14F (uyuşmalar tam sayılır): ortalama 0,623380, %95 aralık [0,619466; 0,627293]; tanımlı çift 1000 / 1000
+  D, S-14F (uyuşmalar tam sayılır): ortalama 0,644128, %95 aralık [0,636096; 0,652160]; tanımlı çift 1000 / 1000
+  OR, S-13 (basit sayım): ortalama 0,612179, %95 aralık [0,608482; 0,615875]; tanımlı çift 1000 / 1000
+  D, S-13 (basit sayım): ortalama 0,640708, %95 aralık [0,632735; 0,648681]; tanımlı çift 1000 / 1000
+  OR, S-14 (tartan kestirici): ortalama 0,613634, %95 aralık [0,609568; 0,617699]; tanımlı çift 1000 / 1000
+  D, S-14 (tartan kestirici): ortalama 0,641326, %95 aralık [0,633323; 0,649329]; tanımlı çift 1000 / 1000
+  OR, S-14R: ortalama 0,615803, %95 aralık [0,611388; 0,620218]; tanımlı çift 1000 / 1000
+  D, S-14R: ortalama 0,641399, %95 aralık [0,633425; 0,649373]; tanımlı çift 1000 / 1000
+  OR, S-15C: ortalama 0,623914, %95 aralık [0,619671; 0,628157]; tanımlı çift 1000 / 1000
+  D, S-15C: ortalama 0,644192, %95 aralık [0,636100; 0,652283]; tanımlı çift 1000 / 1000
+  OR, S-15: ortalama 0,622177, %95 aralık [0,617883; 0,626471]; tanımlı çift 1000 / 1000
+  D, S-15: ortalama 0,643615, %95 aralık [0,635546; 0,651685]; tanımlı çift 1000 / 1000
+  OR, S-16: ortalama 0,626652, %95 aralık [0,622430; 0,630875]; tanımlı çift 1000 / 1000
+  D, S-16: ortalama 0,644362, %95 aralık [0,636279; 0,652445]; tanımlı çift 1000 / 1000
+  OR, S-17: ortalama 0,627502, %95 aralık [0,623454; 0,631549]; tanımlı çift 1000 / 1000
+  D, S-17: ortalama 0,644971, %95 aralık [0,636886; 0,653056]; tanımlı çift 1000 / 1000
+  OR, kişisel güvenilirlikler: ortalama 0,708446, %95 aralık [0,706841; 0,710051]; tanımlı çift 1000 / 1000
+  D, kişisel güvenilirlikler: ortalama 0,667431, %95 aralık [0,659086; 0,675776]; tanımlı çift 1000 / 1000
+  OR, yalnız rapor sayısına dayalı dereceler: ortalama 0,526520, %95 aralık [0,521942; 0,531098]; tanımlı çift 1000 / 1000
+  D, yalnız rapor sayısına dayalı dereceler: ortalama 0,616011, %95 aralık [0,608461; 0,623560]; tanımlı çift 1000 / 1000
+  OR, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  D, eşit: ortalama 0,616859, %95 aralık [0,610464; 0,623255]; tanımlı çift 1000 / 1000
+
+G, kopyasız
+  G, S-16F: ortalama 0,097063, %95 aralık [0,094271; 0,099854]; tanımlı çift 1000 / 1000
+  G, gerçek güvenilirlikler: ortalama 0,149011, %95 aralık [0,148020; 0,150001]; tanımlı çift 1000 / 1000
+  G, S-14RF (yalnız kural denetimleri): ortalama 0,087490, %95 aralık [0,084608; 0,090373]; tanımlı çift 1000 / 1000
+  G, S-14F (uyuşmalar tam sayılır): ortalama 0,105951, %95 aralık [0,103599; 0,108304]; tanımlı çift 1000 / 1000
+  G, S-13 (basit sayım): ortalama 0,091464, %95 aralık [0,088940; 0,093988]; tanımlı çift 1000 / 1000
+  G, S-14 (tartan kestirici): ortalama 0,098783, %95 aralık [0,096039; 0,101527]; tanımlı çift 1000 / 1000
+  G, S-14R: ortalama 0,073781, %95 aralık [0,070299; 0,077263]; tanımlı çift 1000 / 1000
+  G, S-15C: ortalama 0,091990, %95 aralık [0,089010; 0,094970]; tanımlı çift 1000 / 1000
+  G, S-15: ortalama 0,087511, %95 aralık [0,084248; 0,090774]; tanımlı çift 1000 / 1000
+  G, S-16: ortalama 0,085725, %95 aralık [0,082443; 0,089007]; tanımlı çift 1000 / 1000
+  G, S-17: ortalama 0,092367, %95 aralık [0,089219; 0,095516]; tanımlı çift 1000 / 1000
+  G, kişisel güvenilirlikler: ortalama 0,149011, %95 aralık [0,148020; 0,150001]; tanımlı çift 1000 / 1000
+  G, yalnız rapor sayısına dayalı dereceler: ortalama -0,000337, %95 aralık [-0,003964; 0,003291]; tanımlı çift 1000 / 1000
+  G, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+M, kopyasız
+  M, S-16F: ortalama 0,650447, %95 aralık [0,645551; 0,655343]; tanımlı çift 1000 / 1000
+  M, gerçek güvenilirlikler: ortalama 0,692392, %95 aralık [0,687832; 0,696952]; tanımlı çift 1000 / 1000
+  M, S-14RF (yalnız kural denetimleri): ortalama 0,642416, %95 aralık [0,637515; 0,647317]; tanımlı çift 1000 / 1000
+  M, S-14F (uyuşmalar tam sayılır): ortalama 0,656563, %95 aralık [0,651751; 0,661376]; tanımlı çift 1000 / 1000
+  M, S-13 (basit sayım): ortalama 0,641448, %95 aralık [0,636613; 0,646282]; tanımlı çift 1000 / 1000
+  M, S-14 (tartan kestirici): ortalama 0,650480, %95 aralık [0,645538; 0,655421]; tanımlı çift 1000 / 1000
+  M, S-14R: ortalama 0,631615, %95 aralık [0,626572; 0,636657]; tanımlı çift 1000 / 1000
+  M, S-15C: ortalama 0,645950, %95 aralık [0,640933; 0,650966]; tanımlı çift 1000 / 1000
+  M, S-15: ortalama 0,642554, %95 aralık [0,637493; 0,647614]; tanımlı çift 1000 / 1000
+  M, S-16: ortalama 0,641334, %95 aralık [0,636259; 0,646409]; tanımlı çift 1000 / 1000
+  M, S-17: ortalama 0,645458, %95 aralık [0,640399; 0,650518]; tanımlı çift 1000 / 1000
+  M, kişisel güvenilirlikler: ortalama 0,692392, %95 aralık [0,687832; 0,696952]; tanımlı çift 1000 / 1000
+  M, yalnız rapor sayısına dayalı dereceler: ortalama 0,573343, %95 aralık [0,568445; 0,578241]; tanımlı çift 1000 / 1000
+  M, eşit: ortalama 0,558430, %95 aralık [0,555232; 0,561628]; tanımlı çift 1000 / 1000
+
+Δ, kopyasız
+  Δ, S-16F: ortalama 0,077592, %95 aralık [0,075188; 0,079997]; tanımlı çift 1000 / 1000
+  Δ, gerçek güvenilirlikler: ortalama 0,119537, %95 aralık [0,118320; 0,120753]; tanımlı çift 1000 / 1000
+  Δ, S-14RF (yalnız kural denetimleri): ortalama 0,069561, %95 aralık [0,067078; 0,072044]; tanımlı çift 1000 / 1000
+  Δ, S-14F (uyuşmalar tam sayılır): ortalama 0,083708, %95 aralık [0,081597; 0,085820]; tanımlı çift 1000 / 1000
+  Δ, S-13 (basit sayım): ortalama 0,068775, %95 aralık [0,066588; 0,070961]; tanımlı çift 1000 / 1000
+  Δ, S-14 (tartan kestirici): ortalama 0,077624, %95 aralık [0,075235; 0,080014]; tanımlı çift 1000 / 1000
+  Δ, S-14R: ortalama 0,058780, %95 aralık [0,055914; 0,061646]; tanımlı çift 1000 / 1000
+  Δ, S-15C: ortalama 0,073095, %95 aralık [0,070526; 0,075663]; tanımlı çift 1000 / 1000
+  Δ, S-15: ortalama 0,069699, %95 aralık [0,066963; 0,072434]; tanımlı çift 1000 / 1000
+  Δ, S-16: ortalama 0,068479, %95 aralık [0,065737; 0,071221]; tanımlı çift 1000 / 1000
+  Δ, S-17: ortalama 0,072603, %95 aralık [0,069920; 0,075286]; tanımlı çift 1000 / 1000
+  Δ, kişisel güvenilirlikler: ortalama 0,119537, %95 aralık [0,118320; 0,120753]; tanımlı çift 1000 / 1000
+  Δ, yalnız rapor sayısına dayalı dereceler: ortalama 0,000488, %95 aralık [-0,002456; 0,003432]; tanımlı çift 1000 / 1000
+  Δ, eşit: ortalama 0,000000, %95 aralık [0,000000; 0,000000]; tanımlı çift 1000 / 1000
+
+AUC (şans 0,50), kopyasız
+  OR, S-16F: ortalama 0,651774, %95 aralık [0,648101; 0,655446]; tanımlı çift 1000 / 1000
+  D, S-16F: ortalama 0,649121, %95 aralık [0,640994; 0,657247]; tanımlı çift 1000 / 1000
+  OR, gerçek güvenilirlikler: ortalama 0,717352, %95 aralık [0,715843; 0,718861]; tanımlı çift 1000 / 1000
+  D, gerçek güvenilirlikler: ortalama 0,667431, %95 aralık [0,659086; 0,675776]; tanımlı çift 1000 / 1000
+  OR, S-14RF (yalnız kural denetimleri): ortalama 0,639508, %95 aralık [0,635724; 0,643292]; tanımlı çift 1000 / 1000
+  D, S-14RF (yalnız kural denetimleri): ortalama 0,645325, %95 aralık [0,637262; 0,653387]; tanımlı çift 1000 / 1000
+  OR, S-14F (uyuşmalar tam sayılır): ortalama 0,660862, %95 aralık [0,657731; 0,663993]; tanımlı çift 1000 / 1000
+  D, S-14F (uyuşmalar tam sayılır): ortalama 0,652264, %95 aralık [0,644060; 0,660469]; tanımlı çift 1000 / 1000
+  OR, S-13 (basit sayım): ortalama 0,636424, %95 aralık [0,633194; 0,639653]; tanımlı çift 1000 / 1000
+  D, S-13 (basit sayım): ortalama 0,646472, %95 aralık [0,638360; 0,654584]; tanımlı çift 1000 / 1000
+  OR, S-14 (tartan kestirici): ortalama 0,650795, %95 aralık [0,647201; 0,654389]; tanımlı çift 1000 / 1000
+  D, S-14 (tartan kestirici): ortalama 0,650164, %95 aralık [0,641955; 0,658373]; tanımlı çift 1000 / 1000
+  OR, S-14R: ortalama 0,621830, %95 aralık [0,617325; 0,626335]; tanımlı çift 1000 / 1000
+  D, S-14R: ortalama 0,641399, %95 aralık [0,633425; 0,649373]; tanımlı çift 1000 / 1000
+  OR, S-15C: ortalama 0,644015, %95 aralık [0,640113; 0,647916]; tanımlı çift 1000 / 1000
+  D, S-15C: ortalama 0,647885, %95 aralık [0,639697; 0,656072]; tanımlı çift 1000 / 1000
+  OR, S-15: ortalama 0,638719, %95 aralık [0,634526; 0,642912]; tanımlı çift 1000 / 1000
+  D, S-15: ortalama 0,646389, %95 aralık [0,638224; 0,654553]; tanımlı çift 1000 / 1000
+  OR, S-16: ortalama 0,637021, %95 aralık [0,632768; 0,641275]; tanımlı çift 1000 / 1000
+  D, S-16: ortalama 0,645647, %95 aralık [0,637515; 0,653778]; tanımlı çift 1000 / 1000
+  OR, S-17: ortalama 0,643438, %95 aralık [0,639376; 0,647500]; tanımlı çift 1000 / 1000
+  D, S-17: ortalama 0,647479, %95 aralık [0,639284; 0,655673]; tanımlı çift 1000 / 1000
+  OR, kişisel güvenilirlikler: ortalama 0,717352, %95 aralık [0,715843; 0,718861]; tanımlı çift 1000 / 1000
+  D, kişisel güvenilirlikler: ortalama 0,667431, %95 aralık [0,659086; 0,675776]; tanımlı çift 1000 / 1000
+  OR, yalnız rapor sayısına dayalı dereceler: ortalama 0,530675, %95 aralık [0,526059; 0,535292]; tanımlı çift 1000 / 1000
+  D, yalnız rapor sayısına dayalı dereceler: ortalama 0,616011, %95 aralık [0,608461; 0,623560]; tanımlı çift 1000 / 1000
+  OR, eşit: ortalama 0,500000, %95 aralık [0,500000; 0,500000]; tanımlı çift 1000 / 1000
+  D, eşit: ortalama 0,616859, %95 aralık [0,610464; 0,623255]; tanımlı çift 1000 / 1000
+
+S-16F eksi öteki kestiriciler, kopyalı
+  G(S-16F) - G(S-14RF (yalnız kural denetimleri)): ortalama 0,005801, %95 aralık [0,004509; 0,007094]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14RF (yalnız kural denetimleri)): ortalama 0,004895, %95 aralık [0,003768; 0,006022]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14F (uyuşmalar tam sayılır)): ortalama 0,012723, %95 aralık [0,009910; 0,015536]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14F (uyuşmalar tam sayılır)): ortalama 0,010107, %95 aralık [0,007871; 0,012344]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14 (tartan kestirici)): ortalama 0,020101, %95 aralık [0,016906; 0,023296]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14 (tartan kestirici)): ortalama 0,016381, %95 aralık [0,013846; 0,018917]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14R): ortalama 0,018627, %95 aralık [0,015717; 0,021537]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14R): ortalama 0,015248, %95 aralık [0,012874; 0,017622]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-15C): ortalama 0,012384, %95 aralık [0,009498; 0,015271]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-15C): ortalama 0,009808, %95 aralık [0,007454; 0,012163]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-16): ortalama 0,010497, %95 aralık [0,007856; 0,013138]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-16): ortalama 0,008354, %95 aralık [0,006207; 0,010502]; tanımlı çift 1000 / 1000
+
+S-16F eksi öteki kestiriciler, kopyasız
+  G(S-16F) - G(S-14RF (yalnız kural denetimleri)): ortalama 0,009573, %95 aralık [0,008058; 0,011087]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14RF (yalnız kural denetimleri)): ortalama 0,008031, %95 aralık [0,006745; 0,009317]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14F (uyuşmalar tam sayılır)): ortalama -0,008888, %95 aralık [-0,010547; -0,007230]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14F (uyuşmalar tam sayılır)): ortalama -0,006116, %95 aralık [-0,007491; -0,004741]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14 (tartan kestirici)): ortalama -0,001721, %95 aralık [-0,004205; 0,000764]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14 (tartan kestirici)): ortalama -0,000032, %95 aralık [-0,002049; 0,001984]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-14R): ortalama 0,023282, %95 aralık [0,020248; 0,026316]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-14R): ortalama 0,018812, %95 aralık [0,016370; 0,021255]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-15C): ortalama 0,005073, %95 aralık [0,002410; 0,007736]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-15C): ortalama 0,004497, %95 aralık [0,002369; 0,006626]; tanımlı çift 1000 / 1000
+  G(S-16F) - G(S-16): ortalama 0,011337, %95 aralık [0,008692; 0,013983]; tanımlı çift 1000 / 1000
+  Δ(S-16F) - Δ(S-16): ortalama 0,009113, %95 aralık [0,006987; 0,011240]; tanımlı çift 1000 / 1000
+
+S-16F: kopyalı eksi kopyasız
+  G, kopyalı eksi kopyasız: ortalama -0,007359, %95 aralık [-0,008689; -0,006029]; tanımlı çift 1000 / 1000
+  Δ, kopyalı eksi kopyasız: ortalama -0,004498, %95 aralık [-0,005563; -0,003433]; tanımlı çift 1000 / 1000
+
+S-16F: uyuşma ağırlıkları, kopyalı (en az bir uyuşması olan kaynak çiftleri)
+  kopyalayanı olan kaynak çiftleri: sayı: 2000
+  kopyalayanı olan kaynak çiftleri: ortalama ağırlık: 0,494497
+  kopyalayanı olan kaynak çiftleri: ağırlığı 1'in altında olanların payı: 0,862000
+  kopyalayanı olmayan kaynak çiftleri: sayı: 2000
+  kopyalayanı olmayan kaynak çiftleri: ortalama ağırlık: 0,860526
+  kopyalayanı olmayan kaynak çiftleri: ağırlığı 1'in altında olanların payı: 0,471000
+
+Adımlar, kopyalı
+  S-16F: adım sayısının ortancası: 340
+  S-16F: en büyük adım sayısı: 3076
+  S-16F: adım sınırında duran çift sayısı: 0
+  S-14RF (yalnız kural denetimleri): adım sayısının ortancası: 347
+  S-14RF (yalnız kural denetimleri): en büyük adım sayısı: 4638
+  S-14RF (yalnız kural denetimleri): adım sınırında duran çift sayısı: 0
+
+S-16F dereceleri, kopyalı
+  S-16F: en az bir derecesi 1/2'nin altında olan çift sayısı: 359
+  S-16F: zayıf bir sınıf üyeliğinin altında kalan derece sayısı: 0
+  S-16F: ikinci yolun dereceleri farklı sıraladığı çift sayısı: 0
+
+Kopyalama paylarının toplamına göre çift sayısı
+  kopyalama paylarının toplamı 2/3'ün altında: 247
+  kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 538
+  kopyalama paylarının toplamı 4/3'ün üstünde: 215
+
+Oranlar (çift çift oran hesaplanmaz)
+  G: ortalamaların oranı (S-16F / gerçek), kopyalı: 0,627422
+  Δ: ortalamaların oranı (S-16F / gerçek), kopyalı: 0,624185
+  G: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı: 0,586846
+  Δ: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı: 0,582385
+  G: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı: 0,538433
+  Δ: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı: 0,537874
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı: 0,491566
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı: 0,476580
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı: 0,486829
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı: 0,484296
+  G: ortalamaların oranı (S-14R / gerçek), kopyalı: 0,497138
+  Δ: ortalamaların oranı (S-14R / gerçek), kopyalı: 0,493976
+  G: ortalamaların oranı (S-15C / gerçek), kopyalı: 0,540801
+  Δ: ortalamaların oranı (S-15C / gerçek), kopyalı: 0,540426
+  G: ortalamaların oranı (S-15 / gerçek), kopyalı: 0,534466
+  Δ: ortalamaların oranı (S-15 / gerçek), kopyalı: 0,530548
+  G: ortalamaların oranı (S-16 / gerçek), kopyalı: 0,554000
+  Δ: ortalamaların oranı (S-16 / gerçek), kopyalı: 0,552845
+  G: ortalamaların oranı (S-17 / gerçek), kopyalı: 0,568692
+  Δ: ortalamaların oranı (S-17 / gerçek), kopyalı: 0,559074
+  G: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı: 0,997379
+  Δ: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı: 1,000584
+  G: ortalamaların oranı (S-16F / gerçek), kopyasız: 0,651381
+  Δ: ortalamaların oranı (S-16F / gerçek), kopyasız: 0,649106
+  G: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyasız: 0,587140
+  Δ: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyasız: 0,581923
+  G: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyasız: 0,711030
+  Δ: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyasız: 0,700273
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyasız: 0,613807
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyasız: 0,575343
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyasız: 0,662928
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyasız: 0,649378
+  G: ortalamaların oranı (S-14R / gerçek), kopyasız: 0,495136
+  Δ: ortalamaların oranı (S-14R / gerçek), kopyasız: 0,491730
+  G: ortalamaların oranı (S-15C / gerçek), kopyasız: 0,617335
+  Δ: ortalamaların oranı (S-15C / gerçek), kopyasız: 0,611482
+  G: ortalamaların oranı (S-15 / gerçek), kopyasız: 0,587282
+  Δ: ortalamaların oranı (S-15 / gerçek), kopyasız: 0,583074
+  G: ortalamaların oranı (S-16 / gerçek), kopyasız: 0,575296
+  Δ: ortalamaların oranı (S-16 / gerçek), kopyasız: 0,572870
+  G: ortalamaların oranı (S-17 / gerçek), kopyasız: 0,619869
+  Δ: ortalamaların oranı (S-17 / gerçek), kopyasız: 0,607372
+  G: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyasız: 1,000000
+  Δ: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyasız: 1,000000
+  G: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,646383
+  Δ: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,642819
+  G: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,593730
+  Δ: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,593560
+  G: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,663325
+  Δ: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,652445
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,592460
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,557661
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,616800
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,602187
+  G: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,509098
+  Δ: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,499751
+  G: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,570226
+  Δ: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,574193
+  G: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,562334
+  Δ: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,553235
+  G: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,576718
+  Δ: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,570398
+  G: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,599057
+  Δ: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 0,586228
+  G: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 1,000042
+  Δ: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 2/3'ün altında: 1,000552
+  G: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,624846
+  Δ: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,621637
+  G: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,588382
+  Δ: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,583464
+  G: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,529289
+  Δ: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,531197
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,479449
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,468808
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,474180
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,472600
+  G: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,494143
+  Δ: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,494342
+  G: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,526189
+  Δ: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,522469
+  G: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,524555
+  Δ: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,521002
+  G: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,550961
+  Δ: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,550797
+  G: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,561856
+  Δ: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,551254
+  G: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 0,997129
+  Δ: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 2/3 ile 4/3 arasında (uçlar dahil): 1,000557
+  G: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,610966
+  Δ: ortalamaların oranı (S-16F / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,608849
+  G: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,574451
+  Δ: ortalamaların oranı (S-14RF (yalnız kural denetimleri) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,566565
+  G: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,409693
+  Δ: ortalamaların oranı (S-14F (uyuşmalar tam sayılır) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,420748
+  G: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,399855
+  Δ: ortalamaların oranı (S-13 (basit sayım) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,401428
+  G: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,360998
+  Δ: ortalamaların oranı (S-14 (tartan kestirici) / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,376030
+  G: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,490318
+  Δ: ortalamaların oranı (S-14R / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,486289
+  G: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,542842
+  Δ: ortalamaların oranı (S-15C / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,546511
+  G: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,526189
+  Δ: ortalamaların oranı (S-15 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,528240
+  G: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,534155
+  Δ: ortalamaların oranı (S-16 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,537503
+  G: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,549375
+  Δ: ortalamaların oranı (S-17 / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,547154
+  G: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 0,994774
+  Δ: ortalamaların oranı (kişisel güvenilirlikler / gerçek), kopyalı, kopyalama paylarının toplamı 4/3'ün üstünde: 1,000690
